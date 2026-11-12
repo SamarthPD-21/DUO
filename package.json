@@ -6,7 +6,10 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "setup": "node scripts/setup.mjs",
+    "unlock": "node scripts/unlock.mjs",
+    "test": "node --import ./scripts/ts-resolver.mjs --test tests/"
   },
   "dependencies": {
     "next": "16.4.6",

@@ -1,36 +1,43 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# DUO — Samu + Sansu vs The World
 
-## Getting Started
+A private daily planner for two: Samarth (Samu) and Sanskriti (Sansu).
+Plan the day, run focus sessions, check in each evening, track GSoC / LFX / Kaggle / work / study goals,
+and watch one shared team score grow. Not a competition between you — the two of you against the world.
 
-First, run the development server:
+## First run
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
+npm run setup      # asks for Samu's password, then Sansu's (hidden input, stored as scrypt hashes in data/auth.json)
+npm run build
+npm start          # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+The site opens on a single password box. Samu's password logs in as Samu, Sansu's as Sansu.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+**A wrong password locks the whole site** (every page returns "This site is unavailable") for 15 minutes.
+Locked yourselves out by a typo? Run `npm run unlock` on the server.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Settings (environment variables)
 
-## Learn More
+| Variable | Default | Meaning |
+|---|---|---|
+| `DUO_MAX_ATTEMPTS` | `1` | Wrong passwords allowed before the lock |
+| `DUO_LOCK_MINUTES` | `15` | Lock duration |
+| `DUO_TZ` | `Asia/Kolkata` | Timezone that decides "today" |
+| `DUO_DATA_DIR` | `./data` | SQLite database + password hashes |
+| `DUO_TRUST_PROXY` | unset | Set to `1` only behind a reverse proxy that overwrites `X-Forwarded-For`; the lock then applies per IP instead of site-wide |
+| `DUO_SAMU_PASSWORD` / `DUO_SANSU_PASSWORD` | unset | Alternative to `npm run setup` (e.g. on a host) |
 
-To learn more about Next.js, take a look at the following resources:
+## What's inside
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+- **Today** — tasks per track, carry-over of yesterday's unfinished, focus timer, evening check-in.
+- **Duo** — team level & XP, shared streak, both of you side by side, 12-week heatmap, deadlines, daily quote, cheers.
+- **Goals** — goals with milestones per track; peek at your partner's (read-only).
+- **Deadlines** — shared countdowns. The seeded GSoC 2027 / LFX dates are *estimates* — check the official timelines and edit them.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+Stack: Next.js 16, React 19, Tailwind 4, built-in `node:sqlite` (no database server). See `PLAN.md` for the design.
 
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+```bash
+npm test   # unit tests (stats, validation, auth lockout)
+```

@@ -1,0 +1,289 @@
+import type {
+  Checkin,
+  Cheer,
+  Dashboard,
+  Deadline,
+  FocusSession,
+  Goal,
+  Me,
+  Milestone,
+  Task,
+  Track,
+} from "@/lib/types";
+
+export class ApiError extends Error {
+  status: number;
+  code: string;
+
+  constructor(status: number, code: string) {
+    super(code);
+    this.name = "ApiError";
+    this.status = status;
+    this.code = code;
+  }
+}
+
+type Method = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
+
+interface RequestOptions {
+  method?: Method;
+  body?: unknown;
+}
+
+export interface TaskInput {
+  date: string;
+  title: string;
+  trackId?: number | null;
+  estMinutes?: number;
+  priority?: 1 | 2 | 3;
+}
+
+export interface TaskPatch {
+  title?: string;
+  done?: boolean;
+  trackId?: number | null;
+  estMinutes?: number;
+  priority?: 1 | 2 | 3;
+  date?: string;
+}
+
+export interface FocusInput {
+  date: string;
+  minutes: number;
+  trackId?: number | null;
+  taskId?: number | null;
+  note?: string;
+}
+
+export type CheckinInput = Omit<Checkin, "userId" | "date">;
+
+export interface GoalInput {
+  title: string;
+  description?: string;
+  trackId?: number | null;
+  targetDate?: string | null;
+}
+
+export interface GoalPatch {
+  title?: string;
+  description?: string;
+  trackId?: number | null;
+  targetDate?: string | null;
+  status?: "active" | "done";
+}
+
+export interface DeadlineInput {
+  title: string;
+  date: string;
+  who: "samu" | "sansu" | "both";
+  note?: string;
+  isEstimate?: boolean;
+}
+
+function lockedPayload(payload: unknown): boolean {
+  return (
+    typeof payload === "object" &&
+    payload !== null &&
+    (payload as { error?: unknown }).error === "locked"
+  );
+}
+
+async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  const headers: Record<string, string> = {
+    "x-duo": "1",
+    Accept: "application/json",
+  };
+
+  const init: RequestInit = {
+    method: options.method ?? "GET",
+    headers,
+    credentials: "same-origin",
+    cache: "no-store",
+  };
+
+  if (options.body !== undefined) {
+    headers["Content-Type"] = "application/json";
+    init.body = JSON.stringify(options.body);
+  }
+
+  const response = await fetch(path, init);
+  const text = await response.text();
+
+  let payload: unknown = null;
+  if (text) {
+    try {
+      payload = JSON.parse(text) as unknown;
+    } catch {
+      payload = text;
+    }
+  }
+
+  if (response.status === 401 && path !== "/api/login") {
+    if (typeof window !== "undefined") {
+      // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+      window.location.href = "/login";
+    }
+    throw new ApiError(401, "unauthorized");
+  }
+
+  if (response.status === 403 && lockedPayload(payload)) {
+    if (typeof window !== "undefined") {
+      window.location.reload();
+    }
+    throw new ApiError(403, "locked");
+  }
+
+  if (!response.ok) {
+    const message =
+      typeof payload === "object" && payload !== null && "error" in payload
+        ? String((payload as { error: unknown }).error)
+        : `Request failed (${response.status})`;
+    throw new ApiError(response.status, message);
+  }
+
+  return payload as T;
+}
+
+function query(params: Record<string, string | undefined>): string {
+  const search = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (value !== undefined && value !== "") search.set(key, value);
+  }
+  const rendered = search.toString();
+  return rendered ? `?${rendered}` : "";
+}
+
+export const api = {
+  login(password: string) {
+    return request<{ user: Me }>("/api/login", {
+      method: "POST",
+      body: { password },
+    });
+  },
+
+  logout() {
+    return request<{ ok: true }>("/api/logout", { method: "POST" });
+  },
+
+  getMe() {
+    return request<Me>("/api/me");
+  },
+
+  getTracks() {
+    return request<Track[]>("/api/tracks");
+  },
+
+  getTasks(date: string) {
+    return request<Task[]>(`/api/tasks${query({ date })}`);
+  },
+
+  createTask(input: TaskInput) {
+    return request<Task>("/api/tasks", { method: "POST", body: input });
+  },
+
+  updateTask(id: number, patch: TaskPatch) {
+    return request<Task>(`/api/tasks/${id}`, { method: "PATCH", body: patch });
+  },
+
+  deleteTask(id: number) {
+    return request<{ ok: true }>(`/api/tasks/${id}`, { method: "DELETE" });
+  },
+
+  carryOver(from: string, to: string) {
+    return request<{ moved: number }>("/api/tasks/carry-over", {
+      method: "POST",
+      body: { from, to },
+    });
+  },
+
+  getFocus(date: string) {
+    return request<FocusSession[]>(`/api/focus${query({ date })}`);
+  },
+
+  createFocus(input: FocusInput) {
+    return request<FocusSession>("/api/focus", { method: "POST", body: input });
+  },
+
+  getCheckin(date: string) {
+    return request<Checkin | null>(`/api/checkins/${encodeURIComponent(date)}`);
+  },
+
+  putCheckin(date: string, input: CheckinInput) {
+    return request<Checkin>(`/api/checkins/${encodeURIComponent(date)}`, {
+      method: "PUT",
+      body: input,
+    });
+  },
+
+  getGoals(user?: "partner") {
+    return request<Goal[]>(`/api/goals${query({ user })}`);
+  },
+
+  createGoal(input: GoalInput) {
+    return request<Goal>("/api/goals", { method: "POST", body: input });
+  },
+
+  updateGoal(id: number, patch: GoalPatch) {
+    return request<Goal>(`/api/goals/${id}`, { method: "PATCH", body: patch });
+  },
+
+  deleteGoal(id: number) {
+    return request<{ ok: true }>(`/api/goals/${id}`, { method: "DELETE" });
+  },
+
+  createMilestone(goalId: number, title: string) {
+    return request<Milestone>(`/api/goals/${goalId}/milestones`, {
+      method: "POST",
+      body: { title },
+    });
+  },
+
+  updateMilestone(id: number, patch: { title?: string; done?: boolean }) {
+    return request<Milestone>(`/api/milestones/${id}`, {
+      method: "PATCH",
+      body: patch,
+    });
+  },
+
+  deleteMilestone(id: number) {
+    return request<{ ok: true }>(`/api/milestones/${id}`, { method: "DELETE" });
+  },
+
+  getDeadlines() {
+    return request<Deadline[]>("/api/deadlines");
+  },
+
+  createDeadline(input: DeadlineInput) {
+    return request<Deadline>("/api/deadlines", { method: "POST", body: input });
+  },
+
+  updateDeadline(id: number, patch: Partial<DeadlineInput>) {
+    return request<Deadline>(`/api/deadlines/${id}`, {
+      method: "PATCH",
+      body: patch,
+    });
+  },
+
+  deleteDeadline(id: number) {
+    return request<{ ok: true }>(`/api/deadlines/${id}`, { method: "DELETE" });
+  },
+
+  getCheers() {
+    return request<Cheer[]>("/api/cheers");
+  },
+
+  sendCheer(message: string) {
+    return request<Cheer>("/api/cheers", {
+      method: "POST",
+      body: { message },
+    });
+  },
+
+  markCheerSeen(id: number) {
+    return request<{ ok: true }>(`/api/cheers/${id}/seen`, { method: "POST" });
+  },
+
+  getDashboard(date: string) {
+    return request<Dashboard>(`/api/dashboard${query({ date })}`);
+  },
+};
