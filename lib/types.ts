@@ -1,0 +1,133 @@
+// Shared contract between the API (lib/server, app/api) and the UI (app, components).
+// Keep shapes in sync with PLAN.md.
+
+export type UserId = "samu" | "sansu";
+
+export interface Me {
+  id: UserId;
+  name: string; // "Samarth" | "Sanskriti"
+  nickname: string; // "Samu" | "Sansu"
+  partner: { id: UserId; name: string; nickname: string };
+}
+
+export interface Track {
+  id: number;
+  userId: UserId;
+  name: string;
+  emoji: string;
+  color: string; // hex, e.g. "#f59e0b"
+  sort: number;
+}
+
+export interface Task {
+  id: number;
+  userId: UserId;
+  date: string; // YYYY-MM-DD
+  title: string;
+  trackId: number | null;
+  estMinutes: number;
+  priority: 1 | 2 | 3; // 1 = must do
+  done: boolean;
+  doneAt: number | null; // epoch ms
+  createdAt: number;
+}
+
+export interface FocusSession {
+  id: number;
+  userId: UserId;
+  date: string;
+  minutes: number;
+  trackId: number | null;
+  taskId: number | null;
+  note: string;
+  createdAt: number;
+}
+
+export interface Checkin {
+  userId: UserId;
+  date: string;
+  energy: number; // 1-5
+  mood: number; // 1-5
+  hours: number;
+  wins: string;
+  blockers: string;
+  tomorrow: string;
+}
+
+export interface Milestone {
+  id: number;
+  goalId: number;
+  title: string;
+  done: boolean;
+  sort: number;
+}
+
+export interface Goal {
+  id: number;
+  userId: UserId;
+  trackId: number | null;
+  title: string;
+  description: string;
+  targetDate: string | null;
+  status: "active" | "done";
+  createdAt: number;
+  milestones: Milestone[];
+  progress: number; // 0-100, from milestones (or 100 if status done)
+}
+
+export interface Deadline {
+  id: number;
+  title: string;
+  date: string;
+  who: UserId | "both";
+  note: string;
+  isEstimate: boolean;
+  daysLeft: number; // relative to today in DUO_TZ, negative if past
+}
+
+export interface Cheer {
+  id: number;
+  fromUser: UserId;
+  toUser: UserId;
+  message: string;
+  createdAt: number;
+  seen: boolean;
+}
+
+export interface MemberStats {
+  id: UserId;
+  name: string;
+  nickname: string;
+  today: { tasksDone: number; tasksTotal: number; focusMinutes: number; checkedIn: boolean };
+  streak: number; // personal active-day streak
+  weekFocusMinutes: number; // last 7 days incl. today
+  weekTasksDone: number;
+  xp: number;
+  tracks: { id: number; name: string; emoji: string; color: string; weekMinutes: number; weekTasksDone: number }[];
+  goals: { id: number; title: string; progress: number }[];
+}
+
+export interface Dashboard {
+  date: string;
+  team: {
+    streak: number;
+    bestStreak: number;
+    xp: number;
+    level: number;
+    levelTitle: string;
+    xpIntoLevel: number; // xp gained since current level started
+    xpForNextLevel: number; // xp span of current level
+    weekFocusMinutes: number;
+    weekTasksDone: number;
+    todayTasksDone: number;
+    todayTasksTotal: number;
+    heatmap: { date: string; samu: number; sansu: number }[]; // 84 days, intensity 0-4
+  };
+  members: Record<UserId, MemberStats>;
+  deadlines: Deadline[]; // upcoming (daysLeft >= 0), soonest first, max 5
+  quote: { text: string; author: string };
+}
+
+export interface ApiError {
+  error: string;
+}
