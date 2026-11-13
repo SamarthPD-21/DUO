@@ -120,8 +120,7 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
 
   if (response.status === 401 && path !== "/api/login") {
     if (typeof window !== "undefined") {
-      // eslint-disable-next-line @next/next/no-location-assign-relative-destination
-      window.location.href = "/login";
+      window.location.assign(new URL("/login", window.location.origin).href);
     }
     throw new ApiError(401, "unauthorized");
   }

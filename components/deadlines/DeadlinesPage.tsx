@@ -1,18 +1,10 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useState } from "react";
 import { api, type DeadlineInput } from "@/lib/client/api";
-import { formatShortDate, todayISO } from "@/lib/client/date";
-import { errorMessage, useApi } from "@/lib/client/hooks";
-import { MEMBERS, TEAM_COLOR, hexToRgba } from "@/lib/client/theme";
+import { useApi } from "@/lib/client/hooks/useApi";
 import type { Deadline } from "@/lib/types";
-import {
-  CalendarIcon,
-  CheckIcon,
-  PencilIcon,
-  PlusIcon,
-  TrashIcon,
-} from "@/components/icons";
+import { CalendarIcon, PlusIcon } from "@/components/icons";
 import {
   EmptyState,
   ErrorNote,
@@ -20,293 +12,8 @@ import {
   SectionHeader,
   Skeleton,
 } from "@/components/ui";
-
-function whoTone(who: Deadline["who"]): { label: string; color: string } {
-  if (who === "both") return { label: "Both", color: TEAM_COLOR };
-  return { label: MEMBERS[who].nickname, color: MEMBERS[who].accent };
-}
-
-function DeadlineForm({
-  initial,
-  defaultDate,
-  submitLabel,
-  onSubmit,
-  onCancel,
-}: {
-  initial: Deadline | null;
-  defaultDate?: string;
-  submitLabel: string;
-  onSubmit: (input: DeadlineInput) => Promise<void>;
-  onCancel?: () => void;
-}) {
-  const uid = useId();
-  const [title, setTitle] = useState(initial?.title ?? "");
-  const [date, setDate] = useState(initial?.date ?? defaultDate ?? todayISO());
-  const [who, setWho] = useState<DeadlineInput["who"]>(initial?.who ?? "both");
-  const [note, setNote] = useState(initial?.note ?? "");
-  const [isEstimate, setIsEstimate] = useState(initial?.isEstimate ?? false);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!title.trim() || busy) return;
-    setBusy(true);
-    setError(null);
-    try {
-      await onSubmit({
-        title: title.trim(),
-        date,
-        who,
-        note,
-        isEstimate,
-      });
-    } catch (caught) {
-      setError(errorMessage(caught));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <form onSubmit={handleSubmit} className="space-y-3">
-      <div className="grid gap-3 sm:grid-cols-2">
-        <div>
-          <label htmlFor={`${uid}-title`} className="field-label">
-            Title
-          </label>
-          <input
-            id={`${uid}-title`}
-            value={title}
-            onChange={(event) => setTitle(event.target.value)}
-            placeholder="e.g. GSoC applications close"
-            maxLength={180}
-            className="field"
-          />
-        </div>
-        <div className="grid grid-cols-2 gap-2">
-          <div>
-            <label htmlFor={`${uid}-date`} className="field-label">
-              Date
-            </label>
-            <input
-              id={`${uid}-date`}
-              type="date"
-              value={date}
-              onChange={(event) => setDate(event.target.value)}
-              className="field"
-              required
-            />
-          </div>
-          <div>
-            <label htmlFor={`${uid}-who`} className="field-label">
-              Who
-            </label>
-            <select
-              id={`${uid}-who`}
-              value={who}
-              onChange={(event) =>
-                setWho(event.target.value as DeadlineInput["who"])
-              }
-              className="field"
-            >
-              <option value="both">Both</option>
-              <option value="samu">Samu</option>
-              <option value="sansu">Sansu</option>
-            </select>
-          </div>
-        </div>
-      </div>
-
-      <div>
-        <label htmlFor={`${uid}-note`} className="field-label">
-          Note
-        </label>
-        <input
-          id={`${uid}-note`}
-          value={note}
-          onChange={(event) => setNote(event.target.value)}
-          placeholder="Link, timezone or a reminder to verify"
-          maxLength={280}
-          className="field"
-        />
-      </div>
-
-      <label className="flex cursor-pointer items-center gap-2 text-xs text-soft">
-        <input
-          type="checkbox"
-          checked={isEstimate}
-          onChange={(event) => setIsEstimate(event.target.checked)}
-          className="size-4 rounded accent-amber-400"
-        />
-        This date is an estimate — verify it later
-      </label>
-
-      {error ? <ErrorNote message={error} /> : null}
-
-      <div className="flex gap-2">
-        <button
-          type="submit"
-          className="btn-primary"
-          disabled={busy || title.trim().length === 0 || !date}
-        >
-          <CheckIcon size={15} />
-          {busy ? "Saving…" : submitLabel}
-        </button>
-        {onCancel ? (
-          <button
-            type="button"
-            className="btn-ghost"
-            onClick={onCancel}
-            disabled={busy}
-          >
-            Cancel
-          </button>
-        ) : null}
-      </div>
-    </form>
-  );
-}
-
-function DeadlineRow({
-  deadline,
-  past,
-  editing,
-  onEdit,
-  onCancelEdit,
-  onSave,
-  onDelete,
-}: {
-  deadline: Deadline;
-  past: boolean;
-  editing: boolean;
-  onEdit: () => void;
-  onCancelEdit: () => void;
-  onSave: (input: DeadlineInput) => Promise<void>;
-  onDelete: () => Promise<void>;
-}) {
-  const [deleting, setDeleting] = useState(false);
-  const [deleteError, setDeleteError] = useState<string | null>(null);
-  const tone = whoTone(deadline.who);
-  const countdownLabel =
-    deadline.daysLeft === 0
-      ? "today"
-      : deadline.daysLeft === 1
-        ? "day"
-        : "days";
-
-  async function handleDelete() {
-    if (deleting) return;
-    if (!window.confirm(`Delete "${deadline.title}"?`)) return;
-    setDeleting(true);
-    setDeleteError(null);
-    try {
-      await onDelete();
-    } catch (caught) {
-      setDeleteError(errorMessage(caught));
-    } finally {
-      setDeleting(false);
-    }
-  }
-
-  return (
-    <li
-      className={`rounded-2xl border p-4 transition ${
-        past
-          ? "border-white/[0.05] bg-white/[0.015] opacity-70"
-          : "border-white/[0.08] bg-white/[0.03] hover:border-white/15"
-      }`}
-    >
-      <div className="flex items-start gap-3">
-        <div
-          className="grid w-16 shrink-0 place-items-center rounded-xl border px-1 py-2 text-center"
-          style={{
-            borderColor: hexToRgba(tone.color, 0.25),
-            backgroundColor: hexToRgba(tone.color, 0.1),
-          }}
-        >
-          <span className="font-display text-2xl font-bold leading-none tabular-nums text-white">
-            {past ? Math.abs(deadline.daysLeft) : deadline.daysLeft}
-          </span>
-          <span className="mt-1 text-[0.52rem] font-semibold uppercase tracking-[0.1em] text-white/40">
-            {past ? "days ago" : countdownLabel}
-          </span>
-        </div>
-
-        <div className="min-w-0 flex-1">
-          <p
-            className={`font-display text-sm font-semibold leading-snug ${
-              past ? "text-white/55" : "text-white"
-            }`}
-          >
-            {deadline.title}
-          </p>
-          <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-            <span
-              className="badge"
-              style={{
-                backgroundColor: hexToRgba(tone.color, 0.12),
-                color: tone.color,
-              }}
-            >
-              {tone.label}
-            </span>
-            <span className="text-[0.68rem] text-white/35">
-              {formatShortDate(deadline.date)}
-            </span>
-            {deadline.isEstimate ? (
-              <span className="badge border border-amber-400/30 bg-amber-500/10 text-amber-200">
-                estimate – verify
-              </span>
-            ) : null}
-          </div>
-          {deadline.note ? (
-            <p className="mt-1.5 text-xs text-muted">{deadline.note}</p>
-          ) : null}
-        </div>
-
-        {!editing ? (
-          <div className="flex shrink-0 items-center gap-1">
-            <button
-              type="button"
-              className="btn-icon size-8"
-              aria-label={`Edit ${deadline.title}`}
-              onClick={onEdit}
-            >
-              <PencilIcon size={14} />
-            </button>
-            <button
-              type="button"
-              className="btn-icon size-8 hover:border-rose-400/30 hover:bg-rose-500/10 hover:text-rose-300"
-              aria-label={`Delete ${deadline.title}`}
-              onClick={() => void handleDelete()}
-              disabled={deleting}
-            >
-              <TrashIcon size={14} />
-            </button>
-          </div>
-        ) : null}
-      </div>
-
-      {editing ? (
-        <div className="mt-4 border-t border-white/[0.07] pt-4">
-          <DeadlineForm
-            initial={deadline}
-            submitLabel="Save changes"
-            onSubmit={onSave}
-            onCancel={onCancelEdit}
-          />
-        </div>
-      ) : null}
-
-      {deleteError ? (
-        <div className="mt-3">
-          <ErrorNote message={deleteError} />
-        </div>
-      ) : null}
-    </li>
-  );
-}
+import { DeadlineForm } from "./DeadlineForm";
+import { DeadlineRow } from "./DeadlineRow";
 
 export default function DeadlinesPage() {
   const deadlines = useApi<Deadline[]>("deadlines", () => api.getDeadlines());
@@ -333,10 +40,15 @@ export default function DeadlinesPage() {
     deadlines.reload();
   }
 
+  async function removeDeadline(id: number) {
+    await api.deleteDeadline(id);
+    deadlines.reload();
+  }
+
   return (
-    <div className="animate-fade-up space-y-6">
+    <div className="animate-fade-up min-w-0 space-y-6">
       <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div>
+        <div className="min-w-0">
           <p className="eyebrow">Shared calendar</p>
           <h1 className="mt-1 font-display text-3xl font-bold tracking-tight text-white sm:text-4xl">
             Deadlines, <span className="text-gradient">counted down.</span>
@@ -348,7 +60,7 @@ export default function DeadlinesPage() {
         </div>
         <button
           type="button"
-          className="btn-primary"
+          className="btn-primary shrink-0"
           onClick={() => setAdding((value) => !value)}
           aria-expanded={adding}
         >
@@ -419,10 +131,7 @@ export default function DeadlinesPage() {
                 onEdit={() => setEditingId(deadline.id)}
                 onCancelEdit={() => setEditingId(null)}
                 onSave={(input) => saveDeadline(deadline.id, input)}
-                onDelete={async () => {
-                  await api.deleteDeadline(deadline.id);
-                  deadlines.reload();
-                }}
+                onDelete={() => removeDeadline(deadline.id)}
               />
             ))}
           </ul>
@@ -430,7 +139,7 @@ export default function DeadlinesPage() {
 
         {past.length > 0 ? (
           <div className="mt-7">
-            <p className="eyebrow">Past</p>
+            <h3 className="eyebrow">Past</h3>
             <ul className="mt-2 space-y-2">
               {past.map((deadline) => (
                 <DeadlineRow
@@ -441,10 +150,7 @@ export default function DeadlinesPage() {
                   onEdit={() => setEditingId(deadline.id)}
                   onCancelEdit={() => setEditingId(null)}
                   onSave={(input) => saveDeadline(deadline.id, input)}
-                  onDelete={async () => {
-                    await api.deleteDeadline(deadline.id);
-                    deadlines.reload();
-                  }}
+                  onDelete={() => removeDeadline(deadline.id)}
                 />
               ))}
             </ul>

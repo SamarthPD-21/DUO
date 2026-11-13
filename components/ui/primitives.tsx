@@ -1,5 +1,5 @@
-import type { ReactNode } from "react";
-import { cn, clampPercent } from "@/lib/client/theme";
+import type { ReactNode, Ref } from "react";
+import { cn, clampPercent, hexToRgba, TEAM_COLOR } from "@/lib/client/theme";
 
 export function Skeleton({ className }: { className?: string }) {
   return <div className={cn("skeleton", className)} aria-hidden="true" />;
@@ -111,9 +111,9 @@ export function ProgressBar({
   return (
     <div className={className}>
       {label ? (
-        <div className="mb-1.5 flex items-center justify-between text-[0.7rem] font-medium uppercase tracking-[0.12em] text-white/40">
+        <div className="mb-1.5 flex items-center justify-between text-2xs font-medium uppercase tracking-[0.12em] text-faint">
           <span>{label}</span>
-          <span className="tabular-nums text-white/60">{percent}%</span>
+          <span className="tabular-nums text-soft">{percent}%</span>
         </div>
       ) : null}
       <div
@@ -143,7 +143,7 @@ export function Ring({
   progress,
   size = 64,
   stroke = 6,
-  color = "#8b5cf6",
+  color = TEAM_COLOR,
   track = "rgba(255,255,255,0.08)",
   children,
   label,
@@ -186,46 +186,194 @@ export function Ring({
   );
 }
 
-export function StatPill({
+type Tone = "team" | "samu" | "sansu" | "mint";
+
+const TONE_TEXT: Record<Tone, string> = {
+  team: "text-team-text",
+  samu: "text-samu-text",
+  sansu: "text-sansu-text",
+  mint: "text-emerald-300",
+};
+
+export function StatTile({
   label,
   value,
+  hint,
   tone = "team",
+  size = "md",
+  testId,
 }: {
   label: string;
   value: string;
-  tone?: "team" | "samu" | "sansu" | "mint";
+  hint?: string;
+  tone?: Tone;
+  size?: "sm" | "md";
+  testId?: string;
 }) {
-  const tones: Record<string, string> = {
-    team: "border-violet-400/25 bg-violet-500/10 text-violet-200",
-    samu: "border-amber-400/25 bg-amber-500/10 text-amber-200",
-    sansu: "border-rose-400/25 bg-rose-500/10 text-rose-200",
-    mint: "border-emerald-400/25 bg-emerald-500/10 text-emerald-200",
-  };
   return (
-    <div className={cn("rounded-xl border px-3 py-2", tones[tone])}>
-      <p className="text-[0.62rem] font-semibold uppercase tracking-[0.14em] opacity-70">
+    <div className="rounded-xl border border-white/[0.08] bg-white/[0.025] px-3.5 py-3">
+      <p className="text-3xs font-semibold uppercase tracking-[0.14em] text-faint">
         {label}
       </p>
-      <p className="font-display text-lg font-bold tabular-nums">{value}</p>
+      <p
+        className={cn(
+          "mt-0.5 font-display font-bold tabular-nums",
+          size === "sm" ? "text-base" : "text-xl",
+          TONE_TEXT[tone],
+        )}
+        data-testid={testId}
+      >
+        {value}
+      </p>
+      {hint ? <p className="text-3xs text-faint">{hint}</p> : null}
     </div>
+  );
+}
+
+export function Badge({
+  children,
+  color,
+  className,
+}: {
+  children: ReactNode;
+  color?: string;
+  className?: string;
+}) {
+  return (
+    <span
+      className={cn("badge", className)}
+      style={
+        color
+          ? { backgroundColor: hexToRgba(color, 0.12), color }
+          : undefined
+      }
+    >
+      {children}
+    </span>
+  );
+}
+
+export function GroupHeader({
+  emoji,
+  label,
+  count,
+  color,
+  as: Tag = "h3",
+}: {
+  emoji: string;
+  label: string;
+  count?: string;
+  color?: string | null;
+  as?: "h2" | "h3";
+}) {
+  const accent = color ?? TEAM_COLOR;
+  return (
+    <div className="mb-3 flex items-center gap-2">
+      <span
+        className="grid size-8 place-items-center rounded-lg border text-sm"
+        style={{
+          borderColor: hexToRgba(accent, 0.25),
+          backgroundColor: hexToRgba(accent, 0.1),
+        }}
+        aria-hidden="true"
+      >
+        {emoji}
+      </span>
+      <Tag className="font-display text-base font-semibold text-white">
+        {label}
+      </Tag>
+      {count ? (
+        <span className="text-2xs tabular-nums text-faint">{count}</span>
+      ) : null}
+      <span className="h-px flex-1 bg-white/[0.06]" aria-hidden="true" />
+    </div>
+  );
+}
+
+export function StatusNote({
+  message,
+  tone = "success",
+}: {
+  message: string;
+  tone?: "success" | "info";
+}) {
+  const styles =
+    tone === "success"
+      ? "border-emerald-400/20 bg-emerald-500/[0.08] text-emerald-200"
+      : "border-white/10 bg-white/[0.04] text-soft";
+  return (
+    <p
+      role="status"
+      className={cn(
+        "inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-medium",
+        styles,
+      )}
+    >
+      {message}
+    </p>
   );
 }
 
 export function ErrorNote({
   message,
   onRetry,
+  onDismiss,
 }: {
   message: string;
   onRetry?: () => void;
+  onDismiss?: () => void;
 }) {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rose-400/20 bg-rose-500/[0.08] px-3.5 py-2.5 text-sm text-rose-200">
+    <div
+      role="alert"
+      className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rose-400/20 bg-rose-500/[0.08] px-3.5 py-2.5 text-sm text-rose-200"
+    >
       <span>{message}</span>
       {onRetry ? (
         <button type="button" className="btn-ghost px-2.5 py-1 text-xs" onClick={onRetry}>
           Retry
         </button>
       ) : null}
+      {onDismiss ? (
+        <button
+          type="button"
+          className="btn-ghost px-2.5 py-1 text-xs"
+          onClick={onDismiss}
+        >
+          Dismiss
+        </button>
+      ) : null}
     </div>
   );
 }
+
+export function IconButton({
+  label,
+  children,
+  tone = "default",
+  className,
+  ref,
+  ...props
+}: React.ButtonHTMLAttributes<HTMLButtonElement> & {
+  label: string;
+  tone?: "default" | "danger";
+  ref?: Ref<HTMLButtonElement>;
+}) {
+  return (
+    <button
+      ref={ref}
+      type="button"
+      aria-label={label}
+      className={cn(
+        "btn-icon size-8",
+        tone === "danger" &&
+          "hover:border-rose-400/30 hover:bg-rose-500/10 hover:text-rose-300",
+        className,
+      )}
+      {...props}
+    >
+      {children}
+    </button>
+  );
+}
+

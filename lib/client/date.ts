@@ -14,13 +14,6 @@ const longDate = new Intl.DateTimeFormat("en-US", {
   day: "numeric",
 });
 
-const fullDate = new Intl.DateTimeFormat("en-US", {
-  timeZone: "UTC",
-  weekday: "long",
-  month: "long",
-  day: "numeric",
-});
-
 const hourFormat = new Intl.DateTimeFormat("en-US", {
   timeZone: TZ,
   hour: "numeric",
@@ -46,10 +39,6 @@ export function formatShortDate(iso: string): string {
   return longDate.format(parseISO(iso));
 }
 
-export function formatLongDate(iso: string): string {
-  return fullDate.format(parseISO(iso));
-}
-
 export function relativeDate(iso: string): string {
   const today = todayISO();
   if (iso === today) return "Today";
@@ -60,13 +49,6 @@ export function relativeDate(iso: string): string {
 
 export function isToday(iso: string): boolean {
   return iso === todayISO();
-}
-
-export function weekdayInitial(iso: string): string {
-  return new Intl.DateTimeFormat("en-US", {
-    timeZone: "UTC",
-    weekday: "narrow",
-  }).format(parseISO(iso));
 }
 
 export interface Greeting {

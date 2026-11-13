@@ -1,15 +1,23 @@
-import type { UserId } from "@/lib/types";
+import type { Deadline, UserId } from "@/lib/types";
 
 export const TEAM_COLOR = "#8b5cf6";
+export const MINT_COLOR = "#34d399";
 
-export const MEMBERS: Record<
-  UserId,
-  { name: string; nickname: string; accent: string; soft: string; glow: string }
-> = {
+export interface MemberTheme {
+  name: string;
+  nickname: string;
+  accent: string;
+  accentText: string;
+  soft: string;
+  glow: string;
+}
+
+export const MEMBERS: Record<UserId, MemberTheme> = {
   samu: {
     name: "Samarth",
     nickname: "Samu",
     accent: "#f59e0b",
+    accentText: "#fcd34d",
     soft: "rgba(245, 158, 11, 0.16)",
     glow: "rgba(245, 158, 11, 0.35)",
   },
@@ -17,10 +25,25 @@ export const MEMBERS: Record<
     name: "Sanskriti",
     nickname: "Sansu",
     accent: "#f43f5e",
+    accentText: "#fda4af",
     soft: "rgba(244, 63, 94, 0.16)",
     glow: "rgba(244, 63, 94, 0.35)",
   },
 };
+
+export interface WhoTone {
+  label: string;
+  color: string;
+  text: string;
+}
+
+export function whoTone(who: Deadline["who"]): WhoTone {
+  if (who === "both") {
+    return { label: "Both", color: TEAM_COLOR, text: "#c4b5fd" };
+  }
+  const member = MEMBERS[who];
+  return { label: member.nickname, color: member.accent, text: member.accentText };
+}
 
 export const ENCOURAGEMENTS = [
   "Small brick, solid wall. Keep stacking.",

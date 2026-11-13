@@ -8,9 +8,9 @@ export function errorMessage(error: unknown): string {
 }
 
 interface InternalState<T> {
-  data: T | null;
   key: string | null;
   nonce: number;
+  data: T | null;
   error: string | null;
 }
 
@@ -23,17 +23,17 @@ export interface ApiResource<T> {
 }
 
 /**
- * Small client-side resource hook. `key` identifies the request (for example
- * `tasks:2026-11-12`), so changing the key flips `loading` automatically while
- * the new request is in flight.
+ * Keyed client-side resource. Data is only exposed for the active key, so a
+ * date switch can never paint the previous day's payload under a new header.
  */
 export function useApi<T>(key: string, load: () => Promise<T>): ApiResource<T> {
   const loadRef = useRef(load);
+  const mutationRef = useRef(0);
   const [nonce, setNonce] = useState(0);
   const [state, setState] = useState<InternalState<T>>({
-    data: null,
     key: null,
     nonce: -1,
+    data: null,
     error: null,
   });
 
@@ -45,21 +45,24 @@ export function useApi<T>(key: string, load: () => Promise<T>): ApiResource<T> {
     let alive = true;
     const currentKey = key;
     const currentNonce = nonce;
+    const mutationAtStart = mutationRef.current;
+
     loadRef
       .current()
       .then((data) => {
-        if (!alive) return;
-        setState({ data, key: currentKey, nonce: currentNonce, error: null });
+        if (!alive || mutationRef.current !== mutationAtStart) return;
+        setState({ key: currentKey, nonce: currentNonce, data, error: null });
       })
       .catch((error: unknown) => {
-        if (!alive) return;
+        if (!alive || mutationRef.current !== mutationAtStart) return;
         setState((previous) => ({
-          ...previous,
           key: currentKey,
           nonce: currentNonce,
+          data: previous.key === currentKey ? previous.data : null,
           error: errorMessage(error),
         }));
       });
+
     return () => {
       alive = false;
     };
@@ -71,6 +74,7 @@ export function useApi<T>(key: string, load: () => Promise<T>): ApiResource<T> {
 
   const setData = useCallback(
     (updater: T | ((previous: T | null) => T | null)) => {
+      mutationRef.current += 1;
       setState((previous) => ({
         ...previous,
         data:
@@ -85,7 +89,7 @@ export function useApi<T>(key: string, load: () => Promise<T>): ApiResource<T> {
   const loading = state.key !== key || state.nonce !== nonce;
 
   return {
-    data: state.data,
+    data: state.key === key ? state.data : null,
     loading,
     error: loading ? null : state.error,
     reload,

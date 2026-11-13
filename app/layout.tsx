@@ -15,7 +15,10 @@ const grotesk = Space_Grotesk({
 });
 
 export const metadata: Metadata = {
-  title: "DUO — Samu + Sansu vs The World",
+  title: {
+    default: "DUO — Samu + Sansu vs The World",
+    template: "%s · DUO",
+  },
   description:
     "A private basecamp for Samu and Sansu. Tasks, focus, goals and deadlines — one team against the world.",
   applicationName: "DUO",

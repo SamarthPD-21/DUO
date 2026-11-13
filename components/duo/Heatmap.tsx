@@ -1,5 +1,3 @@
-"use client";
-
 import { formatShortDate, todayISO } from "@/lib/client/date";
 import {
   INTENSITY_ALPHA,
@@ -42,7 +40,7 @@ export default function Heatmap({ days }: { days: HeatmapDay[] }) {
           {activeDays} active {activeDays === 1 ? "day" : "days"} in the last{" "}
           {sorted.length} — two people, one grid.
         </p>
-        <div className="flex flex-wrap items-center gap-3 text-[0.68rem] text-white/45">
+        <div className="flex flex-wrap items-center gap-3 text-2xs text-soft">
           <span className="inline-flex items-center gap-1.5">
             <span
               className="size-2.5 rounded-[3px]"
@@ -118,7 +116,48 @@ export default function Heatmap({ days }: { days: HeatmapDay[] }) {
         ))}
       </div>
 
-      <p className="mt-2 text-[0.68rem] text-white/30">
+      <details className="mt-3">
+        <summary className="cursor-pointer text-2xs font-semibold text-soft">
+          Show as table
+        </summary>
+        <div className="mt-2 max-h-64 overflow-auto rounded-xl border border-white/[0.07]">
+          <table className="w-full border-collapse text-left text-2xs">
+            <caption className="sr-only">
+              Daily activity for the last {sorted.length} days
+            </caption>
+            <thead className="sticky top-0 bg-ink-850 text-faint">
+              <tr>
+                <th scope="col" className="px-2 py-1.5 font-semibold">
+                  Day
+                </th>
+                <th scope="col" className="px-2 py-1.5 font-semibold">
+                  Samu
+                </th>
+                <th scope="col" className="px-2 py-1.5 font-semibold">
+                  Sansu
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {sorted.map((day) => (
+                <tr key={day.date} className="border-t border-white/[0.05]">
+                  <th scope="row" className="px-2 py-1.5 font-medium text-soft">
+                    {formatShortDate(day.date)}
+                  </th>
+                  <td className="px-2 py-1.5 tabular-nums text-faint">
+                    {day.samu}/4
+                  </td>
+                  <td className="px-2 py-1.5 tabular-nums text-faint">
+                    {day.sansu}/4
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </details>
+
+      <p className="mt-2 text-2xs text-faint">
         Today is {formatShortDate(todayISO())}. Cells fade on quiet days — they do
         not judge. Show up again tomorrow.
       </p>

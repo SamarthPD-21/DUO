@@ -15,10 +15,26 @@
   --color-mist: #e8e8f2;
   --color-soft: #c3c5d6;
   --color-muted: #9296ab;
+  --color-faint: #7c8096;
   --color-samu: #f59e0b;
   --color-sansu: #f43f5e;
   --color-team: #8b5cf6;
   --color-mint: #34d399;
+  --color-samu-text: #fcd34d;
+  --color-sansu-text: #fda4af;
+  --color-team-text: #c4b5fd;
+
+  --color-surface-1: #101017;
+  --color-surface-2: #16161f;
+  --color-surface-3: #1c1c27;
+  --color-line: rgba(255, 255, 255, 0.1);
+  --color-line-strong: rgba(255, 255, 255, 0.25);
+
+  --text-2xs: 0.6875rem;
+  --text-2xs--line-height: 1rem;
+  --text-3xs: 0.625rem;
+  --text-3xs--line-height: 0.875rem;
+  --tracking-label: 0.18em;
 }
 
 @layer base {
@@ -31,21 +47,32 @@
     min-height: 100%;
   }
 
+  html {
+    scroll-padding-top: 5rem;
+    scroll-padding-bottom: calc(4.5rem + env(safe-area-inset-bottom));
+  }
+
+  @media (min-width: 768px) {
+    html {
+      scroll-padding-bottom: 1rem;
+    }
+  }
+
   body {
-    background-color: #0b0b10;
+    background-color: var(--color-ink-900);
     background-image:
       radial-gradient(55rem 38rem at 8% -8%, rgba(245, 158, 11, 0.11), transparent 62%),
       radial-gradient(45rem 32rem at 96% 2%, rgba(244, 63, 94, 0.11), transparent 62%),
       radial-gradient(70rem 48rem at 50% 118%, rgba(139, 92, 246, 0.16), transparent 64%);
     background-attachment: fixed;
-    color: #e8e8f2;
+    color: var(--color-mist);
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
   }
 
   ::selection {
     background: rgba(139, 92, 246, 0.4);
-    color: #ffffff;
+    color: var(--color-mist);
   }
 
   :focus-visible {
@@ -65,7 +92,7 @@
   ::-webkit-scrollbar-thumb {
     background: rgba(255, 255, 255, 0.12);
     border-radius: 999px;
-    border: 2px solid #0b0b10;
+    border: 2px solid var(--color-ink-900);
   }
 
   ::-webkit-scrollbar-thumb:hover {
@@ -86,23 +113,23 @@
   }
 
   .eyebrow {
-    @apply text-[0.68rem] font-semibold uppercase tracking-[0.22em] text-white/40;
+    @apply text-2xs font-semibold uppercase tracking-label text-faint;
   }
 
   .field {
-    @apply w-full rounded-xl border border-white/10 bg-white/[0.04] px-3.5 py-2.5 text-sm text-white outline-none transition placeholder:text-white/25;
+    @apply w-full rounded-xl border border-line-strong bg-white/[0.05] px-3.5 py-2.5 text-sm text-white transition placeholder:text-white/45;
   }
 
   .field:hover {
-    @apply border-white/15;
+    @apply border-white/40;
   }
 
   .field:focus {
-    @apply border-violet-400/60 bg-white/[0.06] ring-2 ring-violet-500/20;
+    @apply border-violet-300 bg-white/[0.07] ring-2 ring-violet-500/20;
   }
 
   .field-label {
-    @apply mb-1.5 block text-[0.7rem] font-semibold uppercase tracking-[0.14em] text-white/45;
+    @apply mb-1.5 block text-2xs font-semibold uppercase tracking-[0.14em] text-faint;
   }
 
   .btn {
@@ -131,7 +158,7 @@
   }
 
   .badge {
-    @apply inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[0.65rem] font-semibold uppercase tracking-[0.08em];
+    @apply inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-3xs font-semibold uppercase tracking-[0.08em];
   }
 
   .text-gradient {
