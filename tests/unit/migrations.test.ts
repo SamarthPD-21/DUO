@@ -10,7 +10,7 @@ test("fresh database migrates through schema and seed versions", () => {
   const version = db.prepare("PRAGMA user_version").get() as {
     user_version: number;
   };
-  assert.equal(Number(version.user_version), 2);
+  assert.equal(Number(version.user_version), 3);
   assert.equal(Number((db.prepare("SELECT COUNT(*) AS n FROM tracks").get() as { n: number }).n), 8);
   applyMigrations(db);
   assert.equal(Number((db.prepare("SELECT COUNT(*) AS n FROM tracks").get() as { n: number }).n), 8);
@@ -31,7 +31,7 @@ test("schema checks date formats, text lengths, and distinct cheer users", () =>
   ).run());
   assert.throws(() => db.prepare(
     `INSERT INTO checkins(user_id,date,energy,mood,hours)
-     VALUES('samu','2101-01-01',3,3,8)`,
+     VALUES('samu','2026-00-10',3,3,8)`,
   ).run());
   assert.throws(() => db.prepare(
     `INSERT INTO goals(user_id,title,target_date,created_at)
@@ -118,7 +118,7 @@ test("legacy version zero database preserves user rows through rebuild", () => {
   const version = db.prepare("PRAGMA user_version").get() as {
     user_version: number;
   };
-  assert.equal(Number(version.user_version), 2);
+  assert.equal(Number(version.user_version), 3);
   db.close();
 });
 
@@ -249,5 +249,49 @@ test("a database created by the first release upgrades with its indexes and rows
     .prepare("SELECT name, tbl_name FROM sqlite_master WHERE type='index' AND name=?")
     .get("tasks_user_date") as { name: string; tbl_name: string } | undefined;
   assert.equal(indexes?.tbl_name, "tasks");
+  db.close();
+});
+
+test("a database already at version 2 without integrity checks is rebuilt with them", () => {
+  const db = new DatabaseSync(":memory:");
+  db.exec(FIRST_RELEASE_SCHEMA);
+  db.exec(`
+    DROP TABLE schema_migrations;
+    CREATE TABLE app_meta(key TEXT PRIMARY KEY, value TEXT NOT NULL);
+    INSERT INTO app_meta VALUES('seeded','1');
+    INSERT INTO tracks VALUES(1,'samu','Kaggle','🏅','#f59e0b',0);
+    INSERT INTO tasks VALUES(2,'samu','2019-12-30','Planned long ago',1,60,1,0,NULL,9);
+    INSERT INTO cheers VALUES(3,'samu','sansu','Proud of you',12,0);
+    PRAGMA user_version=2;
+  `);
+
+  applyMigrations(db);
+
+  const version = db.prepare("PRAGMA user_version").get() as { user_version: number };
+  assert.equal(Number(version.user_version), 3);
+  // Old rows survive, including dates outside the range the API accepts today.
+  const task = db.prepare("SELECT title, date FROM tasks WHERE id=2").get() as { title: string; date: string };
+  assert.deepEqual({ ...task }, { title: "Planned long ago", date: "2019-12-30" });
+  const seeded = db.prepare("SELECT value FROM app_meta WHERE key='seeded'").get() as { value: string };
+  assert.equal(seeded.value, "1");
+  // The rebuilt tables now enforce the checks.
+  assert.throws(() =>
+    db.prepare("INSERT INTO cheers(from_user,to_user,message,created_at) VALUES('samu','samu','Self',1)").run(),
+  );
+  db.close();
+});
+
+test("an up-to-date database is not rebuilt again", () => {
+  const db = new DatabaseSync(":memory:");
+  applyMigrations(db);
+  const before = db.prepare("SELECT COUNT(*) AS n FROM tracks").get() as { n: number };
+  db.exec("PRAGMA user_version=2");
+
+  applyMigrations(db);
+
+  const after = db.prepare("SELECT COUNT(*) AS n FROM tracks").get() as { n: number };
+  assert.equal(Number(after.n), Number(before.n));
+  const version = db.prepare("PRAGMA user_version").get() as { user_version: number };
+  assert.equal(Number(version.user_version), 3);
   db.close();
 });

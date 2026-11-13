@@ -1,4 +1,4 @@
-import type { DatabaseSync } from "node:sqlite";
+import { DatabaseSync } from "node:sqlite";
 import { chmodSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { DATA_DIR } from "../config";
@@ -28,7 +28,6 @@ CREATE TABLE tasks (
   user_id TEXT NOT NULL CHECK(user_id IN ('samu','sansu')),
   date TEXT NOT NULL CHECK(
     date GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'
-    AND date BETWEEN '2020-01-01' AND '2100-12-31'
     AND date(date, '+0 days') IS NOT NULL
     AND date(date, '+0 days') = date
   ),
@@ -48,7 +47,6 @@ CREATE TABLE focus_sessions (
   task_id INTEGER REFERENCES tasks(id) ON DELETE SET NULL,
   date TEXT NOT NULL CHECK(
     date GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'
-    AND date BETWEEN '2020-01-01' AND '2100-12-31'
     AND date(date, '+0 days') IS NOT NULL
     AND date(date, '+0 days') = date
   ),
@@ -60,7 +58,6 @@ CREATE TABLE checkins (
   user_id TEXT NOT NULL CHECK(user_id IN ('samu','sansu')),
   date TEXT NOT NULL CHECK(
     date GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'
-    AND date BETWEEN '2020-01-01' AND '2100-12-31'
     AND date(date, '+0 days') IS NOT NULL
     AND date(date, '+0 days') = date
   ),
@@ -81,7 +78,6 @@ CREATE TABLE goals (
   target_date TEXT CHECK(
     target_date IS NULL OR (
       target_date GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'
-      AND target_date BETWEEN '2020-01-01' AND '2100-12-31'
       AND date(target_date, '+0 days') IS NOT NULL
       AND date(target_date, '+0 days') = target_date
     )
@@ -101,7 +97,6 @@ CREATE TABLE deadlines (
   title TEXT NOT NULL CHECK(length(title) BETWEEN 1 AND 200),
   date TEXT NOT NULL CHECK(
     date GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'
-    AND date BETWEEN '2020-01-01' AND '2100-12-31'
     AND date(date, '+0 days') IS NOT NULL
     AND date(date, '+0 days') = date
   ),
@@ -147,6 +142,7 @@ const tables = [
   "milestones",
   "deadlines",
   "cheers",
+  "app_meta",
 ] as const;
 const columns: Record<(typeof tables)[number], string> = {
   sessions: "token_hash,user_id,created_at,expires_at",
@@ -159,6 +155,7 @@ const columns: Record<(typeof tables)[number], string> = {
   milestones: "id,goal_id,title,done,sort",
   deadlines: "id,title,date,who,note,is_estimate",
   cheers: "id,from_user,to_user,message,created_at,seen",
+  app_meta: "key,value",
 };
 
 function tableExists(db: DatabaseSync, table: string): boolean {
@@ -291,16 +288,56 @@ function seed(db: DatabaseSync): void {
   db.prepare("INSERT INTO app_meta(key,value) VALUES('seeded','1')").run();
 }
 
+/** Table definitions exactly as the current schema creates them. */
+function currentTableDefinitions(): Map<string, string> {
+  const reference = new DatabaseSync(":memory:");
+  try {
+    reference.exec(schema);
+    return tableDefinitions(reference);
+  } finally {
+    reference.close();
+  }
+}
+
+function tableDefinitions(db: DatabaseSync): Map<string, string> {
+  const rows = db
+    .prepare("SELECT name, sql FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'")
+    .all() as Array<{ name: string; sql: string }>;
+  return new Map(rows.map((row) => [row.name, row.sql]));
+}
+
+function hasOutdatedTables(db: DatabaseSync): boolean {
+  const existing = tableDefinitions(db);
+  for (const [name, sql] of currentTableDefinitions()) {
+    if (existing.get(name) !== sql) return true;
+  }
+  return false;
+}
+
+function hasExistingTables(db: DatabaseSync): boolean {
+  return tables.some((table) => tableExists(db, table));
+}
+
 interface Migration {
   version: number;
-  rebuildsTables?: boolean;
+  /** When it returns true the tables are rebuilt, so a backup is taken first. */
+  rebuildsTables?(db: DatabaseSync): boolean;
   foreignKeysOff?: boolean;
   up(db: DatabaseSync): void;
 }
 
 const MIGRATIONS: readonly Migration[] = [
-  { version: 1, rebuildsTables: true, foreignKeysOff: true, up: migrateSchema },
+  { version: 1, rebuildsTables: hasExistingTables, foreignKeysOff: true, up: migrateSchema },
   { version: 2, up: seed },
+  // Databases created before the integrity CHECKs existed get them by rebuilding their tables.
+  {
+    version: 3,
+    rebuildsTables: hasOutdatedTables,
+    foreignKeysOff: true,
+    up: (db) => {
+      if (hasOutdatedTables(db)) migrateSchema(db);
+    },
+  },
 ];
 
 function currentVersion(db: DatabaseSync): number {
@@ -335,7 +372,7 @@ function backupBeforeRebuild(db: DatabaseSync, version: number): void {
 export function applyMigrations(db: DatabaseSync): void {
   for (const migration of MIGRATIONS) {
     if (currentVersion(db) >= migration.version) continue;
-    if (migration.rebuildsTables) {
+    if (migration.rebuildsTables?.(db)) {
       backupBeforeRebuild(db, migration.version);
     }
     if (migration.foreignKeysOff) db.exec("PRAGMA foreign_keys=OFF");
