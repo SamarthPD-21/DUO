@@ -6,7 +6,7 @@ import { join } from "node:path";
 const dir = mkdtempSync(join(tmpdir(), "duo-auth-"));
 process.env.DUO_DATA_DIR = dir;
 process.env.DUO_MAX_ATTEMPTS = "2";
-const auth = await import("../lib/server/auth");
+const auth = await import("../../lib/server/auth");
 test("client IP trusts forwarded headers only when explicitly enabled", () => {
   const headers = new Headers({
     "x-real-ip": "198.51.100.8",

@@ -6,7 +6,7 @@ import {
   int,
   text,
   ValidationError,
-} from "../lib/server/validate";
+} from "../../lib/server/validate";
 test("date accepts real ISO calendar dates only", () => {
   assert.equal(date("2026-11-12"), "2026-11-12");
   assert.throws(() => date("2026-02-30"), ValidationError);

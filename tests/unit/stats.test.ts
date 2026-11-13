@@ -5,9 +5,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 const dir = mkdtempSync(join(tmpdir(), "duo-stats-"));
 process.env.DUO_DATA_DIR = dir;
-const { getDb } = await import("../lib/server/db");
+const { getDb } = await import("../../lib/server/db");
 const { levelForXp, todayInTz, buildDashboard } = await import(
-  "../lib/server/stats"
+  "../../lib/server/stats"
 );
 test("level thresholds and progress math are exact", () => {
   assert.deepEqual(levelForXp(0), {
