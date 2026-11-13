@@ -9,7 +9,7 @@
     "lint": "eslint",
     "setup": "node scripts/setup.mjs",
     "unlock": "node scripts/unlock.mjs",
-    "test": "node --import ./scripts/ts-resolver.mjs --test tests/"
+    "test": "node --import ./scripts/ts-resolver.mjs --test tests/unit/"
   },
   "dependencies": {
     "next": "16.4.6",
