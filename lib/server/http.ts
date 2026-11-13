@@ -1,11 +1,10 @@
-import { cookies } from "next/headers";
-import { COOKIE_NAME } from "./config";
-import { meFor, userForToken } from "./auth";
-import type { UserId } from "../types";
 import { ValidationError } from "./validate";
+import { meFor } from "./auth";
+import type { UserId } from "../types";
 import { HttpError } from "./errors";
 export { HttpError } from "./errors";
 export { requireUser } from "./auth";
+export const userMe = (id: UserId) => meFor(id);
 export function json(
   data: unknown,
   status = 200,
@@ -27,10 +26,6 @@ export async function body(request: Request): Promise<Record<string, unknown>> {
     throw new ValidationError("Invalid JSON body");
   }
 }
-export async function currentUser(): Promise<UserId | null> {
-  const jar = await cookies();
-  return userForToken(jar.get(COOKIE_NAME)?.value);
-}
 export async function route<T>(fn: () => Promise<T> | T): Promise<Response> {
   try {
     const value = await fn();
@@ -46,4 +41,3 @@ export async function route<T>(fn: () => Promise<T> | T): Promise<Response> {
     return fail("internal server error", 500);
   }
 }
-export const userMe = (id: UserId) => meFor(id);

@@ -44,7 +44,8 @@ test("timezone date and fresh dashboard heatmap contract", () => {
 test("personal and team streaks handle today and yesterday edges", () => {
   const db = getDb();
   db.prepare(
-    "INSERT INTO tasks(user_id,date,title,created_at,done) VALUES('samu','2026-11-12','a',1,1)",
+    `INSERT INTO tasks(user_id,date,title,created_at,done,done_at)
+     VALUES('samu','2026-11-12','a',1,1,2)`,
   ).run();
   db.prepare(
     "INSERT INTO checkins(user_id,date,energy,mood,hours) VALUES('sansu','2026-11-12',3,3,1)",

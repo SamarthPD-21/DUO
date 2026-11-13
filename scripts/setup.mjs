@@ -1,12 +1,12 @@
 import { stdin, stdout } from "node:process";
-import { chmod, mkdir, writeFile } from "node:fs/promises";
+import { chmod, mkdir, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { randomBytes, scrypt as scryptCallback } from "node:crypto";
 import { DatabaseSync as SqliteDatabase } from "node:sqlite";
 import { promisify } from "node:util";
 import { SCRYPT_PARAMS } from "../lib/server/scrypt-params.mjs";
-import { DATA_DIR, DB_PATH } from "../lib/server/config.ts";
+import { DATA_DIR, DB_PATH } from "../lib/server/config.mjs";
 import { revokeSessions } from "../lib/server/session-utils.mjs";
 
 const scrypt = promisify(scryptCallback);
@@ -80,7 +80,9 @@ try {
   await mkdir(dataDir, { recursive: true, mode: 0o700 });
   await chmod(dataDir, 0o700);
   const authPath = join(dataDir, "auth.json");
-  await writeFile(authPath, `${JSON.stringify(records, null, 2)}\n`, { mode: 0o600 });
+  const temporaryAuthPath = `${authPath}.tmp`;
+  await writeFile(temporaryAuthPath, `${JSON.stringify(records, null, 2)}\n`, { mode: 0o600 });
+  await rename(temporaryAuthPath, authPath);
   await chmod(authPath, 0o600);
   try {
     const database = new SqliteDatabase(DB_PATH);

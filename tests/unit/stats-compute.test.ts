@@ -6,11 +6,40 @@ import type { DashboardData } from "@/lib/server/stats/load";
 test("dashboard computation derives streaks, XP, and heatmap from aggregated rows", () => {
   const activity: DashboardData["activity"] = [];
   for (const date of ["2026-11-12", "2026-11-13"]) {
-    activity.push({ user_id: "samu", date, tasks_done: 1, tasks_total: 2, focus_minutes: 25, checked_in: 0 });
-    activity.push({ user_id: "sansu", date, tasks_done: 0, tasks_total: 1, focus_minutes: 0, checked_in: 1 });
+    activity.push({
+      user_id: "samu",
+      date,
+      tasks_done: 1,
+      tasks_total: 2,
+      focus_minutes: 25,
+      checked_in: 0,
+    });
+    activity.push({
+      user_id: "sansu",
+      date,
+      tasks_done: 0,
+      tasks_total: 1,
+      focus_minutes: 0,
+      checked_in: 1,
+    });
   }
-  const data: DashboardData = { activity, xp: [{ user_id: "samu", xp: 15 }, { user_id: "sansu", xp: 15 }], tracks: [], goals: [], deadlines: [] };
-  const dashboard = computeDashboard(data, "2026-11-13", "2026-11-07", "2026-08-22", { text: "Keep going", author: "DUO" });
+  const data: DashboardData = {
+    activity,
+    xp: [
+      { user_id: "samu", xp: 15 },
+      { user_id: "sansu", xp: 15 },
+    ],
+    tracks: [],
+    goals: [],
+    deadlines: [],
+  };
+  const dashboard = computeDashboard(
+    data,
+    "2026-11-13",
+    "2026-11-07",
+    "2026-08-22",
+    { text: "Keep going", author: "DUO" },
+  );
   assert.equal(dashboard.team.streak, 2);
   assert.equal(dashboard.team.bestStreak, 2);
   assert.equal(dashboard.team.xp, 30);

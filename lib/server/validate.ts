@@ -1,12 +1,10 @@
 export class ValidationError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "ValidationError";
+  }
 }
 export type IdParams = { params: Promise<{ id: string }> };
-export function object(value: unknown): Record<string, unknown> {
-  if (!value || typeof value !== "object" || Array.isArray(value)) {
-    throw new ValidationError("Expected an object");
-  }
-  return value as Record<string, unknown>;
-}
 export function text(
   value: unknown,
   name: string,
@@ -16,13 +14,18 @@ export function text(
   if (value === undefined && !required) {
     return "";
   }
+  if (typeof value !== "string") {
+    throw new ValidationError(`Invalid ${name}`);
+  }
+  const trimmed = value.trim();
   if (
-    typeof value !== "string" || (required && !value.trim()) ||
-    value.length > max
+    (required && !trimmed) ||
+    trimmed.length > max ||
+    /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(trimmed)
   ) {
     throw new ValidationError(`Invalid ${name}`);
   }
-  return value;
+  return trimmed;
 }
 export function date(value: unknown, name = "date"): string {
   if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) {

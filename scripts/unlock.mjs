@@ -1,10 +1,11 @@
-import { mkdir } from "node:fs/promises";
-import { dirname } from "node:path";
+import { existsSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
-import { DB_PATH } from "../lib/server/config.ts";
-await mkdir(dirname(DB_PATH), { recursive: true, mode: 0o700 });
+import { DB_PATH } from "../lib/server/config.mjs";
+if (!existsSync(DB_PATH)) {
+  throw new Error(`Database does not exist: ${DB_PATH}`);
+}
 const db = new DatabaseSync(DB_PATH);
 db.exec("PRAGMA busy_timeout=5000");
-db.exec("CREATE TABLE IF NOT EXISTS lockouts(ip TEXT PRIMARY KEY,failed INTEGER NOT NULL,locked_until INTEGER NOT NULL DEFAULT 0); DELETE FROM lockouts");
+db.exec("DELETE FROM lockouts");
 db.close();
 console.log("Cleared DUO lockouts.");

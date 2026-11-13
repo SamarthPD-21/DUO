@@ -36,9 +36,17 @@ test("sessions expire and can be revoked", () => {
 test("credentials reload from disk and passwords are verified", async () => {
   delete process.env.DUO_SAMU_PASSWORD;
   delete process.env.DUO_SANSU_PASSWORD;
-  const records = Object.fromEntries(([["samu", "password-for-samu"], ["sansu", "password-for-sansu"]] as const).map(([user, password]) => {
+  const pairs = [
+    ["samu", "password-for-samu"],
+    ["sansu", "password-for-sansu"],
+  ] as const;
+  const records = Object.fromEntries(pairs.map(([user, password]) => {
     const salt = randomBytes(16);
-    return [user, { salt: salt.toString("hex"), hash: scryptSync(password, salt, 64, { N: 1 << 15, maxmem: 64 * 1024 * 1024 }).toString("hex") }];
+    const hash = scryptSync(password, salt, 64, {
+      N: 1 << 15,
+      maxmem: 64 * 1024 * 1024,
+    });
+    return [user, { salt: salt.toString("hex"), hash: hash.toString("hex") }];
   }));
   writeFileSync(join(dir, "auth.json"), JSON.stringify(records));
   assert.equal(auth.passwordStatus(), "configured");

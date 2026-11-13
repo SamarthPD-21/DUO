@@ -17,7 +17,11 @@ test("a locked visitor is refused while a valid logged-in session passes", () =>
   assert.equal(lockedResponse.status, 403);
 
   const session = createSession("samu");
-  const sessionResponse = proxy(new NextRequest("http://localhost/api/me", { headers: { cookie: cookieHeader(session.token) } }));
+  const sessionResponse = proxy(
+    new NextRequest("http://localhost/api/me", {
+      headers: { cookie: cookieHeader(session.token) },
+    }),
+  );
   assert.equal(sessionResponse.status, 200);
 });
 

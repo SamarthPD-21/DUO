@@ -25,7 +25,10 @@ test("path ids accept only positive safe decimal integers", () => {
 });
 test("bounded strings, integers and colors validate", () => {
   assert.equal(text("hello", "title", 5), "hello");
+  assert.equal(text("  hello  ", "title", 5), "hello");
+  assert.equal(text("  ", "title", 5, false), "");
   assert.throws(() => text("abcdef", "title", 5), ValidationError);
+  assert.throws(() => text("bad\u0000text", "title", 20), ValidationError);
   assert.equal(int(3, "priority", 1, 3), 3);
   assert.throws(() => int(4, "priority", 1, 3), ValidationError);
   assert.equal(color("#aBc123"), "#aBc123");

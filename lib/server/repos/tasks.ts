@@ -2,46 +2,94 @@ import { all, getDb, one, run, tx } from "../db";
 import type { TaskRow } from "../db/rows";
 import type { UserId } from "../../types";
 import { toTask } from "./mappers";
+import { buildSet, ownsTrack } from "./shared";
 
 export function listTasks(user: UserId, date: string) {
-  return all<TaskRow>(getDb(), "SELECT * FROM tasks WHERE user_id=? AND date=? ORDER BY priority,id", user, date).map(toTask);
+  return all<TaskRow>(
+    getDb(),
+    "SELECT * FROM tasks WHERE user_id=? AND date=? ORDER BY priority,id",
+    user,
+    date,
+  ).map(toTask);
 }
 export function getTask(user: UserId, id: number) {
   const row = one<TaskRow>(getDb(), "SELECT * FROM tasks WHERE user_id=? AND id=?", user, id);
   return row ? toTask(row) : null;
 }
-export function createTask(user: UserId, input: { date: string; title: string; trackId: number | null; estMinutes: number; priority: 1 | 2 | 3 }) {
+export function createTask(
+  user: UserId,
+  input: {
+    date: string;
+    title: string;
+    trackId: number | null;
+    estMinutes: number;
+    priority: 1 | 2 | 3;
+  },
+) {
   const db = getDb();
-  if (input.trackId !== null && !one(db, "SELECT id FROM tracks WHERE id=? AND user_id=?", input.trackId, user)) return null;
+  if (!ownsTrack(db, user, input.trackId)) return null;
   return tx(db, () => {
-    const id = Number(run(db, "INSERT INTO tasks(user_id,date,title,track_id,est_minutes,priority,created_at) VALUES(?,?,?,?,?,?,?)", user, input.date, input.title, input.trackId, input.estMinutes, input.priority, Date.now()).lastInsertRowid);
+    const result = run(
+      db,
+      `INSERT INTO tasks(
+         user_id,date,title,track_id,est_minutes,priority,created_at
+       ) VALUES(?,?,?,?,?,?,?)`,
+      user,
+      input.date,
+      input.title,
+      input.trackId,
+      input.estMinutes,
+      input.priority,
+      Date.now(),
+    );
+    const id = Number(result.lastInsertRowid);
     const row = one<TaskRow>(db, "SELECT * FROM tasks WHERE user_id=? AND id=?", user, id);
     if (!row) throw new Error("Inserted task could not be loaded");
     return toTask(row);
   });
 }
-export interface TaskPatch { date?: string; title?: string; trackId?: number | null; estMinutes?: number; priority?: 1 | 2 | 3; done?: boolean; doneAt?: number | null }
+export interface TaskPatch {
+  date?: string;
+  title?: string;
+  trackId?: number | null;
+  estMinutes?: number;
+  priority?: 1 | 2 | 3;
+  done?: boolean;
+  doneAt?: number | null;
+}
 export function updateTask(user: UserId, id: number, patch: TaskPatch) {
   const db = getDb();
-  if (patch.trackId !== undefined && patch.trackId !== null && !one(db, "SELECT id FROM tracks WHERE id=? AND user_id=?", patch.trackId, user)) return null;
-  const columns: Array<[keyof TaskPatch, string, string | number | null]> = [];
-  if (patch.date !== undefined) columns.push(["date", "date", patch.date]);
-  if (patch.title !== undefined) columns.push(["title", "title", patch.title]);
-  if (patch.trackId !== undefined) columns.push(["trackId", "track_id", patch.trackId]);
-  if (patch.estMinutes !== undefined) columns.push(["estMinutes", "est_minutes", patch.estMinutes]);
-  if (patch.priority !== undefined) columns.push(["priority", "priority", patch.priority]);
-  if (patch.done !== undefined) columns.push(["done", "done", patch.done ? 1 : 0]);
-  if (patch.doneAt !== undefined) columns.push(["doneAt", "done_at", patch.doneAt]);
-  if (columns.length > 0) {
-    const values = columns.map(([, , value]) => value);
-    const assignments = columns.map(([, column]) => `${column}=?`).join(",");
-    const result = run(db, `UPDATE tasks SET ${assignments} WHERE user_id=? AND id=?`, ...values, user, id);
+  if (patch.trackId !== undefined && !ownsTrack(db, user, patch.trackId)) return null;
+  const patchValues = {
+    date: patch.date,
+    title: patch.title,
+    trackId: patch.trackId,
+    estMinutes: patch.estMinutes,
+    priority: patch.priority,
+    done: patch.done === undefined ? undefined : patch.done ? 1 : 0,
+    doneAt: patch.doneAt,
+  };
+  const set = buildSet(patchValues, {
+    date: "date",
+    title: "title",
+    trackId: "track_id",
+    estMinutes: "est_minutes",
+    priority: "priority",
+    done: "done",
+    doneAt: "done_at",
+  });
+  if (set.assignments) {
+    const result = run(db, `UPDATE tasks SET ${set.assignments} WHERE user_id=? AND id=?`, ...set.values, user, id);
     if (result.changes === 0) return null;
   }
   return getTask(user, id);
 }
 export function moveUndoneTasks(user: UserId, from: string, to: string): number {
-  return tx(getDb(), () => Number(run(getDb(), "UPDATE tasks SET date=? WHERE user_id=? AND date=? AND done=0", to, user, from).changes));
+  const db = getDb();
+  return tx(db, () => Number(
+    run(db, "UPDATE tasks SET date=? WHERE user_id=? AND date=? AND done=0", to, user, from)
+      .changes,
+  ));
 }
 export function deleteTask(user: UserId, id: number): boolean {
   return run(getDb(), "DELETE FROM tasks WHERE user_id=? AND id=?", user, id).changes > 0;

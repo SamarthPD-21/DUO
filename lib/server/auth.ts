@@ -1,7 +1,7 @@
 import { createHash, randomBytes, scrypt as scryptCallback, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
 import { statSync } from "node:fs";
-import { getDb, one, run } from "./db";
+import { getDb, one, run, tx } from "./db";
 import { SCRYPT_PARAMS } from "./scrypt-params.mjs";
 import { revokeSessions } from "./session-utils.mjs";
 import { COOKIE_NAME, DATA_DIR, getPasswordRecords, LOCK_MINUTES, MAX_ATTEMPTS, SESSION_DAYS } from "./config";
@@ -9,6 +9,7 @@ import type { LockoutRow, SessionRow } from "./db/rows";
 import { PEOPLE, partnerOf } from "./people";
 import type { Me, UserId } from "../types";
 import { HttpError } from "./errors";
+import { DAY_MILLISECONDS, DAY_SECONDS } from "./constants";
 
 function deriveKey(password: string, salt: Buffer, length: number): Promise<Buffer> {
   return new Promise((resolve, reject) => {
@@ -38,11 +39,35 @@ export function clientIp(headers: Headers): string {
   return "global";
 }
 
-export function lockoutState(ip: string, now = Date.now()): { locked: boolean; failed: number; lockedUntil: number } {
+export interface LockoutState {
+  locked: boolean;
+  failed: number;
+  lockedUntil: number;
+}
+
+let lastPurgeAt = 0;
+const PURGE_INTERVAL_MS = 60_000;
+
+function purgeExpired(now: number): void {
+  if (now - lastPurgeAt < PURGE_INTERVAL_MS) return;
+  run(getDb(), "DELETE FROM lockouts WHERE locked_until>0 AND locked_until<=?", now);
+  run(getDb(), "DELETE FROM sessions WHERE expires_at<=?", now);
+  lastPurgeAt = now;
+}
+
+export function lockoutState(ip: string, now = Date.now()): LockoutState {
   const db = getDb();
-  run(db, "DELETE FROM lockouts WHERE locked_until>0 AND locked_until<=?", now);
   const row = one<LockoutRow>(db, "SELECT ip,failed,locked_until FROM lockouts WHERE ip=?", ip);
-  return { locked: Boolean(row && row.locked_until > now), failed: row?.failed ?? 0, lockedUntil: row?.locked_until ?? 0 };
+  return stateFromRow(row, now);
+}
+
+function stateFromRow(row: LockoutRow | undefined, now: number): LockoutState {
+  const expired = Boolean(row && row.locked_until > 0 && row.locked_until <= now);
+  return {
+    locked: Boolean(row && row.locked_until > now),
+    failed: expired ? 0 : row?.failed ?? 0,
+    lockedUntil: expired ? 0 : row?.locked_until ?? 0,
+  };
 }
 
 export function clearFailures(ip: string): void {
@@ -50,20 +75,45 @@ export function clearFailures(ip: string): void {
 }
 
 export function recordFailure(ip: string, now = Date.now()): { locked: boolean; lockedUntil: number } {
+  const reservation = reserveLoginAttempt(ip, now);
+  return reservation
+    ? { locked: reservation.locked, lockedUntil: reservation.lockedUntil }
+    : { locked: true, lockedUntil: lockoutState(ip, now).lockedUntil };
+}
+
+export function reserveLoginAttempt(ip: string, now = Date.now()): LockoutState | null {
   const db = getDb();
-  const state = lockoutState(ip, now);
-  if (state.locked) return { locked: true, lockedUntil: state.lockedUntil };
-  const failed = state.lockedUntil > now ? 0 : state.failed + 1;
-  const lockedUntil = failed >= MAX_ATTEMPTS ? now + LOCK_MINUTES * 60_000 : 0;
-  run(db, "INSERT INTO lockouts(ip,failed,locked_until) VALUES(?,?,?) ON CONFLICT(ip) DO UPDATE SET failed=excluded.failed,locked_until=excluded.locked_until", ip, failed, lockedUntil);
-  return { locked: lockedUntil > now, lockedUntil };
+  const reservation = tx(db, () => {
+    const row = one<LockoutRow>(
+      db,
+      "SELECT ip,failed,locked_until FROM lockouts WHERE ip=?",
+      ip,
+    );
+    const current = stateFromRow(row, now);
+    if (current.locked) return null;
+    const failed = current.failed + 1;
+    const lockedUntil = failed >= MAX_ATTEMPTS
+      ? now + LOCK_MINUTES * 60_000
+      : 0;
+    run(
+      db,
+      `INSERT INTO lockouts(ip,failed,locked_until)
+       VALUES(?,?,?)
+       ON CONFLICT(ip) DO UPDATE SET
+         failed=excluded.failed,
+         locked_until=excluded.locked_until`,
+      ip,
+      failed,
+      lockedUntil,
+    );
+    return { locked: lockedUntil > now, failed, lockedUntil };
+  });
+  if (!reservation) return null;
+  purgeExpired(now);
+  return reservation;
 }
 
-export function unlockAll(): void {
-  getDb().exec("DELETE FROM lockouts");
-}
-
-interface Credential { salt: Buffer; hash: Buffer }
+interface Credential { salt?: Buffer; hash: Buffer }
 type Credentials = Record<UserId, Credential>;
 let cachedCredentials: Credentials | null | undefined;
 let credentialMtime = -1;
@@ -72,23 +122,28 @@ function loadCredentials(): Credentials | null {
   let mtime = -1;
   try { mtime = statSync(`${DATA_DIR}/auth.json`).mtimeMs; } catch { /* no auth file yet */ }
   if (cachedCredentials !== undefined && mtime === credentialMtime) return cachedCredentials;
-  credentialMtime = mtime;
   const records = getPasswordRecords();
   const result = {} as Partial<Credentials>;
   for (const user of ["samu", "sansu"] as const) {
     const password = process.env[user === "samu" ? "DUO_SAMU_PASSWORD" : "DUO_SANSU_PASSWORD"];
     if (password) {
-      const salt = createHash("sha256").update(`duo-env:${user}`).digest().subarray(0, 16);
-      result[user] = { salt, hash: Buffer.from(password) };
+      result[user] = { hash: createHash("sha256").update(password).digest() };
     } else if (records[user]) {
       result[user] = { salt: Buffer.from(records[user].salt, "hex"), hash: Buffer.from(records[user].hash, "hex") };
     } else {
+      credentialMtime = mtime;
       cachedCredentials = null;
       return null;
     }
   }
   cachedCredentials = result as Credentials;
+  credentialMtime = mtime;
   return cachedCredentials;
+}
+
+let verificationCount = 0;
+export function passwordVerificationCount(): number {
+  return verificationCount;
 }
 
 export function passwordStatus(): "configured" | "missing" {
@@ -96,33 +151,55 @@ export function passwordStatus(): "configured" | "missing" {
 }
 
 export async function verifyPassword(password: string): Promise<UserId | null> {
+  verificationCount++;
   const credentials = loadCredentials();
   if (!credentials) return null;
   const matches = await Promise.all((["samu", "sansu"] as const).map(async (user) => {
     const credential = credentials[user];
-    const candidate = process.env[user === "samu" ? "DUO_SAMU_PASSWORD" : "DUO_SANSU_PASSWORD"]
-      ? Buffer.from(password)
-      : await deriveKey(password, credential.salt, credential.hash.length);
-    return candidate.length === credential.hash.length && timingSafeEqual(candidate, credential.hash) ? user : null;
+    const envPassword = process.env[user === "samu" ? "DUO_SAMU_PASSWORD" : "DUO_SANSU_PASSWORD"];
+    const salt = credential.salt;
+    let candidate: Buffer;
+    if (envPassword) {
+      candidate = createHash("sha256").update(password).digest();
+    } else if (salt) {
+      candidate = await deriveKey(password, salt, credential.hash.length);
+    } else {
+      return null;
+    }
+    return timingSafeEqual(candidate, credential.hash) ? user : null;
   }));
   return matches[0] ?? matches[1];
 }
 
 export function createSession(userId: UserId, now = Date.now()): { token: string; expiresAt: number } {
   const token = randomBytes(32).toString("base64url");
-  const expiresAt = now + SESSION_DAYS * 86_400_000;
+  const expiresAt = now + SESSION_DAYS * DAY_MILLISECONDS;
   const db = getDb();
-  run(db, "DELETE FROM sessions WHERE expires_at<=?", now);
-  run(db, "INSERT INTO sessions(token_hash,user_id,created_at,expires_at) VALUES(?,?,?,?)", createHash("sha256").update(token).digest("hex"), userId, now, expiresAt);
+  purgeExpired(now);
+  run(
+    db,
+    `INSERT INTO sessions(token_hash,user_id,created_at,expires_at)
+     VALUES(?,?,?,?)`,
+    createHash("sha256").update(token).digest("hex"),
+    userId,
+    now,
+    expiresAt,
+  );
   return { token, expiresAt };
 }
 
 export function userForToken(token: string | undefined, now = Date.now()): UserId | null {
   if (!token) return null;
   const db = getDb();
-  run(db, "DELETE FROM sessions WHERE expires_at<=?", now);
   const tokenHash = createHash("sha256").update(token).digest("hex");
-  const row = one<SessionRow>(db, "SELECT token_hash,user_id,created_at,expires_at FROM sessions WHERE token_hash=? AND expires_at>?", tokenHash, now);
+  const row = one<SessionRow>(
+    db,
+    `SELECT token_hash,user_id,created_at,expires_at
+     FROM sessions
+     WHERE token_hash=? AND expires_at>?`,
+    tokenHash,
+    now,
+  );
   return row?.user_id ?? null;
 }
 
@@ -134,10 +211,20 @@ export function revokeAllSessions(): void {
   revokeSessions(getDb());
 }
 
-export function cookieHeader(token: string, maxAge = SESSION_DAYS * 86_400): string {
-  return `${COOKIE_NAME}=${token}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${maxAge}${process.env.NODE_ENV === "production" ? "; Secure" : ""}`;
+export function cookieHeader(token: string, maxAge = SESSION_DAYS * DAY_SECONDS): string {
+  const secure = process.env.NODE_ENV === "production" ? "; Secure" : "";
+  return `${COOKIE_NAME}=${token}; Path=/; HttpOnly; SameSite=Strict; ` +
+    `Max-Age=${maxAge}${secure}`;
+}
+
+export function clearCookieHeader(): string {
+  return cookieHeader("", 0);
 }
 
 export function tokenFromCookie(header: string | null): string | undefined {
-  return header?.split(";").map((part) => part.trim()).find((part) => part.startsWith(`${COOKIE_NAME}=`))?.slice(COOKIE_NAME.length + 1);
+  const cookie = header
+    ?.split(";")
+    .map((part) => part.trim())
+    .find((part) => part.startsWith(`${COOKIE_NAME}=`));
+  return cookie?.slice(COOKIE_NAME.length + 1);
 }

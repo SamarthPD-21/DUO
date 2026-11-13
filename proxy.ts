@@ -5,8 +5,20 @@ import {
   tokenFromCookie,
   userForToken,
 } from "./lib/server/auth";
-const unavailable =
-  '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Unavailable</title><style>html,body{height:100%;margin:0;background:#111;color:#eee;font:16px system-ui}body{display:grid;place-items:center}main{font-size:1.25rem}</style></head><body><main>🔒 This site is unavailable.</main></body></html>';
+const unavailable = `<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>Unavailable</title>
+    <style>
+      html,body{height:100%;margin:0;background:#111;color:#eee;font:16px system-ui}
+      body{display:grid;place-items:center}
+      main{font-size:1.25rem}
+    </style>
+  </head>
+  <body><main>🔒 This site is unavailable.</main></body>
+</html>`;
 export function proxy(request: NextRequest) {
   const path = request.nextUrl.pathname,
     api = path === "/api" || path.startsWith("/api/");
@@ -14,12 +26,22 @@ export function proxy(request: NextRequest) {
   const user = userForToken(token);
   const state = lockoutState(clientIp(request.headers));
   if (state.locked && !user) {
-    return api
-      ? Response.json({ error: "locked" }, { status: 403, headers: { "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'", "X-Frame-Options": "DENY", "X-Content-Type-Options": "nosniff" } })
-      : new Response(unavailable, {
-        status: 403,
-        headers: { "content-type": "text/html; charset=utf-8", "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'", "X-Frame-Options": "DENY", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer" },
-      });
+    const headers = {
+      "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'",
+      "X-Frame-Options": "DENY",
+      "X-Content-Type-Options": "nosniff",
+    };
+    if (api) return Response.json({ error: "locked" }, { status: 403, headers });
+    return new Response(unavailable, {
+      status: 403,
+      headers: {
+        ...headers,
+        "content-type": "text/html; charset=utf-8",
+        "Content-Security-Policy":
+          "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'",
+        "Referrer-Policy": "no-referrer",
+      },
+    });
   }
   if (path === "/api/login" && Number(request.headers.get("content-length") ?? 0) > 4096) {
     return Response.json({ error: "request too large" }, { status: 413 });
