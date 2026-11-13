@@ -36,7 +36,7 @@ import { errorMessage } from "./useApi";
 interface UseFocusTimerOptions {
   date: string;
   tasks: Task[];
-  tasksLoading: boolean;
+  tasksLoaded: boolean;
   onLogged: () => void;
 }
 
@@ -75,16 +75,23 @@ function useNow(active: boolean): number {
   return now;
 }
 
+// Statuses that mean "try again later" rather than "this log is invalid":
+// signed out or locked (retry after signing back in), timeout, rate limit.
+const RETRY_LATER_STATUSES = new Set([401, 403, 408, 429]);
+
 function isNonRetryable(error: unknown): error is ApiError {
   return (
-    error instanceof ApiError && error.status >= 400 && error.status < 500
+    error instanceof ApiError &&
+    error.status >= 400 &&
+    error.status < 500 &&
+    !RETRY_LATER_STATUSES.has(error.status)
   );
 }
 
 export function useFocusTimer({
   date,
   tasks,
-  tasksLoading,
+  tasksLoaded,
   onLogged,
 }: UseFocusTimerOptions): FocusTimerController {
   const snapshot = useSyncExternalStore(
@@ -277,14 +284,15 @@ export function useFocusTimer({
   }, [flush]);
 
   useEffect(() => {
-    if (tasksLoading) return;
+    // Only a successfully loaded list can prove the chosen task is gone.
+    if (!tasksLoaded) return;
     const current = getSnapshot().timer;
     if (current.taskId === null) return;
     if (current.status !== "idle" && current.startedDate !== date) return;
     if (!tasks.some((task) => task.id === current.taskId)) {
       writeTimer({ ...current, taskId: null });
     }
-  }, [date, tasks, tasksLoading]);
+  }, [date, tasks, tasksLoaded]);
 
   const start = useCallback(() => {
     setError(null);

@@ -60,7 +60,7 @@ export default function TodayPage() {
               date={date}
               tracks={trackList}
               tasks={taskList}
-              tasksLoading={day.tasks.loading}
+              tasksLoaded={!day.tasks.loading && day.tasks.error === null}
               focus={day.focus}
               onLogged={day.invalidate}
             />

@@ -27,14 +27,14 @@ export default function FocusTimer({
   date,
   tracks,
   tasks,
-  tasksLoading,
+  tasksLoaded,
   focus,
   onLogged,
 }: {
   date: string;
   tracks: Track[];
   tasks: Task[];
-  tasksLoading: boolean;
+  tasksLoaded: boolean;
   focus: ApiResource<FocusSession[]>;
   onLogged: () => void;
 }) {
@@ -50,7 +50,7 @@ export default function FocusTimer({
   const controller = useFocusTimer({
     date,
     tasks,
-    tasksLoading,
+    tasksLoaded,
     onLogged: handleLogged,
   });
 

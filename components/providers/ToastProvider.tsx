@@ -177,12 +177,9 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!toast) return;
+    // Only the Undo shortcut is global; Escape is handled on the toast itself so it never
+    // steals the key from an open dialog.
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        event.preventDefault();
-        finish();
-        return;
-      }
       if (
         toast.actionLabel &&
         event.altKey &&
@@ -245,6 +242,12 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             onPointerEnter={pause}
             onPointerLeave={resume}
             onFocus={pause}
+            onKeyDown={(event) => {
+              if (event.key === "Escape") {
+                event.stopPropagation();
+                finish();
+              }
+            }}
             onBlur={(event) => {
               if (!event.currentTarget.contains(event.relatedTarget)) resume();
             }}
