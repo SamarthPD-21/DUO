@@ -26,7 +26,7 @@ export async function POST(request: Request) {
     if (lockoutState(ip).locked) {
       return json({ error: "locked" }, 403);
     }
-    const user = verifyPassword(data.password);
+    const user = await verifyPassword(data.password);
     if (!user) {
       const state = recordFailure(ip);
       return json(

@@ -1,8 +1,19 @@
 import { registerHooks } from "node:module";
 import { existsSync } from "node:fs";
 import { extname } from "node:path";
+import { fileURLToPath } from "node:url";
+import { resolve } from "node:path";
+const projectRoot = resolve(fileURLToPath(new URL("..", import.meta.url)));
 registerHooks({
   resolve(specifier, context, nextResolve) {
+    if (specifier === "next/server" || specifier === "next/headers") {
+      return nextResolve(`${specifier}.js`, context);
+    }
+    if (specifier.startsWith("@/")) {
+      const aliased = resolve(projectRoot, specifier.slice(2));
+      const path = extname(aliased) ? aliased : `${aliased}.ts`;
+      if (existsSync(path)) return nextResolve(path, context);
+    }
     if (
       (specifier.startsWith("./") || specifier.startsWith("../")) &&
       !extname(specifier)

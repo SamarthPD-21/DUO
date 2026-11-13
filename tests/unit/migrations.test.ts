@@ -1,0 +1,94 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { DatabaseSync } from "node:sqlite";
+import { applyMigrations } from "@/lib/server/db/migrations";
+
+test("fresh database migrates through schema and seed versions", () => {
+  const db = new DatabaseSync(":memory:");
+  db.exec("PRAGMA foreign_keys=ON");
+  applyMigrations(db);
+  assert.equal(Number((db.prepare("PRAGMA user_version").get() as { user_version: number }).user_version), 2);
+  assert.equal(Number((db.prepare("SELECT COUNT(*) AS n FROM tracks").get() as { n: number }).n), 8);
+  applyMigrations(db);
+  assert.equal(Number((db.prepare("SELECT COUNT(*) AS n FROM tracks").get() as { n: number }).n), 8);
+  db.close();
+});
+
+test("legacy version zero database preserves user rows through rebuild", () => {
+  const db = new DatabaseSync(":memory:");
+  db.exec(`
+    CREATE TABLE tracks(id INTEGER PRIMARY KEY,user_id TEXT NOT NULL,name TEXT NOT NULL,emoji TEXT NOT NULL,color TEXT NOT NULL,sort INTEGER NOT NULL DEFAULT 0);
+    CREATE TABLE tasks(id INTEGER PRIMARY KEY,user_id TEXT NOT NULL,date TEXT NOT NULL,title TEXT NOT NULL,track_id INTEGER REFERENCES tracks(id),est_minutes INTEGER NOT NULL DEFAULT 25,priority INTEGER NOT NULL DEFAULT 2,done INTEGER NOT NULL DEFAULT 0,done_at INTEGER,created_at INTEGER NOT NULL);
+    CREATE TABLE goals(id INTEGER PRIMARY KEY,user_id TEXT NOT NULL,track_id INTEGER REFERENCES tracks(id),title TEXT NOT NULL,description TEXT NOT NULL DEFAULT '',target_date TEXT,status TEXT NOT NULL DEFAULT 'active',created_at INTEGER NOT NULL);
+    CREATE TABLE milestones(id INTEGER PRIMARY KEY,goal_id INTEGER NOT NULL REFERENCES goals(id),title TEXT NOT NULL,done INTEGER NOT NULL DEFAULT 0,sort INTEGER NOT NULL DEFAULT 0);
+    INSERT INTO tracks VALUES(40,'samu','Legacy','x','#123456',3);
+    INSERT INTO tasks VALUES(50,'samu','2026-11-13','Keep me',40,30,1,1,42,43);
+    INSERT INTO goals VALUES(60,'samu',40,'Legacy goal','desc',NULL,'active',44);
+    INSERT INTO milestones VALUES(70,60,'Legacy milestone',1,2);
+  `);
+  applyMigrations(db);
+  const preservedTask = db.prepare("SELECT id,title,track_id,done FROM tasks WHERE id=50").get() as { id: number; title: string; track_id: number; done: number };
+  const preservedMilestone = db.prepare("SELECT id,title,goal_id FROM milestones WHERE id=70").get() as { id: number; title: string; goal_id: number };
+  assert.equal(preservedTask.id, 50);
+  assert.equal(preservedTask.title, "Keep me");
+  assert.equal(preservedTask.track_id, 40);
+  assert.equal(preservedTask.done, 1);
+  assert.equal(preservedMilestone.id, 70);
+  assert.equal(preservedMilestone.title, "Legacy milestone");
+  assert.equal(preservedMilestone.goal_id, 60);
+  assert.equal(Number((db.prepare("SELECT COUNT(*) AS n FROM tracks").get() as { n: number }).n), 1);
+  assert.equal(Number((db.prepare("PRAGMA user_version").get() as { user_version: number }).user_version), 2);
+  db.close();
+});
+
+// The exact schema the first release created, including its indexes. Renamed tables keep their
+// index names, so a rebuild that does not drop them collides with the new schema.
+const FIRST_RELEASE_SCHEMA = `
+  CREATE TABLE schema_migrations(version INTEGER PRIMARY KEY,applied_at INTEGER NOT NULL);
+  INSERT INTO schema_migrations VALUES(1, 1);
+  CREATE TABLE sessions(token_hash TEXT PRIMARY KEY,user_id TEXT NOT NULL,created_at INTEGER NOT NULL,expires_at INTEGER NOT NULL);
+  CREATE TABLE lockouts(ip TEXT PRIMARY KEY,failed INTEGER NOT NULL,locked_until INTEGER NOT NULL DEFAULT 0);
+  CREATE TABLE tracks(id INTEGER PRIMARY KEY,user_id TEXT NOT NULL,name TEXT NOT NULL,emoji TEXT NOT NULL,color TEXT NOT NULL,sort INTEGER NOT NULL DEFAULT 0);
+  CREATE TABLE tasks(id INTEGER PRIMARY KEY,user_id TEXT NOT NULL,date TEXT NOT NULL,title TEXT NOT NULL,track_id INTEGER REFERENCES tracks(id) ON DELETE SET NULL,est_minutes INTEGER NOT NULL DEFAULT 25,priority INTEGER NOT NULL DEFAULT 2,done INTEGER NOT NULL DEFAULT 0,done_at INTEGER,created_at INTEGER NOT NULL);
+  CREATE TABLE focus_sessions(id INTEGER PRIMARY KEY,user_id TEXT NOT NULL,track_id INTEGER REFERENCES tracks(id) ON DELETE SET NULL,task_id INTEGER REFERENCES tasks(id) ON DELETE SET NULL,date TEXT NOT NULL,minutes INTEGER NOT NULL,note TEXT NOT NULL DEFAULT '',created_at INTEGER NOT NULL);
+  CREATE TABLE checkins(user_id TEXT NOT NULL,date TEXT NOT NULL,energy INTEGER NOT NULL,mood INTEGER NOT NULL,hours REAL NOT NULL,wins TEXT NOT NULL DEFAULT '',blockers TEXT NOT NULL DEFAULT '',tomorrow TEXT NOT NULL DEFAULT '',PRIMARY KEY(user_id,date));
+  CREATE TABLE goals(id INTEGER PRIMARY KEY,user_id TEXT NOT NULL,track_id INTEGER REFERENCES tracks(id) ON DELETE SET NULL,title TEXT NOT NULL,description TEXT NOT NULL DEFAULT '',target_date TEXT,status TEXT NOT NULL DEFAULT 'active',created_at INTEGER NOT NULL);
+  CREATE TABLE milestones(id INTEGER PRIMARY KEY,goal_id INTEGER NOT NULL REFERENCES goals(id) ON DELETE CASCADE,title TEXT NOT NULL,done INTEGER NOT NULL DEFAULT 0,sort INTEGER NOT NULL DEFAULT 0);
+  CREATE TABLE deadlines(id INTEGER PRIMARY KEY,title TEXT NOT NULL,date TEXT NOT NULL,who TEXT NOT NULL,note TEXT NOT NULL DEFAULT '',is_estimate INTEGER NOT NULL DEFAULT 0);
+  CREATE TABLE cheers(id INTEGER PRIMARY KEY,from_user TEXT NOT NULL,to_user TEXT NOT NULL,message TEXT NOT NULL,created_at INTEGER NOT NULL,seen INTEGER NOT NULL DEFAULT 0);
+  CREATE INDEX tasks_user_date ON tasks(user_id,date);
+  CREATE INDEX focus_user_date ON focus_sessions(user_id,date);
+`;
+
+test("a database created by the first release upgrades with its indexes and rows intact", () => {
+  const db = new DatabaseSync(":memory:");
+  db.exec(FIRST_RELEASE_SCHEMA);
+  db.exec(`
+    INSERT INTO tracks VALUES(1,'samu','Kaggle','🏅','#f59e0b',0);
+    INSERT INTO tasks VALUES(2,'samu','2026-11-12','Kaggle notebook',1,60,1,1,10,9);
+    INSERT INTO focus_sessions VALUES(3,'samu',1,2,'2026-11-12',30,'',11);
+    INSERT INTO checkins VALUES('sansu','2026-11-12',4,5,6,'lecture notes','','GSoC research');
+    INSERT INTO cheers VALUES(4,'samu','sansu','Proud of you',12,0);
+  `);
+
+  applyMigrations(db);
+
+  const count = (table: string) => Number((db.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get() as { n: number }).n);
+  assert.equal(count("tasks"), 1);
+  assert.equal(count("focus_sessions"), 1);
+  assert.equal(count("checkins"), 1);
+  assert.equal(count("cheers"), 1);
+  // Existing data means the starter content is not added on top of it.
+  assert.equal(count("tracks"), 1);
+
+  const leftovers = db
+    .prepare("SELECT name FROM sqlite_master WHERE name LIKE 'legacy_%' OR name = 'schema_migrations'")
+    .all();
+  assert.deepEqual(leftovers, []);
+
+  const indexes = db.prepare("SELECT name, tbl_name FROM sqlite_master WHERE type='index' AND name=?").get("tasks_user_date") as
+    | { name: string; tbl_name: string }
+    | undefined;
+  assert.equal(indexes?.tbl_name, "tasks");
+  db.close();
+});

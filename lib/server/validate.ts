@@ -1,5 +1,6 @@
 export class ValidationError extends Error {
 }
+export type IdParams = { params: Promise<{ id: string }> };
 export function object(value: unknown): Record<string, unknown> {
   if (!value || typeof value !== "object" || Array.isArray(value)) {
     throw new ValidationError("Expected an object");
@@ -35,7 +36,16 @@ export function date(value: unknown, name = "date"): string {
   ) {
     throw new ValidationError(`Invalid ${name}`);
   }
+  if (y < 2020 || y > 2100) {
+    throw new ValidationError(`Invalid ${name}`);
+  }
   return value;
+}
+export function idParam(value: string): number {
+  if (!/^[1-9]\d{0,15}$/.test(value)) throw new ValidationError("Invalid id");
+  const id = Number(value);
+  if (!Number.isSafeInteger(id)) throw new ValidationError("Invalid id");
+  return id;
 }
 export function int(
   value: unknown,
@@ -66,6 +76,11 @@ export function nullableId(value: unknown, name: string): number | null {
     return null;
   }
   return int(value, name, 1, Number.MAX_SAFE_INTEGER);
+}
+export function priority(value: unknown, fallback = 2): 1 | 2 | 3 {
+  const parsed = int(value, "priority", 1, 3, fallback);
+  if (parsed === 1 || parsed === 2 || parsed === 3) return parsed;
+  throw new ValidationError("Invalid priority");
 }
 export function oneOf<T extends string>(
   value: unknown,

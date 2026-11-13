@@ -27,6 +27,9 @@ export function getPasswordRecords(): PasswordRecords {
     if (parsed.sansu?.salt && parsed.sansu.hash) {
       records.sansu = parsed.sansu;
     }
-  } catch { /* auth.json is optional when using environment passwords */ }
+  } catch (error) {
+    if (error instanceof Error && "code" in error && error.code === "ENOENT") return records;
+    throw error;
+  }
   return records;
 }

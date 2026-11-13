@@ -9,7 +9,9 @@
     "lint": "eslint",
     "setup": "node scripts/setup.mjs",
     "unlock": "node scripts/unlock.mjs",
-    "test": "node --import ./scripts/ts-resolver.mjs --test tests/unit/"
+    "backup": "node scripts/backup.mjs",
+    "test": "node --import ./scripts/ts-resolver.mjs --test tests/unit/",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "next": "16.4.6",

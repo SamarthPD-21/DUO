@@ -3,6 +3,9 @@ import { COOKIE_NAME } from "./config";
 import { meFor, userForToken } from "./auth";
 import type { UserId } from "../types";
 import { ValidationError } from "./validate";
+import { HttpError } from "./errors";
+export { HttpError } from "./errors";
+export { requireUser } from "./auth";
 export function json(
   data: unknown,
   status = 200,
@@ -27,18 +30,6 @@ export async function body(request: Request): Promise<Record<string, unknown>> {
 export async function currentUser(): Promise<UserId | null> {
   const jar = await cookies();
   return userForToken(jar.get(COOKIE_NAME)?.value);
-}
-export async function requireUser(): Promise<UserId> {
-  const user = await currentUser();
-  if (!user) {
-    throw new HttpError(401, "unauthorized");
-  }
-  return user;
-}
-export class HttpError extends Error {
-  constructor(public status: number, message: string) {
-    super(message);
-  }
 }
 export async function route<T>(fn: () => Promise<T> | T): Promise<Response> {
   try {

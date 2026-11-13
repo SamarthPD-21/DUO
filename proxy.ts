@@ -10,14 +10,19 @@ const unavailable =
 export function proxy(request: NextRequest) {
   const path = request.nextUrl.pathname,
     api = path === "/api" || path.startsWith("/api/");
+  const token = tokenFromCookie(request.headers.get("cookie"));
+  const user = userForToken(token);
   const state = lockoutState(clientIp(request.headers));
-  if (state.locked) {
+  if (state.locked && !user) {
     return api
-      ? Response.json({ error: "locked" }, { status: 403 })
+      ? Response.json({ error: "locked" }, { status: 403, headers: { "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'", "X-Frame-Options": "DENY", "X-Content-Type-Options": "nosniff" } })
       : new Response(unavailable, {
         status: 403,
-        headers: { "content-type": "text/html; charset=utf-8" },
+        headers: { "content-type": "text/html; charset=utf-8", "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'", "X-Frame-Options": "DENY", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer" },
       });
+  }
+  if (path === "/api/login" && Number(request.headers.get("content-length") ?? 0) > 4096) {
+    return Response.json({ error: "request too large" }, { status: 413 });
   }
   if (api && request.method !== "GET" && request.headers.get("x-duo") !== "1") {
     return Response.json({ error: "forbidden" }, { status: 403 });
@@ -27,8 +32,7 @@ export function proxy(request: NextRequest) {
   if (isLoginPage || isLoginApi) {
     return NextResponse.next();
   }
-  const token = tokenFromCookie(request.headers.get("cookie"));
-  if (userForToken(token)) {
+  if (user) {
     return NextResponse.next();
   }
   if (api) {

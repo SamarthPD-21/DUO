@@ -1,59 +1,23 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
-import { getDb } from "@/lib/server/db";
+import type { IdParams } from "@/lib/server/validate";
 import { body, HttpError, requireUser, route } from "@/lib/server/http";
-import { text } from "@/lib/server/validate";
-type C = {
-  params: Promise<{
-    id: string;
-  }>;
-};
-const idOf = (s: string) => /^\d+$/.test(s) ? Number(s) : 0;
-const shape = (m: any) => ({
-  id: Number(m.id),
-  goalId: Number(m.goal_id),
-  title: m.title,
-  done: !!m.done,
-  sort: Number(m.sort),
-});
-export async function PATCH(req: Request, { params }: C) {
+import { boolean, idParam, text } from "@/lib/server/validate";
+import { deleteMilestone, updateMilestone } from "@/lib/server/repos/milestones";
+export async function PATCH(req: Request, { params }: IdParams) {
   return route(async () => {
     const u = await requireUser(),
-      id = idOf((await params).id),
+      id = idParam((await params).id),
       b = await body(req);
-    const m = getDb().prepare(
-      "SELECT m.* FROM milestones m JOIN goals g ON g.id=m.goal_id WHERE m.id=? AND g.user_id=?",
-    ).get(id, u) as any;
-    if (!m) {
-      throw new HttpError(404, "not found");
-    }
-    if (b.title !== undefined) {
-      getDb().prepare(
-        "UPDATE milestones SET title=? WHERE id=? AND goal_id IN (SELECT id FROM goals WHERE user_id=?)",
-      ).run(text(b.title, "title", 200), id, u);
-    }
-    if (b.done !== undefined) {
-      if (typeof b.done !== "boolean") {
-        throw new HttpError(400, "Invalid done");
-      }
-      getDb().prepare(
-        "UPDATE milestones SET done=? WHERE id=? AND goal_id IN (SELECT id FROM goals WHERE user_id=?)",
-      ).run(b.done ? 1 : 0, id, u);
-    }
-    return shape(
-      getDb().prepare("SELECT * FROM milestones WHERE id=?").get(id),
-    );
+    const title = b.title === undefined ? undefined : text(b.title, "title", 200);
+    const done = b.done === undefined ? undefined : boolean(b.done, "done");
+    const updated = updateMilestone(u, id, { title, done });
+    if (!updated) throw new HttpError(404, "not found");
+    return updated;
   });
 }
-export async function DELETE(_r: Request, { params }: C) {
+export async function DELETE(_r: Request, { params }: IdParams) {
   return route(async () => {
-    const u = await requireUser(),
-      id = idOf((await params).id),
-      x = getDb().prepare(
-        "DELETE FROM milestones WHERE id=? AND goal_id IN (SELECT id FROM goals WHERE user_id=?)",
-      ).run(id, u);
-    if (!x.changes) {
-      throw new HttpError(404, "not found");
-    }
+    const u = await requireUser(), id = idParam((await params).id);
+    if (!deleteMilestone(u, id)) throw new HttpError(404, "not found");
     return { ok: true };
   });
 }

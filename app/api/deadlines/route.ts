@@ -1,26 +1,10 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
-import { getDb } from "@/lib/server/db";
-import { body, requireUser, route } from "@/lib/server/http";
+import { body, HttpError, requireUser, route } from "@/lib/server/http";
 import { boolean, date, oneOf, text } from "@/lib/server/validate";
-import { todayInTz } from "@/lib/server/stats";
-import type { UserId } from "@/lib/types";
-const shape = (r: any) => ({
-  id: Number(r.id),
-  title: r.title,
-  date: r.date,
-  who: r.who as UserId | "both",
-  note: r.note,
-  isEstimate: !!r.is_estimate,
-  daysLeft: Math.round(
-    (Date.parse(`${r.date}T00:00:00Z`) -
-      Date.parse(`${todayInTz()}T00:00:00Z`)) / 86400000,
-  ),
-});
+import { createDeadline, listDeadlines } from "@/lib/server/repos/deadlines";
 export async function GET() {
   return route(async () => {
     await requireUser();
-    return (getDb().prepare("SELECT * FROM deadlines ORDER BY date,id")
-      .all() as any[]).map(shape);
+    return listDeadlines();
   });
 }
 export async function POST(req: Request) {
@@ -34,11 +18,8 @@ export async function POST(req: Request) {
     const estimate = b.isEstimate === undefined
       ? false
       : boolean(b.isEstimate, "isEstimate");
-    const id = Number(
-      getDb().prepare(
-        "INSERT INTO deadlines(title,date,who,note,is_estimate) VALUES(?,?,?,?,?)",
-      ).run(title, d, who, note, estimate ? 1 : 0).lastInsertRowid,
-    );
-    return shape(getDb().prepare("SELECT * FROM deadlines WHERE id=?").get(id));
+    const deadline = createDeadline({ title, date: d, who, note, isEstimate: estimate });
+    if (!deadline) throw new HttpError(500, "internal server error");
+    return deadline;
   });
 }

@@ -3,6 +3,12 @@
 
 export type UserId = "samu" | "sansu";
 
+export interface TaskInput { date: string; title: string; trackId?: number | null; estMinutes?: number; priority?: 1 | 2 | 3 }
+export interface FocusInput { date: string; minutes: number; trackId?: number | null; taskId?: number | null; note?: string }
+export interface CheckinInput { energy: number; mood: number; hours: number; wins?: string; blockers?: string; tomorrow?: string }
+export interface GoalInput { title: string; description?: string; trackId?: number | null; targetDate?: string | null; status?: "active" | "done" }
+export interface DeadlineInput { title: string; date: string; who: UserId | "both"; note?: string; isEstimate?: boolean }
+
 export interface Me {
   id: UserId;
   name: string; // "Samarth" | "Sanskriti"
