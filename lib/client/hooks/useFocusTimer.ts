@@ -1,22 +1,34 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { api, ApiError } from "@/lib/client/api";
 import { useToast } from "@/components/providers/ToastProvider";
 import type { Task } from "@/lib/types";
 import {
+  acquireFlushLock,
   addPending,
   claimSession,
+  dismissFailed,
   getServerSnapshot,
   getSnapshot,
   idleTimer,
   pauseTimer,
+  quarantinePending,
+  randomId,
+  releaseFlushLock,
   removePending,
   setDuration,
   startTimer,
   subscribe,
   updatePending,
   writeTimer,
+  type FailedFocus,
   type TimerState,
 } from "@/lib/client/focus/store";
 import { errorMessage } from "./useApi";
@@ -24,6 +36,7 @@ import { errorMessage } from "./useApi";
 interface UseFocusTimerOptions {
   date: string;
   tasks: Task[];
+  tasksLoading: boolean;
   onLogged: () => void;
 }
 
@@ -35,6 +48,7 @@ export interface FocusTimerController {
   trackId: number | null;
   taskId: number | null;
   pendingCount: number;
+  failed: FailedFocus[];
   error: string | null;
   notice: string | null;
   start: () => void;
@@ -46,6 +60,7 @@ export interface FocusTimerController {
   setTask: (taskId: number | null) => void;
   retry: () => void;
   dismissError: () => void;
+  dismissFailed: (id: string) => void;
 }
 
 function useNow(active: boolean): number {
@@ -60,9 +75,16 @@ function useNow(active: boolean): number {
   return now;
 }
 
+function isNonRetryable(error: unknown): error is ApiError {
+  return (
+    error instanceof ApiError && error.status >= 400 && error.status < 500
+  );
+}
+
 export function useFocusTimer({
   date,
   tasks,
+  tasksLoading,
   onLogged,
 }: UseFocusTimerOptions): FocusTimerController {
   const snapshot = useSyncExternalStore(
@@ -75,12 +97,23 @@ export function useFocusTimer({
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const flushing = useRef(false);
+  const flushRef = useRef<() => Promise<void>>(async () => {});
+  const retryTimer = useRef<number | null>(null);
+  const attempts = useRef(0);
+  const lockOwner = useRef<string | null>(null);
 
   const now = useNow(timer.status === "running");
   const remainingSec =
     timer.status === "running" && timer.endAt !== null
       ? Math.max(0, Math.ceil((timer.endAt - now) / 1000))
       : timer.remainingSec;
+
+  const clearRetry = useCallback(() => {
+    if (retryTimer.current !== null) {
+      window.clearTimeout(retryTimer.current);
+      retryTimer.current = null;
+    }
+  }, []);
 
   const flush = useCallback(async () => {
     if (flushing.current) return;
@@ -89,8 +122,9 @@ export function useFocusTimer({
 
     let logged = 0;
     let failure: string | null = null;
+    let transient = false;
 
-    try {
+    const drain = async () => {
       for (;;) {
         const item = getSnapshot().pending[0];
         if (!item) break;
@@ -104,30 +138,75 @@ export function useFocusTimer({
           removePending(item.id);
           logged += item.minutes;
         } catch (caught) {
-          if (
-            caught instanceof ApiError &&
-            caught.status === 404 &&
-            item.taskId !== null
-          ) {
-            updatePending(item.id, { taskId: null });
+          if (caught instanceof ApiError && caught.status === 404) {
+            if (item.taskId !== null) {
+              updatePending(item.id, { taskId: null });
+              continue;
+            }
+            if (item.trackId !== null) {
+              updatePending(item.id, { trackId: null });
+              continue;
+            }
+          }
+          if (isNonRetryable(caught)) {
+            quarantinePending(item.id, errorMessage(caught));
             continue;
           }
           failure = errorMessage(caught);
+          transient = true;
           break;
         }
       }
+    };
+
+    try {
+      if (typeof navigator !== "undefined" && navigator.locks) {
+        await navigator.locks.request("duo-focus-flush", drain);
+      } else {
+        lockOwner.current ??= randomId();
+        const locked = await acquireFlushLock(lockOwner.current);
+        if (!locked) return;
+        try {
+          await drain();
+        } finally {
+          releaseFlushLock(lockOwner.current);
+        }
+      }
+    } catch (caught) {
+      failure = errorMessage(caught);
+      transient = true;
     } finally {
       flushing.current = false;
     }
 
-    setError(failure);
+    if (transient) {
+      attempts.current = Math.min(attempts.current + 1, 6);
+      setError(failure);
+      clearRetry();
+      const delay = Math.min(30_000, 1000 * 2 ** (attempts.current - 1));
+      retryTimer.current = window.setTimeout(() => {
+        retryTimer.current = null;
+        void flushRef.current();
+      }, delay);
+    } else {
+      attempts.current = 0;
+      clearRetry();
+      setError(null);
+    }
+
     if (logged > 0) {
       onLogged();
       celebrate(
         `+${logged} focus ${logged === 1 ? "minute" : "minutes"} for Team DUO.`,
       );
     }
-  }, [celebrate, onLogged]);
+  }, [celebrate, clearRetry, onLogged]);
+
+  useEffect(() => {
+    flushRef.current = flush;
+  }, [flush]);
+
+  useEffect(() => () => clearRetry(), [clearRetry]);
 
   const commit = useCallback(
     async (session: TimerState, minutes: number) => {
@@ -198,14 +277,14 @@ export function useFocusTimer({
   }, [flush]);
 
   useEffect(() => {
+    if (tasksLoading) return;
     const current = getSnapshot().timer;
-    if (
-      current.taskId !== null &&
-      !tasks.some((task) => task.id === current.taskId)
-    ) {
+    if (current.taskId === null) return;
+    if (current.status !== "idle" && current.startedDate !== date) return;
+    if (!tasks.some((task) => task.id === current.taskId)) {
       writeTimer({ ...current, taskId: null });
     }
-  }, [tasks]);
+  }, [date, tasks, tasksLoading]);
 
   const start = useCallback(() => {
     setError(null);
@@ -250,8 +329,11 @@ export function useFocusTimer({
   }, []);
 
   const retry = useCallback(() => {
+    attempts.current = 0;
+    clearRetry();
+    setError(null);
     void flush();
-  }, [flush]);
+  }, [clearRetry, flush]);
 
   const dismissError = useCallback(() => setError(null), []);
 
@@ -268,6 +350,7 @@ export function useFocusTimer({
     trackId: timer.trackId,
     taskId: timer.taskId,
     pendingCount: snapshot.pending.length,
+    failed: snapshot.failed,
     error,
     notice,
     start,
@@ -279,5 +362,6 @@ export function useFocusTimer({
     setTask,
     retry,
     dismissError,
+    dismissFailed,
   };
 }

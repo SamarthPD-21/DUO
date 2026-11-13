@@ -15,6 +15,8 @@ export function CheersBell({ me }: { me: Me }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const returnFocusRef = useRef<HTMLElement | null>(null);
   const markedRef = useRef<Set<number>>(new Set());
+  const failedRef = useRef<Set<number>>(new Set());
+  const [markError, setMarkError] = useState<string | null>(null);
 
   const cheerData = cheers.data;
   const reload = cheers.reload;
@@ -55,16 +57,46 @@ export function CheersBell({ me }: { me: Me }) {
     );
     if (unseen.length === 0) return;
     for (const cheer of unseen) markedRef.current.add(cheer.id);
-    void Promise.all(
-      unseen.map(async (cheer) => {
+
+    let changed = false;
+    let failed = false;
+    void (async () => {
+      await Promise.all(
+        unseen.map(async (cheer) => {
+          try {
+            await api.markCheerSeen(cheer.id);
+            changed = true;
+          } catch {
+            failed = true;
+            failedRef.current.add(cheer.id);
+          }
+        }),
+      );
+      if (changed) reload();
+      if (failed) {
+        setMarkError("Some cheers could not be marked as read.");
+      }
+    })();
+  }, [open, cheerData, reload]);
+
+  async function retryMarked() {
+    const ids = [...failedRef.current];
+    if (ids.length === 0) return;
+    setMarkError(null);
+    let failed = false;
+    await Promise.all(
+      ids.map(async (id) => {
         try {
-          await api.markCheerSeen(cheer.id);
+          await api.markCheerSeen(id);
+          failedRef.current.delete(id);
         } catch {
-          markedRef.current.delete(cheer.id);
+          failed = true;
         }
       }),
-    ).then(() => reload());
-  }, [open, cheerData, reload]);
+    );
+    if (failed) setMarkError("Some cheers could not be marked as read.");
+    else reload();
+  }
 
   const unseen = (cheerData ?? []).filter((cheer) => !cheer.seen).length;
   const partner = MEMBERS[me.partner.id].nickname;
@@ -120,6 +152,22 @@ export function CheersBell({ me }: { me: Me }) {
             <XIcon size={15} />
           </button>
         </div>
+
+        {markError ? (
+          <div
+            role="alert"
+            className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.07] px-4 py-2 text-xs text-rose-200/80"
+          >
+            <span>{markError}</span>
+            <button
+              type="button"
+              className="btn-ghost px-2.5 py-1 text-xs"
+              onClick={() => void retryMarked()}
+            >
+              Retry
+            </button>
+          </div>
+        ) : null}
 
         {cheers.loading && !cheerData ? (
           <div className="space-y-3 p-4">

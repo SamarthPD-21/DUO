@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { DeadlineInput } from "@/lib/client/api";
 import { formatShortDate } from "@/lib/client/date";
 import { errorMessage } from "@/lib/client/hooks/useApi";
@@ -14,6 +14,7 @@ export function DeadlineRow({
   deadline,
   past,
   editing,
+  focusEdit = false,
   onEdit,
   onCancelEdit,
   onSave,
@@ -22,6 +23,7 @@ export function DeadlineRow({
   deadline: Deadline;
   past: boolean;
   editing: boolean;
+  focusEdit?: boolean;
   onEdit: () => void;
   onCancelEdit: () => void;
   onSave: (input: DeadlineInput) => Promise<void>;
@@ -39,7 +41,12 @@ export function DeadlineRow({
         ? "day"
         : "days";
 
-  function focusEdit() {
+  useEffect(() => {
+    if (!focusEdit) return;
+    window.requestAnimationFrame(() => editRef.current?.focus());
+  }, [focusEdit]);
+
+  function focusEditButton() {
     window.requestAnimationFrame(() => editRef.current?.focus());
   }
 
@@ -76,7 +83,7 @@ export function DeadlineRow({
           <span className="font-display text-2xl font-bold leading-none tabular-nums text-white">
             {past ? Math.abs(deadline.daysLeft) : deadline.daysLeft}
           </span>
-          <span className="mt-1 text-3xs font-semibold uppercase tracking-[0.1em] text-faint">
+          <span className="mt-1 text-3xs font-semibold uppercase tracking-[0.1em] text-muted">
             {past
               ? deadline.daysLeft === -1
                 ? "day ago"
@@ -103,7 +110,7 @@ export function DeadlineRow({
             >
               {tone.label}
             </span>
-            <span className="text-2xs text-faint">
+            <span className="text-2xs text-muted">
               {formatShortDate(deadline.date)}
             </span>
             {deadline.isEstimate ? (
@@ -150,11 +157,11 @@ export function DeadlineRow({
             submitLabel="Save changes"
             onSubmit={async (input) => {
               await onSave(input);
-              focusEdit();
+              focusEditButton();
             }}
             onCancel={() => {
               onCancelEdit();
-              focusEdit();
+              focusEditButton();
             }}
           />
         </div>

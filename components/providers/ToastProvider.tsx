@@ -1,7 +1,15 @@
 "use client";
 
 import type { CSSProperties, ReactNode } from "react";
-import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { randomEncouragement } from "@/lib/client/theme";
 
 const CONFETTI_COLORS = [
@@ -13,6 +21,8 @@ const CONFETTI_COLORS = [
   "#a78bfa",
   "#34d399",
 ];
+
+const UNDO_DURATION = 12_000;
 
 interface Particle {
   id: number;
@@ -44,7 +54,6 @@ interface ToastApi {
   celebrate: (message?: string) => void;
   showToast: (text: string, options?: ToastOptions) => void;
   showUndo: (text: string, onUndo: () => void) => void;
-  dismiss: () => void;
 }
 
 const ToastContext = createContext<ToastApi | null>(null);
@@ -60,38 +69,77 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const [toast, setToast] = useState<Toast | null>(null);
   const [particles, setParticles] = useState<Particle[] | null>(null);
   const timer = useRef<number | null>(null);
+  const startedAt = useRef(0);
+  const remaining = useRef(0);
+  const paused = useRef(false);
+  const toastRef = useRef<Toast | null>(null);
   const nextId = useRef(0);
 
-  useEffect(() => {
-    return () => {
-      if (timer.current !== null) window.clearTimeout(timer.current);
-    };
+  const clearTimer = useCallback(() => {
+    if (timer.current !== null) {
+      window.clearTimeout(timer.current);
+      timer.current = null;
+    }
   }, []);
 
-  const dismiss = useCallback(() => {
+  const finish = useCallback(() => {
+    clearTimer();
+    toastRef.current = null;
+    paused.current = false;
     setToast(null);
     setParticles(null);
-    if (timer.current !== null) window.clearTimeout(timer.current);
-  }, []);
+  }, [clearTimer]);
+
+  const startCountdown = useCallback(
+    (duration: number) => {
+      clearTimer();
+      remaining.current = duration;
+      startedAt.current = Date.now();
+      paused.current = false;
+      timer.current = window.setTimeout(finish, duration);
+    },
+    [clearTimer, finish],
+  );
+
+  useEffect(() => clearTimer, [clearTimer]);
+
+  const pause = useCallback(() => {
+    if (paused.current || timer.current === null) return;
+    clearTimer();
+    remaining.current = Math.max(
+      0,
+      remaining.current - (Date.now() - startedAt.current),
+    );
+    paused.current = true;
+  }, [clearTimer]);
+
+  const resume = useCallback(() => {
+    if (!paused.current || toastRef.current === null) return;
+    if (remaining.current <= 0) {
+      finish();
+      return;
+    }
+    paused.current = false;
+    startedAt.current = Date.now();
+    timer.current = window.setTimeout(finish, remaining.current);
+  }, [finish]);
 
   const showToast = useCallback(
     (text: string, options: ToastOptions = {}) => {
-      const id = nextId.current++;
-      setToast({
-        id,
+      const next: Toast = {
+        id: nextId.current++,
         text,
         tone: options.tone ?? "status",
         actionLabel: options.actionLabel,
         onAction: options.onAction,
-      });
-      if (timer.current !== null) window.clearTimeout(timer.current);
-      const duration = options.duration ?? (options.actionLabel ? 6000 : 4000);
-      timer.current = window.setTimeout(() => {
-        setToast(null);
-        setParticles(null);
-      }, duration);
+      };
+      toastRef.current = next;
+      setToast(next);
+      startCountdown(
+        options.duration ?? (options.actionLabel ? UNDO_DURATION : 4000),
+      );
     },
-    [],
+    [startCountdown],
   );
 
   const celebrate = useCallback(
@@ -121,14 +169,41 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         tone: "status",
         actionLabel: "Undo",
         onAction: onUndo,
-        duration: 6000,
+        duration: UNDO_DURATION,
       });
     },
     [showToast],
   );
 
+  useEffect(() => {
+    if (!toast) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        finish();
+        return;
+      }
+      if (
+        toast.actionLabel &&
+        event.altKey &&
+        (event.key === "u" || event.key === "U")
+      ) {
+        event.preventDefault();
+        toast.onAction?.();
+        finish();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [toast, finish]);
+
+  const value = useMemo(
+    () => ({ celebrate, showToast, showUndo }),
+    [celebrate, showToast, showUndo],
+  );
+
   return (
-    <ToastContext.Provider value={{ celebrate, showToast, showUndo, dismiss }}>
+    <ToastContext.Provider value={value}>
       {children}
 
       {particles ? (
@@ -167,6 +242,12 @@ export function ToastProvider({ children }: { children: ReactNode }) {
           <div
             key={toast.id}
             className={`animate-pop pointer-events-auto flex max-w-md items-center gap-3 rounded-2xl border px-4 py-3 text-sm font-medium shadow-2xl backdrop-blur-xl ${TONE_CLASS[toast.tone]}`}
+            onPointerEnter={pause}
+            onPointerLeave={resume}
+            onFocus={pause}
+            onBlur={(event) => {
+              if (!event.currentTarget.contains(event.relatedTarget)) resume();
+            }}
           >
             <span className="text-lg" aria-hidden="true">
               {toast.tone === "celebrate" ? "✨" : toast.tone === "error" ? "⚠️" : "•"}
@@ -178,8 +259,10 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                 className="btn-ghost px-2.5 py-1 text-xs"
                 onClick={() => {
                   toast.onAction?.();
-                  dismiss();
+                  finish();
                 }}
+                aria-keyshortcuts="Alt+U"
+                title={`${toast.actionLabel} (Alt+U)`}
               >
                 {toast.actionLabel}
               </button>

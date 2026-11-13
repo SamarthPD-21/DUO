@@ -15,7 +15,7 @@
   --color-mist: #e8e8f2;
   --color-soft: #c3c5d6;
   --color-muted: #9296ab;
-  --color-faint: #7c8096;
+  --color-faint: #8a8ea4;
   --color-samu: #f59e0b;
   --color-sansu: #f43f5e;
   --color-team: #8b5cf6;
@@ -28,7 +28,7 @@
   --color-surface-2: #16161f;
   --color-surface-3: #1c1c27;
   --color-line: rgba(255, 255, 255, 0.1);
-  --color-line-strong: rgba(255, 255, 255, 0.25);
+  --color-line-strong: rgba(255, 255, 255, 0.32);
 
   --text-2xs: 0.6875rem;
   --text-2xs--line-height: 1rem;

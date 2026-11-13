@@ -86,11 +86,9 @@ export function CheerComposer({ partnerName }: { partnerName: string }) {
           <ErrorNote message={send.error} onDismiss={send.reset} />
         </div>
       ) : null}
-      {notice ? (
-        <div className="mt-3">
-          <StatusNote message={notice} />
-        </div>
-      ) : null}
+      <div className="mt-3">
+        <StatusNote message={notice} />
+      </div>
 
       <div className="mt-4 flex justify-end">
         <button

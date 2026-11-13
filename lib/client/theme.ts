@@ -1,7 +1,6 @@
 import type { Deadline, UserId } from "@/lib/types";
 
 export const TEAM_COLOR = "#8b5cf6";
-export const MINT_COLOR = "#34d399";
 
 export interface MemberTheme {
   name: string;

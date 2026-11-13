@@ -3,10 +3,10 @@
 import { useEffect, useRef, useState } from "react";
 import { api } from "@/lib/client/api";
 import { addDays } from "@/lib/client/date";
-import { errorMessage, type ApiResource } from "@/lib/client/hooks/useApi";
+import { errorMessage } from "@/lib/client/hooks/useApi";
 import { useAsyncAction } from "@/lib/client/hooks/useAsyncAction";
 import { hexToRgba, MEMBERS } from "@/lib/client/theme";
-import type { Task, Track } from "@/lib/types";
+import type { Task } from "@/lib/types";
 import { useToast } from "@/components/providers/ToastProvider";
 import { CheckIcon, SparklesIcon } from "@/components/icons";
 import {
@@ -21,28 +21,18 @@ import {
 import { AddTaskForm } from "./AddTaskForm";
 import { TaskRow } from "./TaskRow";
 import { groupTasks, sortTasks } from "./taskGroups";
+import { useDayDataContext } from "../DayDataContext";
 
-interface TasksPanelProps {
-  date: string;
-  tracks: Track[];
-  tasks: Task[] | null;
-  loading: boolean;
-  loadError: string | null;
-  setTasks: ApiResource<Task[]>["setData"];
-  reloadTasks: () => void;
-  onChanged: () => void;
-}
-
-export default function TasksPanel({
-  date,
-  tracks,
-  tasks,
-  loading,
-  loadError,
-  setTasks,
-  reloadTasks,
-  onChanged,
-}: TasksPanelProps) {
+export default function TasksPanel() {
+  const { date, tracks, day } = useDayDataContext();
+  const {
+    data: tasks,
+    loading,
+    error: loadError,
+    reload: reloadTasks,
+    setData: setTasks,
+  } = day.tasks;
+  const onChanged = day.invalidate;
   const { celebrate, showUndo, showToast } = useToast();
   const carry = useAsyncAction();
   const [actionError, setActionError] = useState<string | null>(null);
@@ -90,11 +80,15 @@ export default function TasksPanel({
         : previous,
     );
 
-    if (nextDone) celebrate();
-
     try {
-      await api.updateTask(task.id, { done: nextDone });
+      const updated = await api.updateTask(task.id, { done: nextDone });
+      setTasks((previous) =>
+        previous
+          ? previous.map((item) => (item.id === updated.id ? updated : item))
+          : previous,
+      );
       onChanged();
+      if (nextDone) celebrate();
     } catch (caught) {
       setActionError(errorMessage(caught));
       reloadTasks();
@@ -201,11 +195,9 @@ export default function TasksPanel({
         </div>
       ) : null}
 
-      {notice ? (
-        <div className="mb-3">
-          <StatusNote message={notice} />
-        </div>
-      ) : null}
+      <div className="mb-3">
+        <StatusNote message={notice} />
+      </div>
 
       {loadError && !tasks ? (
         <ErrorNote message={loadError} onRetry={reloadTasks} />

@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api } from "@/lib/client/api";
 import { formatShortDate } from "@/lib/client/date";
 import { errorMessage } from "@/lib/client/hooks/useApi";
@@ -17,13 +17,17 @@ export function GoalCard({
   tracks,
   accent,
   readOnly,
+  focusEdit = false,
   onChanged,
+  onDeleted,
 }: {
   goal: Goal;
   tracks: Track[];
   accent: string;
   readOnly: boolean;
+  focusEdit?: boolean;
   onChanged: () => void;
+  onDeleted?: (goalId: number) => void;
 }) {
   const { celebrate } = useToast();
   const [editing, setEditing] = useState(false);
@@ -34,6 +38,11 @@ export function GoalCard({
 
   const isDone = goal.status === "done";
   const doneMilestones = goal.milestones.filter((item) => item.done).length;
+
+  useEffect(() => {
+    if (!focusEdit) return;
+    window.requestAnimationFrame(() => editButtonRef.current?.focus());
+  }, [focusEdit]);
 
   function finishEditing() {
     setEditing(false);
@@ -61,6 +70,7 @@ export function GoalCard({
     setError(null);
     try {
       await api.deleteGoal(goal.id);
+      onDeleted?.(goal.id);
       onChanged();
     } catch (caught) {
       setError(errorMessage(caught));

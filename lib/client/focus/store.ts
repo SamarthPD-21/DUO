@@ -21,15 +21,22 @@ export interface PendingFocus {
   taskId: number | null;
 }
 
+export interface FailedFocus extends PendingFocus {
+  reason: string;
+}
+
 export interface FocusSnapshot {
   timer: TimerState;
   pending: PendingFocus[];
+  failed: FailedFocus[];
 }
 
 const STORAGE_KEY = "duo:focus-timer:v2";
 const LEGACY_KEY = "duo:focus-timer";
 const PENDING_KEY = "duo:focus-pending:v1";
+const FAILED_KEY = "duo:focus-failed:v1";
 const COMMITTED_KEY = "duo:focus-committed:v1";
+const FLUSH_LOCK_KEY = "duo:focus-flush-lock:v1";
 const CHANNEL_NAME = "duo-focus";
 
 export const INITIAL_TIMER: TimerState = {
@@ -43,14 +50,46 @@ export const INITIAL_TIMER: TimerState = {
   startedDate: null,
 };
 
-const SERVER_SNAPSHOT: FocusSnapshot = { timer: INITIAL_TIMER, pending: [] };
+const SERVER_SNAPSHOT: FocusSnapshot = {
+  timer: INITIAL_TIMER,
+  pending: [],
+  failed: [],
+};
 
 const listeners = new Set<() => void>();
 let cache: FocusSnapshot = SERVER_SNAPSHOT;
 let cachedTimerRaw: string | null | undefined;
 let cachedPendingRaw: string | null | undefined;
+let cachedFailedRaw: string | null | undefined;
 let attached = false;
 let channel: BroadcastChannel | null = null;
+
+function safeGet(key: string): string | null {
+  if (typeof window === "undefined") return null;
+  try {
+    return window.localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function safeSet(key: string, value: string): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(key, value);
+  } catch {
+    // Storage can be blocked; the in-memory cache still works for this tab.
+  }
+}
+
+function safeRemove(key: string): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.removeItem(key);
+  } catch {
+    // Ignore blocked storage.
+  }
+}
 
 function isTimer(value: unknown): value is TimerState {
   if (typeof value !== "object" || value === null) return false;
@@ -83,6 +122,11 @@ function isPending(value: unknown): value is PendingFocus {
   );
 }
 
+function isFailed(value: unknown): value is FailedFocus {
+  if (!isPending(value)) return false;
+  return "reason" in value && typeof value.reason === "string";
+}
+
 function parseTimer(raw: string | null): TimerState {
   if (!raw) return INITIAL_TIMER;
   try {
@@ -103,15 +147,34 @@ function parsePending(raw: string | null): PendingFocus[] {
   }
 }
 
+function parseFailed(raw: string | null): FailedFocus[] {
+  if (!raw) return [];
+  try {
+    const value: unknown = JSON.parse(raw);
+    return Array.isArray(value) ? value.filter(isFailed) : [];
+  } catch {
+    return [];
+  }
+}
+
 export function getSnapshot(): FocusSnapshot {
   if (typeof window === "undefined") return SERVER_SNAPSHOT;
-  window.localStorage.removeItem(LEGACY_KEY);
-  const timerRaw = window.localStorage.getItem(STORAGE_KEY);
-  const pendingRaw = window.localStorage.getItem(PENDING_KEY);
-  if (timerRaw !== cachedTimerRaw || pendingRaw !== cachedPendingRaw) {
+  const timerRaw = safeGet(STORAGE_KEY);
+  const pendingRaw = safeGet(PENDING_KEY);
+  const failedRaw = safeGet(FAILED_KEY);
+  if (
+    timerRaw !== cachedTimerRaw ||
+    pendingRaw !== cachedPendingRaw ||
+    failedRaw !== cachedFailedRaw
+  ) {
     cachedTimerRaw = timerRaw;
     cachedPendingRaw = pendingRaw;
-    cache = { timer: parseTimer(timerRaw), pending: parsePending(pendingRaw) };
+    cachedFailedRaw = failedRaw;
+    cache = {
+      timer: parseTimer(timerRaw),
+      pending: parsePending(pendingRaw),
+      failed: parseFailed(failedRaw),
+    };
   }
   return cache;
 }
@@ -124,13 +187,28 @@ function emit() {
   for (const listener of listeners) listener();
 }
 
-function receiveTimer(timer: TimerState) {
+function persist(
+  timer: TimerState,
+  pending: PendingFocus[],
+  failed: FailedFocus[],
+) {
   if (typeof window === "undefined") return;
-  const raw = JSON.stringify(timer);
-  window.localStorage.setItem(STORAGE_KEY, raw);
-  cachedTimerRaw = raw;
-  cachedPendingRaw = window.localStorage.getItem(PENDING_KEY);
-  cache = { timer, pending: parsePending(cachedPendingRaw) };
+  const timerRaw = JSON.stringify(timer);
+  const pendingRaw = JSON.stringify(pending);
+  const failedRaw = JSON.stringify(failed);
+  safeSet(STORAGE_KEY, timerRaw);
+  safeSet(PENDING_KEY, pendingRaw);
+  safeSet(FAILED_KEY, failedRaw);
+  cachedTimerRaw = timerRaw;
+  cachedPendingRaw = pendingRaw;
+  cachedFailedRaw = failedRaw;
+  cache = { timer, pending, failed };
+}
+
+function receiveTimer() {
+  cachedTimerRaw = undefined;
+  cachedPendingRaw = undefined;
+  cachedFailedRaw = undefined;
   emit();
 }
 
@@ -143,23 +221,15 @@ function broadcast(timer: TimerState) {
 export function writeTimer(timer: TimerState) {
   if (typeof window === "undefined") return;
   const current = getSnapshot();
-  const raw = JSON.stringify(timer);
-  window.localStorage.setItem(STORAGE_KEY, raw);
-  cachedTimerRaw = raw;
-  cachedPendingRaw = window.localStorage.getItem(PENDING_KEY);
-  cache = { timer, pending: current.pending };
+  persist(timer, current.pending, current.failed);
   emit();
   broadcast(timer);
 }
 
-function writePending(pending: PendingFocus[]) {
+function writePending(pending: PendingFocus[], failed: FailedFocus[]) {
   if (typeof window === "undefined") return;
   const current = getSnapshot();
-  const raw = JSON.stringify(pending);
-  window.localStorage.setItem(PENDING_KEY, raw);
-  cachedTimerRaw = window.localStorage.getItem(STORAGE_KEY);
-  cachedPendingRaw = raw;
-  cache = { timer: current.timer, pending };
+  persist(current.timer, pending, failed);
   emit();
 }
 
@@ -168,16 +238,21 @@ export function subscribe(listener: () => void): () => void {
 
   if (!attached && typeof window !== "undefined") {
     attached = true;
+    safeRemove(LEGACY_KEY);
     window.addEventListener("storage", (event) => {
-      if (event.key === STORAGE_KEY || event.key === PENDING_KEY) emit();
+      if (
+        event.key === STORAGE_KEY ||
+        event.key === PENDING_KEY ||
+        event.key === FAILED_KEY
+      ) {
+        receiveTimer();
+      }
     });
     if ("BroadcastChannel" in window) {
       channel ??= new BroadcastChannel(CHANNEL_NAME);
       channel.addEventListener("message", (event: MessageEvent) => {
         const data = event.data as { type?: string; timer?: unknown } | null;
-        if (data?.type === "timer" && isTimer(data.timer)) {
-          receiveTimer(data.timer);
-        }
+        if (data?.type === "timer" && isTimer(data.timer)) receiveTimer();
       });
     }
   }
@@ -259,36 +334,109 @@ export function claimSession(sessionId: string): boolean {
   if (typeof window === "undefined") return false;
   let ids: string[] = [];
   try {
-    const raw: unknown = JSON.parse(
-      window.localStorage.getItem(COMMITTED_KEY) ?? "[]",
-    );
-    if (Array.isArray(raw)) ids = raw.filter((id): id is string => typeof id === "string");
+    const raw: unknown = JSON.parse(safeGet(COMMITTED_KEY) ?? "[]");
+    if (Array.isArray(raw)) {
+      ids = raw.filter((id): id is string => typeof id === "string");
+    }
   } catch {
     ids = [];
   }
   if (ids.includes(sessionId)) return false;
   ids.push(sessionId);
-  window.localStorage.setItem(COMMITTED_KEY, JSON.stringify(ids.slice(-100)));
+  safeSet(COMMITTED_KEY, JSON.stringify(ids.slice(-100)));
   return true;
 }
 
 export function addPending(item: PendingFocus) {
-  const pending = getSnapshot().pending;
-  if (pending.some((entry) => entry.id === item.id)) return;
-  writePending([...pending, item]);
+  const current = getSnapshot();
+  if (current.pending.some((entry) => entry.id === item.id)) return;
+  writePending([...current.pending, item], current.failed);
 }
 
 export function removePending(id: string) {
-  writePending(getSnapshot().pending.filter((entry) => entry.id !== id));
+  const current = getSnapshot();
+  writePending(
+    current.pending.filter((entry) => entry.id !== id),
+    current.failed,
+  );
 }
 
 export function updatePending(
   id: string,
   patch: Partial<Omit<PendingFocus, "id">>,
 ) {
+  const current = getSnapshot();
   writePending(
-    getSnapshot().pending.map((entry) =>
+    current.pending.map((entry) =>
       entry.id === id ? { ...entry, ...patch } : entry,
     ),
+    current.failed,
   );
+}
+
+export function quarantinePending(id: string, reason: string) {
+  const current = getSnapshot();
+  const item = current.pending.find((entry) => entry.id === id);
+  if (!item) return;
+  writePending(
+    current.pending.filter((entry) => entry.id !== id),
+    [...current.failed, { ...item, reason }],
+  );
+}
+
+export function dismissFailed(id: string) {
+  const current = getSnapshot();
+  writePending(
+    current.pending,
+    current.failed.filter((entry) => entry.id !== id),
+  );
+}
+
+interface StoredLock {
+  owner: string;
+  expiresAt: number;
+}
+
+function parseLock(raw: string | null): StoredLock | null {
+  if (!raw) return null;
+  try {
+    const value: unknown = JSON.parse(raw);
+    if (typeof value !== "object" || value === null) return null;
+    const candidate = value as Record<string, unknown>;
+    if (
+      typeof candidate.owner !== "string" ||
+      typeof candidate.expiresAt !== "number"
+    ) {
+      return null;
+    }
+    return { owner: candidate.owner, expiresAt: candidate.expiresAt };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Fallback mutex for browsers without navigator.locks. The short settle delay
+ * lets the last writer win before ownership is confirmed.
+ */
+export async function acquireFlushLock(owner: string): Promise<boolean> {
+  if (typeof window === "undefined") return false;
+  const now = Date.now();
+  const current = parseLock(safeGet(FLUSH_LOCK_KEY));
+  if (current && current.owner !== owner && current.expiresAt > now) {
+    return false;
+  }
+  safeSet(
+    FLUSH_LOCK_KEY,
+    JSON.stringify({ owner, expiresAt: now + 15_000 }),
+  );
+  await new Promise((resolve) => window.setTimeout(resolve, 30));
+  return parseLock(safeGet(FLUSH_LOCK_KEY))?.owner === owner;
+}
+
+export function releaseFlushLock(owner: string) {
+  if (typeof window === "undefined") return;
+  if (parseLock(safeGet(FLUSH_LOCK_KEY))?.owner === owner) {
+    safeRemove(FLUSH_LOCK_KEY);
+  }
 }

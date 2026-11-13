@@ -1,15 +1,12 @@
 import { formatShortDate, todayISO } from "@/lib/client/date";
+import type { Dashboard } from "@/lib/types";
 import {
   INTENSITY_ALPHA,
   MEMBERS,
   hexToRgba,
 } from "@/lib/client/theme";
 
-export interface HeatmapDay {
-  date: string;
-  samu: number;
-  sansu: number;
-}
+type HeatmapDay = Dashboard["team"]["heatmap"][number];
 
 function level(value: number): number {
   return Math.min(4, Math.max(0, Math.round(value)));

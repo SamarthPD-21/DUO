@@ -1,16 +1,10 @@
-export {
-  Badge,
-  EmptyState,
-  ErrorNote,
-  GroupHeader,
-  IconButton,
-  ProgressBar,
-  Ring,
-  SectionCard,
-  SectionHeader,
-  Skeleton,
-  StatTile,
-  StatusNote,
-} from "./primitives";
+export { Skeleton } from "./skeleton";
+export { SectionCard, SectionHeader } from "./section";
+export { EmptyState } from "./empty-state";
+export { ProgressBar, Ring } from "./progress";
+export { StatTile } from "./stat-tile";
+export { GroupHeader } from "./group-header";
+export { StatusNote, ErrorNote } from "./notes";
+export { IconButton } from "./icon-button";
 export { ConfirmDialog } from "./ConfirmDialog";
 export { TrackSelect } from "./TrackSelect";

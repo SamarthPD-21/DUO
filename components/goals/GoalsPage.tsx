@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { api } from "@/lib/client/api";
 import { useApi } from "@/lib/client/hooks/useApi";
 import { useMe } from "@/lib/client/hooks/useMe";
@@ -24,6 +24,8 @@ export default function GoalsPage() {
   const me = useMe();
   const [view, setView] = useState<"mine" | "partner">("mine");
   const [adding, setAdding] = useState(false);
+  const [focusGoalId, setFocusGoalId] = useState<number | null>(null);
+  const addGoalRef = useRef<HTMLButtonElement>(null);
 
   const tracks = useApi<Track[]>("tracks", () => api.getTracks());
   const goals = useApi<Goal[]>(`goals:${view}`, () =>
@@ -49,6 +51,18 @@ export default function GoalsPage() {
             },
           ]
         : [];
+
+  function handleGoalDeleted(goalId: number) {
+    const ordered = groups.flatMap((group) => group.goals);
+    const index = ordered.findIndex((goal) => goal.id === goalId);
+    const next = ordered[index + 1] ?? ordered[index - 1];
+    if (next) {
+      setFocusGoalId(next.id);
+      return;
+    }
+    setFocusGoalId(null);
+    window.requestAnimationFrame(() => addGoalRef.current?.focus());
+  }
 
   return (
     <div className="animate-fade-up min-w-0 space-y-6">
@@ -106,6 +120,7 @@ export default function GoalsPage() {
             hint="If it matters, write it down. Vague goals die quietly."
             action={
               <button
+                ref={addGoalRef}
                 type="button"
                 className="btn-ghost px-3 py-1.5 text-xs"
                 onClick={() => setAdding((value) => !value)}
@@ -203,7 +218,9 @@ export default function GoalsPage() {
                     tracks={trackList}
                     accent={group.color ?? accent}
                     readOnly={view === "partner"}
+                    focusEdit={focusGoalId === goal.id}
                     onChanged={goals.reload}
+                    onDeleted={handleGoalDeleted}
                   />
                 ))}
               </div>

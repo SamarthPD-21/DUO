@@ -27,12 +27,14 @@ export default function FocusTimer({
   date,
   tracks,
   tasks,
+  tasksLoading,
   focus,
   onLogged,
 }: {
   date: string;
   tracks: Track[];
   tasks: Task[];
+  tasksLoading: boolean;
   focus: ApiResource<FocusSession[]>;
   onLogged: () => void;
 }) {
@@ -48,10 +50,12 @@ export default function FocusTimer({
   const controller = useFocusTimer({
     date,
     tasks,
+    tasksLoading,
     onLogged: handleLogged,
   });
 
-  const { status, trackId, taskId, pendingCount, error, notice } = controller;
+  const { status, trackId, taskId, pendingCount, failed, error, notice } =
+    controller;
   const canEdit = status === "idle";
 
   function applyCustom() {
@@ -182,13 +186,40 @@ export default function FocusTimer({
         </p>
       ) : null}
 
-      {pendingCount > 0 ? (
-        <p
-          role="status"
-          className="mt-3 text-xs font-medium text-emerald-300"
-        >
-          Logging your focus…
-        </p>
+      <p
+        role="status"
+        className={
+          pendingCount > 0 && !error
+            ? "mt-3 text-xs font-medium text-emerald-300"
+            : "sr-only"
+        }
+      >
+        {pendingCount > 0 && !error ? "Logging your focus…" : ""}
+      </p>
+
+      {failed.length > 0 ? (
+        <div className="mt-3 space-y-2">
+          {failed.map((item) => (
+            <div
+              key={item.id}
+              role="status"
+              className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-rose-400/20 bg-rose-500/[0.08] px-3.5 py-2.5 text-xs text-rose-200"
+            >
+              <span>
+                Could not log {item.minutes}{" "}
+                {item.minutes === 1 ? "minute" : "minutes"} for{" "}
+                {relativeDate(item.date)}: {item.reason}
+              </span>
+              <button
+                type="button"
+                className="btn-ghost px-2.5 py-1 text-xs"
+                onClick={() => controller.dismissFailed(item.id)}
+              >
+                Dismiss
+              </button>
+            </div>
+          ))}
+        </div>
       ) : null}
 
       {error ? (
@@ -201,11 +232,9 @@ export default function FocusTimer({
         </div>
       ) : null}
 
-      {notice ? (
-        <div className="mt-3">
-          <StatusNote message={notice} tone="info" />
-        </div>
-      ) : null}
+      <div className="mt-3">
+        <StatusNote message={notice} tone="info" />
+      </div>
 
       {focus.loading && !focus.data ? (
         <Skeleton className="mt-4 h-[4.5rem] w-full" />

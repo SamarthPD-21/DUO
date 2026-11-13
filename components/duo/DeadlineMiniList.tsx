@@ -41,7 +41,7 @@ export function DeadlineMiniList({ deadlines }: { deadlines: Deadline[] }) {
                   <span className="font-display text-lg font-bold leading-none tabular-nums text-white">
                     {deadline.daysLeft}
                   </span>
-                  <span className="mt-0.5 text-3xs font-semibold uppercase tracking-[0.08em] text-faint">
+                  <span className="mt-0.5 text-3xs font-semibold uppercase tracking-[0.08em] text-muted">
                     {deadline.daysLeft === 1 ? "day" : "days"}
                   </span>
                 </div>

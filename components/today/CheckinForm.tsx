@@ -159,15 +159,21 @@ function CheckinFields({
         >
           {save.pending ? "Saving…" : saved ? "Update check-in" : "Save check-in"}
         </button>
-        {saved && !save.pending ? (
-          <span
-            role="status"
-            className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-300"
-          >
-            <CheckIcon size={14} />
-            Checked in. Honest data wins.
-          </span>
-        ) : null}
+        <span
+          role="status"
+          className={
+            saved && !save.pending
+              ? "inline-flex items-center gap-1.5 text-xs font-medium text-emerald-300"
+              : "sr-only"
+          }
+        >
+          {saved && !save.pending ? (
+            <>
+              <CheckIcon size={14} />
+              Checked in. Honest data wins.
+            </>
+          ) : null}
+        </span>
       </div>
     </form>
   );

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { api, type DeadlineInput } from "@/lib/client/api";
 import { useApi } from "@/lib/client/hooks/useApi";
 import type { Deadline } from "@/lib/types";
@@ -19,6 +19,8 @@ export default function DeadlinesPage() {
   const deadlines = useApi<Deadline[]>("deadlines", () => api.getDeadlines());
   const [adding, setAdding] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
+  const [focusDeadlineId, setFocusDeadlineId] = useState<number | null>(null);
+  const addDeadlineRef = useRef<HTMLButtonElement>(null);
 
   const list = deadlines.data ?? [];
   const upcoming = list
@@ -41,7 +43,16 @@ export default function DeadlinesPage() {
   }
 
   async function removeDeadline(id: number) {
+    const ordered = [...upcoming, ...past];
+    const index = ordered.findIndex((deadline) => deadline.id === id);
+    const next = ordered[index + 1] ?? ordered[index - 1];
     await api.deleteDeadline(id);
+    if (next) {
+      setFocusDeadlineId(next.id);
+    } else {
+      setFocusDeadlineId(null);
+      window.requestAnimationFrame(() => addDeadlineRef.current?.focus());
+    }
     deadlines.reload();
   }
 
@@ -59,6 +70,7 @@ export default function DeadlinesPage() {
           </p>
         </div>
         <button
+          ref={addDeadlineRef}
           type="button"
           className="btn-primary shrink-0"
           onClick={() => setAdding((value) => !value)}
@@ -128,6 +140,7 @@ export default function DeadlinesPage() {
                 deadline={deadline}
                 past={false}
                 editing={editingId === deadline.id}
+                focusEdit={focusDeadlineId === deadline.id}
                 onEdit={() => setEditingId(deadline.id)}
                 onCancelEdit={() => setEditingId(null)}
                 onSave={(input) => saveDeadline(deadline.id, input)}
@@ -147,6 +160,7 @@ export default function DeadlinesPage() {
                   deadline={deadline}
                   past
                   editing={editingId === deadline.id}
+                  focusEdit={focusDeadlineId === deadline.id}
                   onEdit={() => setEditingId(deadline.id)}
                   onCancelEdit={() => setEditingId(null)}
                   onSave={(input) => saveDeadline(deadline.id, input)}
