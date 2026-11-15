@@ -18,10 +18,10 @@ export function ProgressBar({
 }) {
   const percent = max <= 0 ? 0 : clampPercent((value / max) * 100);
   const tones: Record<string, string> = {
-    team: "from-violet-500 via-fuchsia-500 to-rose-400",
-    samu: "from-amber-400 to-orange-500",
-    sansu: "from-rose-400 to-pink-500",
-    mint: "from-emerald-400 to-teal-400",
+    team: "bg-team",
+    samu: "bg-samu",
+    sansu: "bg-sansu",
+    mint: "bg-team",
   };
   const heights: Record<string, string> = {
     sm: "h-1.5",
@@ -32,14 +32,14 @@ export function ProgressBar({
   return (
     <div className={className}>
       {label ? (
-        <div className="mb-1.5 flex items-center justify-between text-2xs font-medium uppercase tracking-[0.12em] text-faint">
+        <div className="mb-1.5 flex items-center justify-between text-xs text-faint">
           <span>{label}</span>
           <span className="tabular-nums text-soft">{percent}%</span>
         </div>
       ) : null}
       <div
         className={cn(
-          "w-full overflow-hidden rounded-full bg-white/[0.07]",
+          "w-full overflow-hidden rounded-full bg-ink-700",
           heights[size],
         )}
         role="progressbar"
@@ -50,7 +50,7 @@ export function ProgressBar({
       >
         <div
           className={cn(
-            "h-full rounded-full bg-gradient-to-r transition-[width] duration-500 ease-out",
+            "h-full rounded-full transition-[width] duration-500 ease-out",
             tones[tone],
           )}
           style={{ width: `${percent}%` }}
@@ -65,7 +65,7 @@ export function Ring({
   size = 64,
   stroke = 6,
   color = TEAM_COLOR,
-  track = "rgba(255,255,255,0.08)",
+  track = "#232838",
   children,
   label,
 }: {
@@ -94,11 +94,11 @@ export function Ring({
       aria-label={label ?? `${percent}% complete`}
     >
       <div
-        className="grid place-items-center rounded-full bg-ink-900 text-center"
+        className="grid place-items-center rounded-full bg-night text-center"
         style={{ width: inner, height: inner }}
       >
         {children ?? (
-          <span className="font-display text-sm font-bold tabular-nums text-white">
+          <span className="font-display text-sm font-bold tabular-nums text-chalk">
             {percent}%
           </span>
         )}

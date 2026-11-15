@@ -115,7 +115,7 @@ export function CheersBell({ me }: { me: Me }) {
         <BellIcon size={18} />
         {unseen > 0 ? (
           <span
-            className="absolute -right-0.5 -top-0.5 grid size-[1.125rem] place-items-center rounded-full bg-gradient-to-br from-rose-400 to-violet-500 text-3xs font-bold text-white"
+            className="tabular absolute top-1 right-1 grid size-[1.125rem] place-items-center rounded-full bg-sansu text-3xs font-bold text-night"
             aria-hidden="true"
           >
             {unseen > 9 ? "9+" : unseen}
@@ -127,7 +127,7 @@ export function CheersBell({ me }: { me: Me }) {
         id="cheers-dialog"
         ref={dialogRef}
         aria-label={`Cheers from ${partner}`}
-        className="m-auto w-[calc(100vw-2rem)] max-w-sm rounded-2xl border border-white/10 bg-ink-850/95 p-0 text-mist shadow-2xl backdrop:bg-ink-950/70 backdrop:backdrop-blur-sm"
+        className="m-auto w-[calc(100vw-2rem)] max-w-sm rounded-[1.25rem] border border-line bg-ink-850 p-0 text-chalk shadow-[0_24px_60px_-24px_rgba(0,0,0,0.85)] backdrop:bg-ink-950/70"
         onCancel={(event) => {
           event.preventDefault();
           setOpen(false);
@@ -136,16 +136,15 @@ export function CheersBell({ me }: { me: Me }) {
           if (event.target === dialogRef.current) setOpen(false);
         }}
       >
-        <div className="flex items-center justify-between border-b border-white/[0.07] px-4 py-3">
+        <div className="flex items-center justify-between border-b border-line py-2 pr-2 pl-4">
           <div>
-            <p className="font-display text-sm font-semibold text-white">
+            <p className="font-display text-base font-semibold text-chalk">
               Cheers from {partner}
             </p>
-            <p className="text-2xs text-muted">Little proof you&apos;re not alone.</p>
           </div>
           <button
             type="button"
-            className="btn-icon size-8"
+            className="btn-icon"
             aria-label="Close cheers"
             onClick={() => setOpen(false)}
           >
@@ -156,12 +155,12 @@ export function CheersBell({ me }: { me: Me }) {
         {markError ? (
           <div
             role="alert"
-            className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.07] px-4 py-2 text-xs text-rose-200/80"
+            className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-2 text-xs text-[#ffc2ba]"
           >
             <span>{markError}</span>
             <button
               type="button"
-              className="btn-ghost px-2.5 py-1 text-xs"
+              className="btn-ghost min-h-9 px-3 py-1 text-xs"
               onClick={() => void retryMarked()}
             >
               Retry
@@ -176,7 +175,7 @@ export function CheersBell({ me }: { me: Me }) {
           </div>
         ) : cheers.error && !cheerData ? (
           <div className="space-y-3 px-4 py-6 text-center">
-            <p role="alert" className="text-sm text-rose-200">
+            <p role="alert" className="text-sm text-[#ffc2ba]">
               {cheers.error}
             </p>
             <button type="button" className="btn-ghost text-xs" onClick={reload}>
@@ -190,7 +189,7 @@ export function CheersBell({ me }: { me: Me }) {
         <Link
           href="/duo"
           onClick={() => setOpen(false)}
-          className="flex items-center justify-between border-t border-white/[0.07] px-4 py-3 text-xs font-semibold text-violet-200 transition hover:bg-white/[0.05]"
+          className="flex min-h-12 items-center justify-between border-t border-line px-4 text-sm font-medium text-chalk transition-colors duration-150 hover:bg-surface-2"
         >
           Send a cheer back
           <ChevronRightIcon size={14} />

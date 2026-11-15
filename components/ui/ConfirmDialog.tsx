@@ -40,7 +40,7 @@ export function ConfirmDialog({
       if (!dialog.open) dialog.showModal();
     } else {
       if (dialog.open) dialog.close();
-      returnFocusRef.current?.focus();
+      if (returnFocusRef.current?.isConnected) returnFocusRef.current.focus();
       returnFocusRef.current = null;
     }
   }, [open]);
@@ -50,7 +50,7 @@ export function ConfirmDialog({
       ref={dialogRef}
       aria-labelledby={titleId}
       aria-describedby={descriptionId}
-      className="m-auto w-[calc(100vw-2rem)] max-w-md rounded-2xl border border-white/12 bg-ink-850 p-0 text-mist shadow-2xl backdrop:bg-ink-950/70 backdrop:backdrop-blur-sm"
+      className="m-auto w-[calc(100vw-2rem)] max-w-md rounded-[1.25rem] border border-line bg-ink-850 p-0 text-chalk shadow-2xl backdrop:bg-ink-950/70"
       onCancel={(event) => {
         event.preventDefault();
         onCancel();
@@ -62,7 +62,7 @@ export function ConfirmDialog({
       <div className="p-5 sm:p-6">
         <h2
           id={titleId}
-          className="font-display text-lg font-semibold tracking-tight text-white"
+          className="font-display text-lg font-semibold text-chalk"
         >
           {title}
         </h2>
@@ -77,7 +77,7 @@ export function ConfirmDialog({
             type="button"
             className={
               tone === "danger"
-                ? "inline-flex items-center justify-center rounded-xl border border-rose-400/30 bg-rose-500/15 px-4 py-2 text-sm font-semibold text-rose-100 transition hover:bg-rose-500/25"
+                ? "inline-flex min-h-11 items-center justify-center rounded-xl bg-danger px-4 py-2 text-sm font-semibold text-night transition-opacity hover:opacity-90"
                 : "btn-primary justify-center"
             }
             onClick={onConfirm}

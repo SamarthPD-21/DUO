@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { connection } from "next/server";
 import Shell from "@/components/Shell";
+import { MotionProvider } from "@/components/providers/MotionProvider";
 import { ToastProvider } from "@/components/providers/ToastProvider";
 import { MeProvider } from "@/lib/client/hooks/useMe";
 import { getGreeting } from "@/lib/client/date";
@@ -14,11 +15,13 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
 
   return (
     <MeProvider me={me}>
-      <ToastProvider>
-        <Shell me={me} greeting={`${greeting.label}, ${me.nickname} ${greeting.emoji}`}>
-          {children}
-        </Shell>
-      </ToastProvider>
+      <MotionProvider>
+        <ToastProvider>
+          <Shell me={me} greeting={`${greeting.label}, ${me.nickname}`}>
+            {children}
+          </Shell>
+        </ToastProvider>
+      </MotionProvider>
     </MeProvider>
   );
 }

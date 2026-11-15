@@ -1,45 +1,62 @@
 @import "tailwindcss";
 
+/*
+  DUO design tokens.
+  Night indigo surfaces, one colour per person, mint for anything finished.
+  Samu = marigold, Sansu = hibiscus, done/team = mint.
+*/
 @theme inline {
-  --font-sans: var(--font-inter), ui-sans-serif, system-ui, -apple-system, "Segoe UI",
-    sans-serif;
-  --font-display: var(--font-grotesk), var(--font-inter), ui-sans-serif, system-ui,
-    sans-serif;
+  --font-sans: var(--font-bricolage), ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: var(--font-bricolage), ui-sans-serif, system-ui, sans-serif;
 
-  --color-ink-950: #07070b;
-  --color-ink-900: #0b0b10;
-  --color-ink-850: #0f0f16;
-  --color-ink-800: #14141d;
-  --color-ink-700: #1b1b27;
-  --color-ink-600: #252534;
-  --color-mist: #e8e8f2;
-  --color-soft: #c3c5d6;
-  --color-muted: #9296ab;
-  --color-faint: #8a8ea4;
-  --color-samu: #f59e0b;
-  --color-sansu: #f43f5e;
-  --color-team: #8b5cf6;
-  --color-mint: #34d399;
-  --color-samu-text: #fcd34d;
-  --color-sansu-text: #fda4af;
-  --color-team-text: #c4b5fd;
+  --color-night: #12151f;
+  --color-ink-950: #0d1018;
+  --color-ink-900: #12151f;
+  --color-ink-850: #161a26;
+  --color-ink-800: #1a1e2b;
+  --color-ink-700: #232838;
+  --color-ink-600: #2e3446;
 
-  --color-surface-1: #101017;
-  --color-surface-2: #16161f;
-  --color-surface-3: #1c1c27;
-  --color-line: rgba(255, 255, 255, 0.1);
-  --color-line-strong: rgba(255, 255, 255, 0.32);
+  --color-chalk: #ece9e2;
+  --color-mist: #ece9e2;
+  --color-soft: #c9c8c6;
+  --color-muted: #a3a8ba;
+  --color-faint: #8d93a8;
 
-  --text-2xs: 0.6875rem;
+  --color-samu: #f4b23e;
+  --color-sansu: #f2668b;
+  --color-team: #5ee0b5;
+  --color-mint: #5ee0b5;
+  --color-samu-text: #f8c766;
+  --color-sansu-text: #f78ea9;
+  --color-team-text: #86ebc9;
+  --color-danger: #ff7a6b;
+
+  --color-surface-1: #1a1e2b;
+  --color-surface-2: #202535;
+  --color-surface-3: #282e40;
+  --color-line: #2a3042;
+  --color-line-strong: #434a60;
+  /* Borders that identify a control (checkbox, field, scale) need 3:1 against the surface. */
+  --color-line-control: #6b7390;
+
+  --radius-surface: 1.25rem;
+  --radius-control: 0.75rem;
+
+  --text-2xs: 0.75rem;
   --text-2xs--line-height: 1rem;
-  --text-3xs: 0.625rem;
+  --text-3xs: 0.6875rem;
   --text-3xs--line-height: 0.875rem;
-  --tracking-label: 0.18em;
+  --tracking-label: 0.01em;
+
+  --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 @layer base {
   :root {
     color-scheme: dark;
+    --safe-bottom: env(safe-area-inset-bottom);
+    --tabbar-h: 4.25rem;
   }
 
   html,
@@ -48,133 +65,157 @@
   }
 
   html {
-    scroll-padding-top: 5rem;
-    scroll-padding-bottom: calc(4.5rem + env(safe-area-inset-bottom));
-  }
-
-  @media (min-width: 768px) {
-    html {
-      scroll-padding-bottom: 1rem;
-    }
+    /* Header (3.5rem) + in-page sticky tabs (3rem) + breathing room. */
+    scroll-padding-top: 7.5rem;
+    scroll-padding-bottom: calc(var(--tabbar-h) + var(--safe-bottom) + 1rem);
+    -webkit-tap-highlight-color: transparent;
   }
 
   body {
-    background-color: var(--color-ink-900);
-    background-image:
-      radial-gradient(55rem 38rem at 8% -8%, rgba(245, 158, 11, 0.11), transparent 62%),
-      radial-gradient(45rem 32rem at 96% 2%, rgba(244, 63, 94, 0.11), transparent 62%),
-      radial-gradient(70rem 48rem at 50% 118%, rgba(139, 92, 246, 0.16), transparent 64%);
-    background-attachment: fixed;
-    color: var(--color-mist);
+    background-color: var(--color-night);
+    color: var(--color-chalk);
+    font-optical-sizing: auto;
     -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
     text-rendering: optimizeLegibility;
   }
 
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+
+  p,
+  li {
+    text-wrap: pretty;
+  }
+
   ::selection {
-    background: rgba(139, 92, 246, 0.4);
-    color: var(--color-mist);
+    background: color-mix(in oklab, var(--color-team) 35%, transparent);
+    color: var(--color-chalk);
   }
 
   :focus-visible {
-    outline: 2px solid #a78bfa;
+    outline: 2px solid var(--color-team);
     outline-offset: 2px;
   }
 
-  ::-webkit-scrollbar {
-    width: 10px;
-    height: 10px;
+  input,
+  textarea,
+  select {
+    font-size: max(16px, 1em);
   }
 
-  ::-webkit-scrollbar-track {
-    background: transparent;
-  }
-
-  ::-webkit-scrollbar-thumb {
-    background: rgba(255, 255, 255, 0.12);
-    border-radius: 999px;
-    border: 2px solid var(--color-ink-900);
-  }
-
-  ::-webkit-scrollbar-thumb:hover {
-    background: rgba(255, 255, 255, 0.2);
+  @media (min-width: 768px) {
+    input,
+    textarea,
+    select {
+      font-size: inherit;
+    }
   }
 }
 
 @layer components {
-  .glass {
-    @apply rounded-2xl border border-white/10 bg-white/[0.035] backdrop-blur-xl;
-    box-shadow:
-      0 1px 0 0 rgba(255, 255, 255, 0.06) inset,
-      0 24px 60px -40px rgba(0, 0, 0, 0.95);
+  /* Surfaces: flat, bordered, no glass. */
+  .glass,
+  .surface {
+    border-radius: var(--radius-surface);
+    border: 1px solid var(--color-line);
+    background: var(--color-surface-1);
   }
 
   .glass-soft {
-    @apply rounded-2xl border border-white/[0.07] bg-white/[0.025];
+    border-radius: 1rem;
+    border: 1px solid var(--color-line);
+    background: color-mix(in oklab, var(--color-surface-1) 60%, transparent);
   }
 
   .eyebrow {
-    @apply text-2xs font-semibold uppercase tracking-label text-faint;
+    @apply text-2xs font-medium text-faint;
   }
 
   .field {
-    @apply w-full rounded-xl border border-line-strong bg-white/[0.05] px-3.5 py-2.5 text-sm text-white transition placeholder:text-white/45;
+    @apply w-full border border-line-control bg-ink-950/60 px-3.5 py-2.5 text-sm text-chalk placeholder:text-faint;
+    border-radius: var(--radius-control);
+    transition-property: border-color, background-color, box-shadow;
+    transition-duration: 150ms;
   }
 
   .field:hover {
-    @apply border-white/40;
+    border-color: #8189a3;
   }
 
   .field:focus {
-    @apply border-violet-300 bg-white/[0.07] ring-2 ring-violet-500/20;
+    outline: none;
+    border-color: var(--color-team);
+    box-shadow: 0 0 0 3px color-mix(in oklab, var(--color-team) 22%, transparent);
   }
 
   .field-label {
-    @apply mb-1.5 block text-2xs font-semibold uppercase tracking-[0.14em] text-faint;
+    @apply mb-1.5 block text-xs font-medium text-muted;
+  }
+
+  .btn,
+  .btn-primary,
+  .btn-ghost,
+  .btn-icon,
+  .chip {
+    -webkit-user-select: none;
+    user-select: none;
+    transition-property: transform, background-color, border-color, color, opacity;
+    transition-duration: 150ms;
+    transition-timing-function: var(--ease-out-soft);
   }
 
   .btn {
-    @apply inline-flex items-center justify-center gap-2 rounded-xl text-sm font-semibold transition duration-200 active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50;
+    @apply inline-flex items-center justify-center gap-2 text-sm font-semibold active:scale-[0.97] disabled:pointer-events-none disabled:opacity-50;
+    border-radius: var(--radius-control);
   }
 
   .btn-primary {
-    @apply inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-amber-400 via-rose-500 to-violet-500 px-4 py-2.5 text-sm font-bold text-ink-950 transition duration-200 hover:brightness-110 active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50;
-    box-shadow: 0 14px 36px -18px rgba(139, 92, 246, 0.9);
+    @apply inline-flex min-h-11 items-center justify-center gap-2 bg-chalk px-4 py-2.5 text-sm font-semibold text-night hover:bg-white active:scale-[0.97] disabled:pointer-events-none disabled:opacity-50;
+    border-radius: var(--radius-control);
   }
 
   .btn-ghost {
-    @apply inline-flex items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/[0.04] px-3.5 py-2 text-sm font-medium text-soft transition duration-200 hover:border-white/20 hover:bg-white/[0.07] hover:text-white active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50;
+    @apply inline-flex min-h-10 items-center justify-center gap-2 border border-line bg-transparent px-3.5 py-2 text-sm font-medium text-soft hover:border-line-strong hover:bg-surface-2 hover:text-chalk active:scale-[0.97] disabled:pointer-events-none disabled:opacity-50;
+    border-radius: var(--radius-control);
   }
 
   .btn-icon {
-    @apply inline-flex size-9 items-center justify-center rounded-xl border border-white/10 bg-white/[0.04] text-soft transition hover:border-white/20 hover:bg-white/[0.08] hover:text-white active:scale-95 disabled:pointer-events-none disabled:opacity-40;
+    @apply relative inline-flex size-10 items-center justify-center text-soft hover:bg-surface-2 hover:text-chalk active:scale-95 disabled:pointer-events-none disabled:opacity-40;
+    border-radius: var(--radius-control);
   }
 
   .chip {
-    @apply inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5 text-xs font-medium text-soft transition hover:border-white/20 hover:bg-white/[0.08] hover:text-white;
+    @apply inline-flex min-h-9 items-center gap-1.5 rounded-full border border-line px-3 py-1.5 text-xs font-medium text-soft hover:border-line-strong hover:text-chalk active:scale-[0.97];
   }
 
   .chip-active {
-    @apply border-violet-400/50 bg-violet-500/15 text-white;
+    @apply border-team/60 bg-team/12 text-chalk;
   }
 
   .badge {
-    @apply inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-3xs font-semibold uppercase tracking-[0.08em];
+    @apply inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-3xs font-semibold;
   }
 
-  .text-gradient {
-    @apply bg-gradient-to-r from-amber-300 via-rose-300 to-violet-300 bg-clip-text text-transparent;
-  }
-
+  /* Kept for older markup: solid colour, no gradients. */
+  .text-gradient,
   .text-gradient-team {
-    @apply bg-gradient-to-r from-violet-300 via-fuchsia-300 to-rose-300 bg-clip-text text-transparent;
+    color: var(--color-chalk);
   }
 
   .divider {
-    @apply h-px w-full bg-white/[0.07];
+    @apply h-px w-full bg-line;
+  }
+
+  .tabular {
+    font-variant-numeric: tabular-nums;
   }
 
   .skeleton {
-    @apply relative overflow-hidden rounded-lg bg-white/[0.06];
+    @apply relative overflow-hidden rounded-lg bg-surface-2;
   }
 
   .skeleton::after {
@@ -182,12 +223,7 @@
     position: absolute;
     inset: 0;
     transform: translateX(-100%);
-    background: linear-gradient(
-      90deg,
-      transparent,
-      rgba(255, 255, 255, 0.09),
-      transparent
-    );
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.05), transparent);
     animation: duo-shimmer 1.6s ease-in-out infinite;
   }
 }
@@ -201,7 +237,7 @@
 @keyframes duo-fade-up {
   from {
     opacity: 0;
-    transform: translateY(12px);
+    transform: translateY(8px);
   }
   to {
     opacity: 1;
@@ -212,10 +248,7 @@
 @keyframes duo-pop {
   0% {
     opacity: 0;
-    transform: scale(0.94);
-  }
-  60% {
-    transform: scale(1.02);
+    transform: scale(0.96);
   }
   100% {
     opacity: 1;
@@ -223,66 +256,12 @@
   }
 }
 
-@keyframes duo-glow {
-  0%,
-  100% {
-    box-shadow: 0 0 0 0 rgba(245, 158, 11, 0);
-  }
-  45% {
-    box-shadow: 0 0 60px 8px rgba(245, 158, 11, 0.4);
-  }
-}
-
-@keyframes duo-confetti-fall {
-  0% {
-    opacity: 0;
-    transform: translate3d(0, -12vh, 0) rotate(0deg);
-  }
-  8% {
-    opacity: 1;
-  }
-  100% {
-    opacity: 0;
-    transform: translate3d(var(--duo-dx, 0px), 78vh, 0)
-      rotate(var(--duo-rotate, 360deg));
-  }
-}
-
-@keyframes duo-float {
-  0%,
-  100% {
-    transform: translateY(0);
-  }
-  50% {
-    transform: translateY(-8px);
-  }
-}
-
 .animate-fade-up {
-  animation: duo-fade-up 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  animation: duo-fade-up 0.35s var(--ease-out-soft) both;
 }
 
 .animate-pop {
-  animation: duo-pop 0.32s cubic-bezier(0.2, 0.7, 0.2, 1) both;
-}
-
-.animate-glow {
-  animation: duo-glow 1.3s ease-in-out;
-}
-
-.animate-float {
-  animation: duo-float 6s ease-in-out infinite;
-}
-
-.duo-confetti {
-  position: fixed;
-  top: 0;
-  z-index: 80;
-  border-radius: 2px;
-  pointer-events: none;
-  animation-name: duo-confetti-fall;
-  animation-timing-function: cubic-bezier(0.15, 0.6, 0.4, 1);
-  animation-fill-mode: forwards;
+  animation: duo-pop 0.25s var(--ease-out-soft) both;
 }
 
 @media (prefers-reduced-motion: reduce) {

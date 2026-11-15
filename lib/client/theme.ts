@@ -1,6 +1,6 @@
 import type { Deadline, UserId } from "@/lib/types";
 
-export const TEAM_COLOR = "#8b5cf6";
+export const TEAM_COLOR = "#5ee0b5";
 
 export interface MemberTheme {
   name: string;
@@ -15,18 +15,18 @@ export const MEMBERS: Record<UserId, MemberTheme> = {
   samu: {
     name: "Samarth",
     nickname: "Samu",
-    accent: "#f59e0b",
-    accentText: "#fcd34d",
-    soft: "rgba(245, 158, 11, 0.16)",
-    glow: "rgba(245, 158, 11, 0.35)",
+    accent: "#f4b23e",
+    accentText: "#f8c766",
+    soft: "rgba(244, 178, 62, 0.14)",
+    glow: "rgba(244, 178, 62, 0.3)",
   },
   sansu: {
     name: "Sanskriti",
     nickname: "Sansu",
-    accent: "#f43f5e",
-    accentText: "#fda4af",
-    soft: "rgba(244, 63, 94, 0.16)",
-    glow: "rgba(244, 63, 94, 0.35)",
+    accent: "#f2668b",
+    accentText: "#f78ea9",
+    soft: "rgba(242, 102, 139, 0.14)",
+    glow: "rgba(242, 102, 139, 0.3)",
   },
 };
 
@@ -38,7 +38,7 @@ export interface WhoTone {
 
 export function whoTone(who: Deadline["who"]): WhoTone {
   if (who === "both") {
-    return { label: "Both", color: TEAM_COLOR, text: "#c4b5fd" };
+    return { label: "Both", color: TEAM_COLOR, text: "#86ebc9" };
   }
   const member = MEMBERS[who];
   return { label: member.nickname, color: member.accent, text: member.accentText };
@@ -78,7 +78,7 @@ export function hexToRgba(hex: string, alpha: number): string {
           .join("")
       : clean;
   const value = Number.parseInt(full, 16);
-  if (!Number.isFinite(value)) return `rgba(139, 92, 246, ${alpha})`;
+  if (!Number.isFinite(value)) return `rgba(94, 224, 181, ${alpha})`;
   const red = (value >> 16) & 255;
   const green = (value >> 8) & 255;
   const blue = value & 255;

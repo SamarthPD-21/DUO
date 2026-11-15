@@ -9,8 +9,8 @@ export function StatusNote({
 }) {
   const styles =
     tone === "success"
-      ? "border-emerald-400/20 bg-emerald-500/[0.08] text-emerald-200"
-      : "border-white/10 bg-white/[0.04] text-soft";
+      ? "border-team/30 bg-team/10 text-team-text"
+      : "border-line text-soft";
   return (
     <p
       role="status"
@@ -40,7 +40,7 @@ export function ErrorNote({
   return (
     <div
       role="alert"
-      className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rose-400/20 bg-rose-500/[0.08] px-3.5 py-2.5 text-sm text-rose-200"
+      className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-danger/40 bg-danger/10 px-3.5 py-2.5 text-sm text-[#ffc2ba]"
     >
       <span>{message}</span>
       {onRetry ? (

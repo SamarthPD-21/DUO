@@ -1,7 +1,7 @@
 "use client";
 
 import { api } from "@/lib/client/api";
-import type { Checkin, Dashboard, FocusSession, Task } from "@/lib/types";
+import type { Checkin, Dashboard, DayPlan, FocusSession, Task, UserId } from "@/lib/types";
 import { useApi, type ApiResource } from "./useApi";
 
 export interface DayData {
@@ -9,6 +9,8 @@ export interface DayData {
   tasks: ApiResource<Task[]>;
   focus: ApiResource<FocusSession[]>;
   checkin: ApiResource<Checkin | null>;
+  /** Mission and day goals for both people; only your own are editable. */
+  plans: ApiResource<Record<UserId, DayPlan>>;
   /** Refresh the team banner after any mutation, wherever it happened. */
   invalidate: () => void;
 }
@@ -25,8 +27,11 @@ export function useDayData(date: string): DayData {
     api.getCheckin(date),
   );
 
+  const plans = useApi<Record<UserId, DayPlan>>(`day:${date}`, () => api.getDay(date));
+
   return {
     dashboard,
+    plans,
     tasks,
     focus,
     checkin,

@@ -17,7 +17,7 @@ export function EmptyState({
   return (
     <div
       className={cn(
-        "flex flex-col items-center justify-center gap-3 rounded-2xl border border-dashed border-white/10 bg-white/[0.015] px-6 py-10 text-center",
+        "flex flex-col items-center justify-center gap-3 rounded-2xl border border-dashed border-line-strong px-6 py-10 text-center",
         className,
       )}
     >
@@ -25,7 +25,7 @@ export function EmptyState({
         {emoji}
       </span>
       <div>
-        <p className="font-display text-base font-semibold text-white">{title}</p>
+        <p className="font-display text-base font-semibold text-chalk">{title}</p>
         {hint ? <p className="mt-1 max-w-sm text-sm text-muted">{hint}</p> : null}
       </div>
       {action}

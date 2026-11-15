@@ -26,13 +26,13 @@ export function GroupHeader({
       >
         {emoji}
       </span>
-      <Tag className="font-display text-base font-semibold text-white">
+      <Tag className="font-display text-base font-semibold text-chalk">
         {label}
       </Tag>
       {count ? (
         <span className="text-2xs tabular-nums text-faint">{count}</span>
       ) : null}
-      <span className="h-px flex-1 bg-white/[0.06]" aria-hidden="true" />
+      <span className="h-px flex-1 bg-line" aria-hidden="true" />
     </div>
   );
 }

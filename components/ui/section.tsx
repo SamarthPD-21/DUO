@@ -10,7 +10,7 @@ export function SectionCard({
   className?: string;
   as?: "section" | "div" | "article";
 }) {
-  return <Tag className={cn("glass p-5 sm:p-6", className)}>{children}</Tag>;
+  return <Tag className={cn("surface p-5 sm:p-6", className)}>{children}</Tag>;
 }
 
 export function SectionHeader({
@@ -28,12 +28,12 @@ export function SectionHeader({
     <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
       <div className="flex items-start gap-3">
         {icon ? (
-          <span className="mt-0.5 grid size-9 shrink-0 place-items-center rounded-xl border border-white/10 bg-white/[0.05] text-violet-300">
+          <span className="mt-0.5 grid size-9 shrink-0 place-items-center rounded-xl bg-surface-2 text-soft">
             {icon}
           </span>
         ) : null}
         <div>
-          <h2 className="font-display text-lg font-semibold tracking-tight text-white">
+          <h2 className="font-display text-lg font-semibold text-chalk">
             {title}
           </h2>
           {hint ? <p className="mt-0.5 text-sm text-muted">{hint}</p> : null}

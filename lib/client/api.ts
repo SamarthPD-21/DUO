@@ -1,25 +1,35 @@
 import type {
   Checkin,
   Cheer,
+  ClassInput,
+  ClassSlot,
   Dashboard,
+  DayGoal,
+  DayGoalInput,
+  DayPlan,
   Deadline,
   FocusSession,
   Goal,
   Me,
   Milestone,
+  Note,
+  NoteInput,
   Task,
   Track,
+  UserId,
 } from "@/lib/types";
 
 export class ApiError extends Error {
   status: number;
   code: string;
+  body: unknown;
 
-  constructor(status: number, code: string) {
+  constructor(status: number, code: string, body?: unknown) {
     super(code);
     this.name = "ApiError";
     this.status = status;
     this.code = code;
+    this.body = body;
   }
 }
 
@@ -80,6 +90,8 @@ export interface DeadlineInput {
   isEstimate?: boolean;
 }
 
+export interface NotePatch { title?: string; body?: string; pinned?: boolean }
+
 function lockedPayload(payload: unknown): boolean {
   return (
     typeof payload === "object" &&
@@ -137,7 +149,7 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
       typeof payload === "object" && payload !== null && "error" in payload
         ? String((payload as { error: unknown }).error)
         : `Request failed (${response.status})`;
-    throw new ApiError(response.status, message);
+    throw new ApiError(response.status, message, payload);
   }
 
   return payload as T;
@@ -174,6 +186,64 @@ export const api = {
 
   getTasks(date: string) {
     return request<Task[]>(`/api/tasks${query({ date })}`);
+  },
+
+  getDay(date: string) {
+    return request<Record<UserId, DayPlan>>(`/api/day${query({ date })}`);
+  },
+
+  setMission(date: string, mission: string) {
+    return request<{ userId: UserId; date: string; mission: string }>("/api/day/mission", {
+      method: "PUT",
+      body: { date, mission },
+    });
+  },
+
+  createDayGoal(input: DayGoalInput) {
+    return request<DayGoal>("/api/day-goals", { method: "POST", body: input });
+  },
+
+  updateDayGoal(id: number, patch: { title?: string; done?: boolean; trackId?: number | null; sort?: number }) {
+    return request<DayGoal>(`/api/day-goals/${id}`, { method: "PATCH", body: patch });
+  },
+
+  deleteDayGoal(id: number) {
+    return request<{ ok: true }>(`/api/day-goals/${id}`, { method: "DELETE" });
+  },
+
+  listClasses() {
+    return request<ClassSlot[]>("/api/classes");
+  },
+
+  createClass(input: ClassInput) {
+    return request<ClassSlot>("/api/classes", { method: "POST", body: input });
+  },
+
+  updateClass(id: number, patch: Partial<ClassInput>) {
+    return request<ClassSlot>(`/api/classes/${id}`, { method: "PATCH", body: patch });
+  },
+
+  deleteClass(id: number) {
+    return request<{ ok: true }>(`/api/classes/${id}`, { method: "DELETE" });
+  },
+
+  listNotes() {
+    return request<Note[]>("/api/notes");
+  },
+
+  createNote(input: NoteInput) {
+    return request<Note>("/api/notes", { method: "POST", body: input });
+  },
+
+  updateNote(id: number, version: number, patch: NotePatch) {
+    return request<Note>(`/api/notes/${id}`, {
+      method: "PATCH",
+      body: { ...patch, version },
+    });
+  },
+
+  deleteNote(id: number) {
+    return request<{ ok: true }>(`/api/notes/${id}`, { method: "DELETE" });
   },
 
   createTask(input: TaskInput) {

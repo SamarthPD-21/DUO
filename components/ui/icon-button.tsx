@@ -19,9 +19,8 @@ export function IconButton({
       type="button"
       aria-label={label}
       className={cn(
-        "btn-icon size-8",
-        tone === "danger" &&
-          "hover:border-rose-400/30 hover:bg-rose-500/10 hover:text-rose-300",
+        "btn-icon",
+        tone === "danger" && "hover:bg-danger/10 hover:text-danger",
         className,
       )}
       {...props}

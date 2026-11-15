@@ -1,6 +1,7 @@
 "use client";
 
-import type { CSSProperties, ReactNode } from "react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import type { ReactNode } from "react";
 import {
   createContext,
   useCallback,
@@ -10,30 +11,10 @@ import {
   useRef,
   useState,
 } from "react";
+import { motionTokens, springs } from "@/lib/client/motion";
 import { randomEncouragement } from "@/lib/client/theme";
 
-const CONFETTI_COLORS = [
-  "#f59e0b",
-  "#fbbf24",
-  "#f43f5e",
-  "#fb7185",
-  "#8b5cf6",
-  "#a78bfa",
-  "#34d399",
-];
-
 const UNDO_DURATION = 12_000;
-
-interface Particle {
-  id: number;
-  left: number;
-  dx: number;
-  rotate: number;
-  delay: number;
-  duration: number;
-  size: number;
-  color: string;
-}
 
 interface Toast {
   id: number;
@@ -41,6 +22,8 @@ interface Toast {
   tone: "celebrate" | "status" | "error";
   actionLabel?: string;
   onAction?: () => void;
+  /** Shown but not announced, for when the page already announces the same change. */
+  silent: boolean;
 }
 
 interface ToastOptions {
@@ -48,10 +31,15 @@ interface ToastOptions {
   actionLabel?: string;
   onAction?: () => void;
   duration?: number;
+  silent?: boolean;
+}
+
+interface CelebrateOptions {
+  silent?: boolean;
 }
 
 interface ToastApi {
-  celebrate: (message?: string) => void;
+  celebrate: (message?: string, options?: CelebrateOptions) => void;
   showToast: (text: string, options?: ToastOptions) => void;
   showUndo: (text: string, onUndo: () => void) => void;
 }
@@ -59,15 +47,20 @@ interface ToastApi {
 const ToastContext = createContext<ToastApi | null>(null);
 
 const TONE_CLASS: Record<Toast["tone"], string> = {
-  celebrate:
-    "border-amber-300/25 bg-ink-850/95 text-white shadow-[0_24px_80px_-20px_rgba(245,158,11,0.45)]",
-  status: "border-white/15 bg-ink-850/95 text-soft",
-  error: "border-rose-400/30 bg-ink-850/95 text-rose-100",
+  celebrate: "border-team/40 text-chalk",
+  status: "border-line-strong text-soft",
+  error: "border-danger/50 text-chalk",
+};
+
+const TONE_DOT: Record<Toast["tone"], string> = {
+  celebrate: "bg-team",
+  status: "bg-faint",
+  error: "bg-danger",
 };
 
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toast, setToast] = useState<Toast | null>(null);
-  const [particles, setParticles] = useState<Particle[] | null>(null);
+  const reduce = useReducedMotion();
   const timer = useRef<number | null>(null);
   const startedAt = useRef(0);
   const remaining = useRef(0);
@@ -87,7 +80,6 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     toastRef.current = null;
     paused.current = false;
     setToast(null);
-    setParticles(null);
   }, [clearTimer]);
 
   const startCountdown = useCallback(
@@ -132,6 +124,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         tone: options.tone ?? "status",
         actionLabel: options.actionLabel,
         onAction: options.onAction,
+        silent: options.silent ?? false,
       };
       toastRef.current = next;
       setToast(next);
@@ -143,21 +136,13 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   );
 
   const celebrate = useCallback(
-    (message?: string) => {
-      const burst: Particle[] = Array.from({ length: 28 }, (_, index) => ({
-        id: index,
-        left: 6 + Math.random() * 88,
-        dx: Math.round((Math.random() - 0.5) * 220),
-        rotate: Math.round(180 + Math.random() * 720),
-        delay: Math.round(Math.random() * 220),
-        duration: Math.round(1100 + Math.random() * 1100),
-        size: 5 + Math.round(Math.random() * 6),
-        color: CONFETTI_COLORS[index % CONFETTI_COLORS.length],
-      }));
-      setParticles(burst);
+    (message?: string, options: CelebrateOptions = {}) => {
+      // An Undo is worth more than a cheer: never push it off screen.
+      if (toastRef.current?.actionLabel) return;
       showToast(message ?? randomEncouragement(), {
         tone: "celebrate",
         duration: 2800,
+        silent: options.silent,
       });
     },
     [showToast],
@@ -203,75 +188,55 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     <ToastContext.Provider value={value}>
       {children}
 
-      {particles ? (
-        <div
-          className="pointer-events-none fixed inset-0 z-[80] overflow-hidden"
-          aria-hidden="true"
-        >
-          {particles.map((particle) => (
-            <span
-              key={`${toast?.id ?? 0}-${particle.id}`}
-              className="duo-confetti"
-              style={
-                {
-                  left: `${particle.left}%`,
-                  width: particle.size,
-                  height: particle.size + 2,
-                  backgroundColor: particle.color,
-                  animationDelay: `${particle.delay}ms`,
-                  animationDuration: `${particle.duration}ms`,
-                  "--duo-dx": `${particle.dx}px`,
-                  "--duo-rotate": `${particle.rotate}deg`,
-                } as CSSProperties
-              }
-            />
-          ))}
-        </div>
-      ) : null}
+      {/* Always mounted, holding only the current message, so leaving toasts are never re-read. */}
+      <p className="sr-only" role="status" aria-live="polite" aria-atomic="true">
+        {toast && !toast.silent ? toast.text : ""}
+      </p>
 
       <div
-        className="pointer-events-none fixed inset-x-0 bottom-24 z-[81] flex justify-center px-4 sm:bottom-8"
-        role="status"
-        aria-live="polite"
-        aria-atomic="true"
+        className="pointer-events-none fixed inset-x-0 bottom-[calc(var(--tabbar-h)+var(--safe-bottom)+0.75rem)] z-[81] flex justify-center px-4 lg:bottom-8"
       >
-        {toast ? (
-          <div
-            key={toast.id}
-            className={`animate-pop pointer-events-auto flex max-w-md items-center gap-3 rounded-2xl border px-4 py-3 text-sm font-medium shadow-2xl backdrop-blur-xl ${TONE_CLASS[toast.tone]}`}
-            onPointerEnter={pause}
-            onPointerLeave={resume}
-            onFocus={pause}
-            onKeyDown={(event) => {
-              if (event.key === "Escape") {
-                event.stopPropagation();
-                finish();
-              }
-            }}
-            onBlur={(event) => {
-              if (!event.currentTarget.contains(event.relatedTarget)) resume();
-            }}
-          >
-            <span className="text-lg" aria-hidden="true">
-              {toast.tone === "celebrate" ? "✨" : toast.tone === "error" ? "⚠️" : "•"}
-            </span>
-            <span className="min-w-0 flex-1">{toast.text}</span>
-            {toast.actionLabel && toast.onAction ? (
-              <button
-                type="button"
-                className="btn-ghost px-2.5 py-1 text-xs"
-                onClick={() => {
-                  toast.onAction?.();
+        <AnimatePresence mode="popLayout">
+          {toast ? (
+            <motion.div
+              key={toast.id}
+              initial={reduce ? { opacity: 0 } : { opacity: 0, y: motionTokens.distance.lg, scale: 0.96 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={reduce ? { opacity: 0 } : { opacity: 0, y: motionTokens.distance.sm, scale: 0.98 }}
+              transition={reduce ? { duration: motionTokens.duration.fast } : springs.snappy}
+              className={`pointer-events-auto flex max-w-md items-center gap-3 rounded-2xl border bg-ink-850 px-4 py-3 text-sm font-medium shadow-[0_18px_50px_-20px_rgba(0,0,0,0.8)] ${TONE_CLASS[toast.tone]}`}
+              onPointerEnter={pause}
+              onPointerLeave={resume}
+              onFocus={pause}
+              onKeyDown={(event) => {
+                if (event.key === "Escape") {
+                  event.stopPropagation();
                   finish();
-                }}
-                aria-keyshortcuts="Alt+U"
-                title={`${toast.actionLabel} (Alt+U)`}
-              >
-                {toast.actionLabel}
-              </button>
-            ) : null}
-          </div>
-        ) : null}
+                }
+              }}
+              onBlur={(event) => {
+                if (!event.currentTarget.contains(event.relatedTarget)) resume();
+              }}
+            >
+              <span aria-hidden="true" className={`size-2 shrink-0 rounded-full ${TONE_DOT[toast.tone]}`} />
+              <span className="min-w-0 flex-1" aria-hidden="true">{toast.text}</span>
+              {toast.actionLabel && toast.onAction ? (
+                <button
+                  type="button"
+                  className="btn-ghost min-h-9 px-3 py-1 text-xs"
+                  onClick={() => {
+                    toast.onAction?.();
+                    finish();
+                  }}
+                  aria-keyshortcuts="Alt+U"
+                  title={`${toast.actionLabel} (Alt+U)`}
+                >
+                  {toast.actionLabel}
+                </button>
+              ) : null}
+            </motion.div>
+          ) : null}
+        </AnimatePresence>
       </div>
     </ToastContext.Provider>
   );
