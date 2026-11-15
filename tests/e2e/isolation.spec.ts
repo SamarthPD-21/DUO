@@ -1,5 +1,6 @@
 import { test, expect, storageStateFor, todayInAppTz, uniqueTitle } from "./fixtures";
 import type { Goal, Task, Track } from "../../lib/types";
+import { E2E } from "../../playwright.config";
 
 // Each person may read the partner's dashboard and goals, but never change their data.
 test.describe("cross-user isolation", () => {
@@ -59,5 +60,21 @@ test.describe("security headers", () => {
     expect(headers["x-content-type-options"]).toBe("nosniff");
     expect(headers["content-security-policy"]).toContain("frame-ancestors 'none'");
     expect(headers["x-powered-by"]).toBeUndefined();
+  });
+});
+
+test.describe("public assets", () => {
+  test("the site icons load for a signed-out visitor", async ({ playwright }) => {
+    const anonymous = await playwright.request.newContext({ baseURL: E2E.baseURL });
+    for (const [path, type] of [
+      ["/favicon.ico", "image/x-icon"],
+      ["/icon.svg", "image/svg+xml"],
+      ["/apple-icon.png", "image/png"],
+    ]) {
+      const response = await anonymous.get(path, { maxRedirects: 0 });
+      expect(response.status(), path).toBe(200);
+      expect(response.headers()["content-type"], path).toContain(type);
+    }
+    await anonymous.dispose();
   });
 });
