@@ -43,6 +43,7 @@ function isActive(index: Map<string, ActivityRow>, user: UserId, date: string): 
   return Boolean(
     day &&
       (day.tasks_done > 0 ||
+        day.goals_done > 0 ||
         day.focus_minutes >= ACTIVE_FOCUS_MINUTES ||
         day.checked_in > 0),
   );
@@ -74,6 +75,7 @@ function bestTeamStreak(index: Map<string, ActivityRow>, today: string): number 
     .filter((row) =>
       row.date <= today &&
       (row.tasks_done > 0 ||
+        row.goals_done > 0 ||
         row.focus_minutes >= ACTIVE_FOCUS_MINUTES ||
         row.checked_in > 0),
     )
@@ -102,6 +104,7 @@ export function computeDashboard(
 ): Dashboard {
   const index = activityIndex(data.activity);
   const xpByUser = new Map(data.xp.map((row) => [row.user_id, row.xp]));
+  const missionByUser = new Map(data.missions.map((row) => [row.user_id, row.mission]));
   const totalXp = users.reduce((sum, user) => sum + (xpByUser.get(user) ?? 0), 0);
   const level = levelForXp(totalXp);
   const members = {} as Record<UserId, MemberStats>;
@@ -134,6 +137,9 @@ export function computeDashboard(
         tasksTotal: todayActivity?.tasks_total ?? 0,
         focusMinutes: todayActivity?.focus_minutes ?? 0,
         checkedIn: (todayActivity?.checked_in ?? 0) > 0,
+        goalsDone: todayActivity?.goals_done ?? 0,
+        goalsTotal: todayActivity?.goals_total ?? 0,
+        mission: missionByUser.get(user) ?? "",
       },
       streak: personalStreak(index, user, today),
       weekFocusMinutes: weekRows.reduce((sum, row) => sum + row.focus_minutes, 0),

@@ -15,7 +15,11 @@ export interface ActivityRow {
   tasks_total: number;
   focus_minutes: number;
   checked_in: number;
+  goals_done: number;
+  goals_total: number;
 }
+
+export interface MissionRow { user_id: UserId; mission: string }
 
 export interface XpRow {
   user_id: UserId;
@@ -47,6 +51,7 @@ export interface DashboardData {
   tracks: TrackStatRow[];
   goals: GoalStatRow[];
   deadlines: DeadlineRow[];
+  missions: MissionRow[];
 }
 
 export function loadDashboardData(weekStart: string, today: string): DashboardData {
@@ -57,22 +62,31 @@ export function loadDashboardData(weekStart: string, today: string): DashboardDa
        SUM(tasks_done) tasks_done,
        SUM(tasks_total) tasks_total,
        SUM(focus_minutes) focus_minutes,
-       MAX(checked_in) checked_in
+       MAX(checked_in) checked_in,
+       SUM(goals_done) goals_done,
+       SUM(goals_total) goals_total
      FROM (
        SELECT user_id,date,
          SUM(CASE WHEN done=1 THEN 1 ELSE 0 END) tasks_done,
          COUNT(*) tasks_total,
          0 focus_minutes,
-         0 checked_in
+         0 checked_in,
+         0 goals_done,
+         0 goals_total
        FROM tasks
        GROUP BY user_id,date
        UNION ALL
-       SELECT user_id,date,0,0,SUM(minutes),0
+       SELECT user_id,date,0,0,SUM(minutes),0,0,0
        FROM focus_sessions
        GROUP BY user_id,date
        UNION ALL
-       SELECT user_id,date,0,0,0,1
+       SELECT user_id,date,0,0,0,1,0,0
        FROM checkins
+       GROUP BY user_id,date
+       UNION ALL
+       SELECT user_id,date,0,0,0,0,
+         SUM(CASE WHEN done=1 THEN 1 ELSE 0 END),COUNT(*)
+       FROM day_goals
        GROUP BY user_id,date
      )
      GROUP BY user_id,date`,
@@ -99,6 +113,11 @@ export function loadDashboardData(weekStart: string, today: string): DashboardDa
        JOIN goals g ON g.id=m.goal_id
        WHERE m.done=1
        GROUP BY g.user_id
+       UNION ALL
+       SELECT user_id,COUNT(*)*3
+       FROM day_goals
+       WHERE done=1
+       GROUP BY user_id
      )
      GROUP BY user_id`,
   );
@@ -144,5 +163,6 @@ export function loadDashboardData(weekStart: string, today: string): DashboardDa
      LIMIT 5`,
     today,
   );
-  return { activity, xp, tracks, goals, deadlines };
+  const missions = all<MissionRow>(db, "SELECT user_id,mission FROM day_plans WHERE date=?", today);
+  return { activity, xp, tracks, goals, deadlines, missions };
 }

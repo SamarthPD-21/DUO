@@ -3,11 +3,64 @@
 
 export type UserId = "samu" | "sansu";
 
-export interface TaskInput { date: string; title: string; trackId?: number | null; estMinutes?: number; priority?: 1 | 2 | 3 }
-export interface FocusInput { date: string; minutes: number; trackId?: number | null; taskId?: number | null; note?: string }
-export interface CheckinInput { energy: number; mood: number; hours: number; wins?: string; blockers?: string; tomorrow?: string }
-export interface GoalInput { title: string; description?: string; trackId?: number | null; targetDate?: string | null; status?: "active" | "done" }
-export interface DeadlineInput { title: string; date: string; who: UserId | "both"; note?: string; isEstimate?: boolean }
+export interface TaskInput {
+  date: string;
+  title: string;
+  trackId?: number | null;
+  estMinutes?: number;
+  priority?: 1 | 2 | 3;
+}
+export interface FocusInput {
+  date: string;
+  minutes: number;
+  trackId?: number | null;
+  taskId?: number | null;
+  note?: string;
+}
+export interface CheckinInput {
+  energy: number;
+  mood: number;
+  hours: number;
+  wins?: string;
+  blockers?: string;
+  tomorrow?: string;
+}
+export interface GoalInput {
+  title: string;
+  description?: string;
+  trackId?: number | null;
+  targetDate?: string | null;
+  status?: "active" | "done";
+}
+export interface DeadlineInput {
+  title: string;
+  date: string;
+  who: UserId | "both";
+  note?: string;
+  isEstimate?: boolean;
+}
+
+export interface DayGoal {
+  id: number; userId: UserId; date: string; title: string; trackId: number | null;
+  done: boolean; doneAt: number | null; sort: number; createdAt: number;
+}
+export interface DayPlan { userId: UserId; date: string; mission: string; goals: DayGoal[] }
+export interface DayGoalInput { date: string; title: string; trackId?: number | null }
+
+export interface ClassSlot {
+  id: number; title: string; weekday: 1|2|3|4|5|6|7; start: string; end: string;
+  location: string; who: UserId | "both"; note: string; createdBy: UserId; createdAt: number;
+}
+export interface ClassInput {
+  title: string; weekday: number; start: string; end: string; location?: string;
+  who: UserId | "both"; note?: string;
+}
+
+export interface Note {
+  id: number; title: string; body: string; pinned: boolean; version: number;
+  createdBy: UserId; updatedBy: UserId; createdAt: number; updatedAt: number;
+}
+export interface NoteInput { title: string; body?: string; pinned?: boolean }
 
 export interface Me {
   id: UserId;
@@ -104,7 +157,10 @@ export interface MemberStats {
   id: UserId;
   name: string;
   nickname: string;
-  today: { tasksDone: number; tasksTotal: number; focusMinutes: number; checkedIn: boolean };
+  today: {
+    tasksDone: number; tasksTotal: number; focusMinutes: number; checkedIn: boolean;
+    goalsDone: number; goalsTotal: number; mission: string;
+  };
   streak: number; // personal active-day streak
   weekFocusMinutes: number; // last 7 days incl. today
   weekTasksDone: number;

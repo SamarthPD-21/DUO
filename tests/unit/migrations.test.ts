@@ -10,7 +10,7 @@ test("fresh database migrates through schema and seed versions", () => {
   const version = db.prepare("PRAGMA user_version").get() as {
     user_version: number;
   };
-  assert.equal(Number(version.user_version), 3);
+  assert.equal(Number(version.user_version), 4);
   assert.equal(Number((db.prepare("SELECT COUNT(*) AS n FROM tracks").get() as { n: number }).n), 8);
   applyMigrations(db);
   assert.equal(Number((db.prepare("SELECT COUNT(*) AS n FROM tracks").get() as { n: number }).n), 8);
@@ -118,7 +118,7 @@ test("legacy version zero database preserves user rows through rebuild", () => {
   const version = db.prepare("PRAGMA user_version").get() as {
     user_version: number;
   };
-  assert.equal(Number(version.user_version), 3);
+  assert.equal(Number(version.user_version), 4);
   db.close();
 });
 
@@ -268,7 +268,7 @@ test("a database already at version 2 without integrity checks is rebuilt with t
   applyMigrations(db);
 
   const version = db.prepare("PRAGMA user_version").get() as { user_version: number };
-  assert.equal(Number(version.user_version), 3);
+  assert.equal(Number(version.user_version), 4);
   // Old rows survive, including dates outside the range the API accepts today.
   const task = db.prepare("SELECT title, date FROM tasks WHERE id=2").get() as { title: string; date: string };
   assert.deepEqual({ ...task }, { title: "Planned long ago", date: "2019-12-30" });
@@ -292,6 +292,31 @@ test("an up-to-date database is not rebuilt again", () => {
   const after = db.prepare("SELECT COUNT(*) AS n FROM tracks").get() as { n: number };
   assert.equal(Number(after.n), Number(before.n));
   const version = db.prepare("PRAGMA user_version").get() as { user_version: number };
-  assert.equal(Number(version.user_version), 3);
+  assert.equal(Number(version.user_version), 4);
+  db.close();
+});
+
+test("a version 3 database gains the new tables without rebuilding the old ones", () => {
+  const db = new DatabaseSync(":memory:");
+  applyMigrations(db);
+  db.exec(`
+    DROP TABLE day_plans; DROP TABLE day_goals; DROP TABLE classes; DROP TABLE notes;
+    CREATE INDEX rebuild_marker ON tasks(title);
+    INSERT INTO tasks(user_id,date,title,est_minutes,priority,done,created_at)
+      VALUES('samu','2026-11-01','Kept as is',25,2,0,1);
+    PRAGMA user_version=3;
+  `);
+  const markerExists = () =>
+    db.prepare("SELECT 1 FROM sqlite_master WHERE type='index' AND name='rebuild_marker'").get() !== undefined;
+
+  applyMigrations(db);
+  assert.equal(markerExists(), true, "existing tables were rebuilt");
+  assert.equal(Number((db.prepare("PRAGMA user_version").get() as { user_version: number }).user_version), 4);
+  assert.ok(db.prepare("SELECT 1 FROM sqlite_master WHERE name='day_goals'").get());
+
+  // A later integrity check must also see the upgraded tables as current.
+  db.exec("PRAGMA user_version=2");
+  applyMigrations(db);
+  assert.equal(markerExists(), true, "upgraded tables were treated as outdated");
   db.close();
 });

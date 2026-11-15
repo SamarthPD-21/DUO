@@ -113,6 +113,58 @@ CREATE TABLE cheers (
   seen INTEGER NOT NULL DEFAULT 0 CHECK(seen IN (0,1)),
   CHECK(from_user <> to_user)
 );
+CREATE TABLE day_plans (
+  user_id TEXT NOT NULL CHECK(user_id IN ('samu','sansu')),
+  date TEXT NOT NULL CHECK(
+    date GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'
+    AND date(date, '+0 days') IS NOT NULL
+    AND date(date, '+0 days') = date
+  ),
+  mission TEXT NOT NULL DEFAULT '' CHECK(length(mission) <= 140),
+  PRIMARY KEY(user_id,date)
+);
+CREATE TABLE day_goals (
+  id INTEGER PRIMARY KEY,
+  user_id TEXT NOT NULL CHECK(user_id IN ('samu','sansu')),
+  date TEXT NOT NULL CHECK(
+    date GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'
+    AND date(date, '+0 days') IS NOT NULL
+    AND date(date, '+0 days') = date
+  ),
+  title TEXT NOT NULL CHECK(length(title) BETWEEN 1 AND 120),
+  track_id INTEGER REFERENCES tracks(id) ON DELETE SET NULL,
+  done INTEGER NOT NULL DEFAULT 0 CHECK(done IN (0,1)),
+  done_at INTEGER,
+  sort INTEGER NOT NULL DEFAULT 0,
+  created_at INTEGER NOT NULL,
+  CHECK((done = 0 AND done_at IS NULL) OR (done = 1 AND done_at IS NOT NULL))
+);
+CREATE TABLE classes (
+  id INTEGER PRIMARY KEY,
+  title TEXT NOT NULL CHECK(length(title) BETWEEN 1 AND 80),
+  weekday INTEGER NOT NULL CHECK(weekday BETWEEN 1 AND 7),
+  start_time TEXT NOT NULL CHECK(start_time GLOB '[0-2][0-9]:[0-5][0-9]'),
+  end_time TEXT NOT NULL CHECK(end_time GLOB '[0-2][0-9]:[0-5][0-9]'),
+  location TEXT NOT NULL DEFAULT '' CHECK(length(location) <= 80),
+  who TEXT NOT NULL CHECK(who IN ('samu','sansu','both')),
+  note TEXT NOT NULL DEFAULT '' CHECK(length(note) <= 500),
+  created_by TEXT NOT NULL CHECK(created_by IN ('samu','sansu')),
+  created_at INTEGER NOT NULL,
+  CHECK(start_time < end_time),
+  CHECK(substr(start_time,1,2) BETWEEN '00' AND '23'),
+  CHECK(substr(end_time,1,2) BETWEEN '00' AND '23')
+);
+CREATE TABLE notes (
+  id INTEGER PRIMARY KEY,
+  title TEXT NOT NULL CHECK(length(title) BETWEEN 1 AND 120),
+  body TEXT NOT NULL DEFAULT '' CHECK(length(body) <= 20000),
+  pinned INTEGER NOT NULL DEFAULT 0 CHECK(pinned IN (0,1)),
+  version INTEGER NOT NULL DEFAULT 1 CHECK(version >= 1),
+  created_by TEXT NOT NULL CHECK(created_by IN ('samu','sansu')),
+  updated_by TEXT NOT NULL CHECK(updated_by IN ('samu','sansu')),
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
 CREATE TABLE app_meta (
   key TEXT PRIMARY KEY,
   value TEXT NOT NULL
@@ -128,6 +180,12 @@ CREATE INDEX goals_user_created ON goals(user_id,created_at,id);
 CREATE INDEX goals_track_id ON goals(track_id);
 CREATE INDEX milestones_goal_id ON milestones(goal_id,sort,id);
 CREATE INDEX cheers_to_created ON cheers(to_user,created_at);
+CREATE INDEX day_goals_user_date ON day_goals(user_id,date);
+CREATE INDEX day_goals_date ON day_goals(date);
+CREATE INDEX day_plans_date ON day_plans(date);
+CREATE INDEX day_goals_track_id ON day_goals(track_id);
+CREATE INDEX classes_weekday_start ON classes(weekday,start_time);
+CREATE INDEX notes_pinned_updated ON notes(pinned DESC,updated_at DESC);
 CREATE INDEX sessions_expires ON sessions(expires_at);
 `;
 
@@ -142,6 +200,10 @@ const tables = [
   "milestones",
   "deadlines",
   "cheers",
+  "day_plans",
+  "day_goals",
+  "classes",
+  "notes",
   "app_meta",
 ] as const;
 const columns: Record<(typeof tables)[number], string> = {
@@ -155,6 +217,10 @@ const columns: Record<(typeof tables)[number], string> = {
   milestones: "id,goal_id,title,done,sort",
   deadlines: "id,title,date,who,note,is_estimate",
   cheers: "id,from_user,to_user,message,created_at,seen",
+  day_plans: "user_id,date,mission",
+  day_goals: "id,user_id,date,title,track_id,done,done_at,sort,created_at",
+  classes: "id,title,weekday,start_time,end_time,location,who,note,created_by,created_at",
+  notes: "id,title,body,pinned,version,created_by,updated_by,created_at,updated_at",
   app_meta: "key,value",
 };
 
@@ -303,13 +369,19 @@ function tableDefinitions(db: DatabaseSync): Map<string, string> {
   const rows = db
     .prepare("SELECT name, sql FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'")
     .all() as Array<{ name: string; sql: string }>;
-  return new Map(rows.map((row) => [row.name, row.sql]));
+  // SQLite keeps the DDL text as written, so compare it with whitespace collapsed.
+  return new Map(rows.map((row) => [row.name, row.sql.replace(/\s+/g, " ").trim()]));
 }
 
+/**
+ * True when a table that already exists differs from the current schema.
+ * Tables that do not exist yet are left to the migration that adds them.
+ */
 function hasOutdatedTables(db: DatabaseSync): boolean {
   const existing = tableDefinitions(db);
   for (const [name, sql] of currentTableDefinitions()) {
-    if (existing.get(name) !== sql) return true;
+    const found = existing.get(name);
+    if (found !== undefined && found !== sql) return true;
   }
   return false;
 }
@@ -336,6 +408,71 @@ const MIGRATIONS: readonly Migration[] = [
     foreignKeysOff: true,
     up: (db) => {
       if (hasOutdatedTables(db)) migrateSchema(db);
+    },
+  },
+  {
+    version: 4,
+    up: (db) => {
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS day_plans (
+          user_id TEXT NOT NULL CHECK(user_id IN ('samu','sansu')),
+          date TEXT NOT NULL CHECK(
+            date GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'
+            AND date(date, '+0 days') IS NOT NULL
+            AND date(date, '+0 days') = date
+          ),
+          mission TEXT NOT NULL DEFAULT '' CHECK(length(mission) <= 140),
+          PRIMARY KEY(user_id,date)
+        );
+        CREATE TABLE IF NOT EXISTS day_goals (
+          id INTEGER PRIMARY KEY,
+          user_id TEXT NOT NULL CHECK(user_id IN ('samu','sansu')),
+          date TEXT NOT NULL CHECK(
+            date GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'
+            AND date(date, '+0 days') IS NOT NULL
+            AND date(date, '+0 days') = date
+          ),
+          title TEXT NOT NULL CHECK(length(title) BETWEEN 1 AND 120),
+          track_id INTEGER REFERENCES tracks(id) ON DELETE SET NULL,
+          done INTEGER NOT NULL DEFAULT 0 CHECK(done IN (0,1)),
+          done_at INTEGER,
+          sort INTEGER NOT NULL DEFAULT 0,
+          created_at INTEGER NOT NULL,
+          CHECK((done = 0 AND done_at IS NULL) OR (done = 1 AND done_at IS NOT NULL))
+        );
+        CREATE TABLE IF NOT EXISTS classes (
+          id INTEGER PRIMARY KEY,
+          title TEXT NOT NULL CHECK(length(title) BETWEEN 1 AND 80),
+          weekday INTEGER NOT NULL CHECK(weekday BETWEEN 1 AND 7),
+          start_time TEXT NOT NULL CHECK(start_time GLOB '[0-2][0-9]:[0-5][0-9]'),
+          end_time TEXT NOT NULL CHECK(end_time GLOB '[0-2][0-9]:[0-5][0-9]'),
+          location TEXT NOT NULL DEFAULT '' CHECK(length(location) <= 80),
+          who TEXT NOT NULL CHECK(who IN ('samu','sansu','both')),
+          note TEXT NOT NULL DEFAULT '' CHECK(length(note) <= 500),
+          created_by TEXT NOT NULL CHECK(created_by IN ('samu','sansu')),
+          created_at INTEGER NOT NULL,
+          CHECK(start_time < end_time),
+          CHECK(substr(start_time,1,2) BETWEEN '00' AND '23'),
+          CHECK(substr(end_time,1,2) BETWEEN '00' AND '23')
+        );
+        CREATE TABLE IF NOT EXISTS notes (
+          id INTEGER PRIMARY KEY,
+          title TEXT NOT NULL CHECK(length(title) BETWEEN 1 AND 120),
+          body TEXT NOT NULL DEFAULT '' CHECK(length(body) <= 20000),
+          pinned INTEGER NOT NULL DEFAULT 0 CHECK(pinned IN (0,1)),
+          version INTEGER NOT NULL DEFAULT 1 CHECK(version >= 1),
+          created_by TEXT NOT NULL CHECK(created_by IN ('samu','sansu')),
+          updated_by TEXT NOT NULL CHECK(updated_by IN ('samu','sansu')),
+          created_at INTEGER NOT NULL,
+          updated_at INTEGER NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS day_goals_user_date ON day_goals(user_id,date);
+        CREATE INDEX IF NOT EXISTS day_goals_date ON day_goals(date);
+        CREATE INDEX IF NOT EXISTS day_plans_date ON day_plans(date);
+        CREATE INDEX IF NOT EXISTS day_goals_track_id ON day_goals(track_id);
+        CREATE INDEX IF NOT EXISTS classes_weekday_start ON classes(weekday,start_time);
+        CREATE INDEX IF NOT EXISTS notes_pinned_updated ON notes(pinned DESC,updated_at DESC);
+      `);
     },
   },
 ];

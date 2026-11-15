@@ -13,6 +13,8 @@ test("dashboard computation derives streaks, XP, and heatmap from aggregated row
       tasks_total: 2,
       focus_minutes: 25,
       checked_in: 0,
+      goals_done: 0,
+      goals_total: 0,
     });
     activity.push({
       user_id: "sansu",
@@ -21,6 +23,8 @@ test("dashboard computation derives streaks, XP, and heatmap from aggregated row
       tasks_total: 1,
       focus_minutes: 0,
       checked_in: 1,
+      goals_done: 0,
+      goals_total: 0,
     });
   }
   const data: DashboardData = {
@@ -32,6 +36,7 @@ test("dashboard computation derives streaks, XP, and heatmap from aggregated row
     tracks: [],
     goals: [],
     deadlines: [],
+    missions: [],
   };
   const dashboard = computeDashboard(
     data,

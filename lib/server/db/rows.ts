@@ -62,4 +62,17 @@ export interface CheerRow {
   created_at: number;
   seen: number;
 }
+export interface DayPlanRow { user_id: UserId; date: string; mission: string }
+export interface DayGoalRow {
+  id: number; user_id: UserId; date: string; title: string; track_id: number | null;
+  done: number; done_at: number | null; sort: number; created_at: number;
+}
+export interface ClassRow {
+  id: number; title: string; weekday: 1|2|3|4|5|6|7; start_time: string; end_time: string;
+  location: string; who: UserId | "both"; note: string; created_by: UserId; created_at: number;
+}
+export interface NoteRow {
+  id: number; title: string; body: string; pinned: number; version: number;
+  created_by: UserId; updated_by: UserId; created_at: number; updated_at: number;
+}
 export interface CountRow { n: number }

@@ -27,6 +27,31 @@ export function text(
   }
   return trimmed;
 }
+export function plainText(value: unknown, name: string, max: number, fallback = ""): string {
+  if (value === undefined) return fallback;
+  if (
+    typeof value !== "string" || value.length > max ||
+    /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(value)
+  ) {
+    throw new ValidationError(`Invalid ${name}`);
+  }
+  return value;
+}
+export function time(value: unknown, name: string): string {
+  if (typeof value !== "string" || !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value)) {
+    throw new ValidationError(`Invalid ${name}`);
+  }
+  return value;
+}
+export function classTimes(startValue: unknown, endValue: unknown): { start: string; end: string } {
+  const start = time(startValue, "start");
+  const end = time(endValue, "end");
+  if (start >= end) throw new ValidationError("Invalid class time range");
+  return { start, end };
+}
+export function weekday(value: unknown): 1|2|3|4|5|6|7 {
+  return int(value, "weekday", 1, 7) as 1|2|3|4|5|6|7;
+}
 export function date(value: unknown, name = "date"): string {
   if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
     throw new ValidationError(`Invalid ${name}`);

@@ -1,19 +1,27 @@
 import type {
   Cheer,
+  ClassSlot,
   Checkin,
+  DayGoal,
+  DayPlan,
   Deadline,
   FocusSession,
   Goal,
   Milestone,
+  Note,
   Task,
   Track,
 } from "../../types";
 import type {
   CheerRow,
+  ClassRow,
   CheckinRow,
+  DayGoalRow,
+  DayPlanRow,
   DeadlineRow,
   FocusRow,
   GoalRow,
+  NoteRow,
   MilestoneRow,
   TaskRow,
   TrackRow,
@@ -32,6 +40,53 @@ export function toTask(row: TaskRow): Task {
     done: row.done === 1,
     doneAt: row.done_at,
     createdAt: row.created_at,
+  };
+}
+
+export function toDayGoal(row: DayGoalRow): DayGoal {
+  return {
+    id: row.id,
+    userId: row.user_id,
+    date: row.date,
+    title: row.title,
+    trackId: row.track_id,
+    done: row.done === 1,
+    doneAt: row.done_at,
+    sort: row.sort,
+    createdAt: row.created_at,
+  };
+}
+
+export function toDayPlan(row: DayPlanRow, goals: DayGoal[] = []): DayPlan {
+  return { userId: row.user_id, date: row.date, mission: row.mission, goals };
+}
+
+export function toClass(row: ClassRow): ClassSlot {
+  return {
+    id: row.id,
+    title: row.title,
+    weekday: row.weekday,
+    start: row.start_time,
+    end: row.end_time,
+    location: row.location,
+    who: row.who,
+    note: row.note,
+    createdBy: row.created_by,
+    createdAt: row.created_at,
+  };
+}
+
+export function toNote(row: NoteRow): Note {
+  return {
+    id: row.id,
+    title: row.title,
+    body: row.body,
+    pinned: row.pinned === 1,
+    version: row.version,
+    createdBy: row.created_by,
+    updatedBy: row.updated_by,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
   };
 }
 
