@@ -8,7 +8,7 @@ test("pages fit a 360px screen even with a very long task title", async ({ samuP
   const created = await samuApi.post("/api/tasks", { data: { date: todayInAppTz(), title: longTitle } });
   expect(created.status()).toBe(200);
 
-  for (const path of ["/", "/duo", "/goals", "/deadlines"]) {
+  for (const path of ["/", "/duo", "/goals", "/shared"]) {
     await samuPage.goto(path);
     await samuPage.waitForLoadState("networkidle");
     const overflow = await samuPage.evaluate(

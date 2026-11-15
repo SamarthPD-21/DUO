@@ -1,8 +1,9 @@
 # DUO — Samu + Sansu vs The World
 
-A private daily planner for two: Samarth (Samu) and Sanskriti (Sansu).
-Plan the day, run focus sessions, check in each evening, track GSoC / LFX / Kaggle / work / study goals,
-and watch one shared team score grow. Not a competition between you — the two of you against the world.
+A private daily planner for two: Samarth (Samu) and Sanskriti (Sansu), built phone first.
+Set a mission for the day, break it into goals, tick off tasks and watch your wall of bricks fill up.
+Run focus sessions, check in each evening, keep your timetables and notes in one shared space,
+and grow one team score. Not a competition between you — the two of you against the world.
 
 ## First run
 
@@ -45,15 +46,22 @@ Running `npm run setup` again changes the passwords and signs out every open ses
 
 ## What's inside
 
-- **Today** — tasks per track, carry-over of yesterday's unfinished, focus timer, evening check-in.
-- **Duo** — team level & XP, shared streak, both of you side by side, 12-week heatmap, deadlines, daily quote, cheers.
-- **Goals** — goals with milestones per track; peek at your partner's (read-only).
-- **Deadlines** — shared countdowns. The seeded GSoC 2027 / LFX dates are *estimates* — check the official timelines and edit them.
+- **Today** — a one-line mission, up to 8 goals for the day and tasks per track. Every goal and task is a brick;
+  finishing them all wins the day. Also the focus timer and the evening check-in (tabs on a phone).
+- **Us** — both walls stacked into one, each other's mission and goals (read-only), team level & XP, shared streak,
+  12-week heatmap, cheers.
+- **Shared** — things that belong to both of you: class timetables (with what's on now and next), shared notes
+  (edits never silently overwrite each other) and deadlines. The seeded GSoC 2027 / LFX dates are *estimates* —
+  check the official timelines and edit them.
+- **Goals** — long-term goals with milestones per track; peek at your partner's (read-only).
+
+On a phone, use the browser's "Add to Home screen" for a full-screen app. Animations follow your system's
+reduced-motion setting.
 
 ## How it's built
 
-Next.js 16 (App Router), React 19, Tailwind 4 and the SQLite engine built into Node — no database server and
-only three runtime dependencies.
+Next.js 16 (App Router), React 19, Tailwind 4, Motion for animation and the SQLite engine built into Node —
+no database server and four runtime dependencies.
 
 ```
 proxy.ts                 lockout + session gate in front of every request
@@ -66,7 +74,8 @@ lib/server/
 app/api/**               thin route handlers: authenticate → validate → repository
 app/(app)/**             pages; components/** for the UI, lib/client/** for data and timer hooks
 tests/unit/              repositories, ownership, migrations, auth, scoring
-tests/e2e/               Playwright journeys: sign-in, isolation, tasks, focus, check-in, cheers, lockout, 360px layout
+tests/e2e/               Playwright journeys: sign-in, isolation, tasks, day goals, focus, check-in, cheers,
+                         shared space, lockout, 360px layout
 ```
 
 Scoring rules (streaks, XP, levels) are documented in `PLAN.md`.

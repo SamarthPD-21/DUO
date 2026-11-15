@@ -95,7 +95,7 @@ test.describe("regressions", () => {
     await today.task(existing).click();
     releaseReload();
 
-    await expect(today.task(added).or(samuPage.getByRole("checkbox", { name: `Mark "${added}" not done` }))).toBeVisible();
+    await expect(today.task(added)).toBeVisible();
     await samuPage.waitForLoadState("networkidle");
     await expect(samuPage.getByRole("list").getByText(added)).toBeVisible();
   });

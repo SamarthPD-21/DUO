@@ -3,18 +3,18 @@ import { TodayPage } from "./pages/TodayPage";
 import type { FocusInput } from "../../lib/types";
 
 test.describe("Today", () => {
-  test("adding and completing a task moves the shared team counter", async ({ samuPage }) => {
+  test("adding and completing a task lays a brick on my wall", async ({ samuPage }) => {
     const today = new TodayPage(samuPage);
     await today.goto();
-    const before = await today.teamTasks();
+    const before = await today.mine();
 
     const title = uniqueTitle("Write Kaggle EDA");
     await today.addTaskTitled(title);
-    await expect.poll(() => today.teamTasks()).toEqual({ done: before.done, total: before.total + 1 });
+    await expect.poll(() => today.mine()).toEqual({ done: before.done, total: before.total + 1 });
 
     await today.task(title).click();
-    await expect(samuPage.getByRole("checkbox", { name: `Mark "${title}" not done` })).toBeChecked();
-    await expect.poll(() => today.teamTasks()).toEqual({ done: before.done + 1, total: before.total + 1 });
+    await expect(today.task(title)).toBeChecked();
+    await expect.poll(() => today.mine()).toEqual({ done: before.done + 1, total: before.total + 1 });
   });
 
   test("a finished focus session is logged once, to the day it was started", async ({ samuPage }) => {
@@ -29,6 +29,7 @@ test.describe("Today", () => {
       }
     });
 
+    await today.openPane("Focus");
     await samuPage.getByRole("button", { name: /^25/ }).click();
     await today.focusStart.click();
     const saved = samuPage.waitForResponse((r) => r.url().endsWith("/api/focus") && r.request().method() === "POST");
@@ -44,6 +45,7 @@ test.describe("Today", () => {
     const today = new TodayPage(sansuPage);
     await today.goto();
 
+    await today.openPane("Evening");
     const wins = uniqueTitle("Finished the DBMS assignment");
     await sansuPage.getByLabel("Focused hours").fill("5.5");
     await sansuPage.getByLabel("Wins today").fill(wins);
@@ -52,6 +54,7 @@ test.describe("Today", () => {
     expect((await saved).status()).toBe(200);
 
     await sansuPage.reload();
+    await today.openPane("Evening");
     await expect(sansuPage.getByLabel("Wins today")).toHaveValue(wins);
     await expect(sansuPage.getByLabel("Focused hours")).toHaveValue("5.5");
   });
