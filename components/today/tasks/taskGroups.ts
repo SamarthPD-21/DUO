@@ -15,21 +15,21 @@ export const PRIORITY_STYLE: Record<
 > = {
   1: {
     label: "P1",
-    className: "border-rose-400/30 bg-rose-500/10 text-rose-200",
+    className: "border-danger/40 text-[#ffb0a6]",
   },
   2: {
     label: "P2",
-    className: "border-amber-400/30 bg-amber-500/10 text-amber-200",
+    className: "border-line-strong text-soft",
   },
   3: {
     label: "P3",
-    className: "border-violet-400/30 bg-violet-500/10 text-violet-200",
+    className: "border-line text-faint",
   },
 };
 
 export function groupTasks(tasks: Task[], tracks: Track[]): TaskGroup[] {
   return groupByTrack(tasks, tracks, {
-    untrackedLabel: "Loose bricks",
+    untrackedLabel: "No track",
     untrackedEmoji: "🧩",
     unknownLabel: "Track",
   }).map((group) => ({

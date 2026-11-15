@@ -1,9 +1,14 @@
 "use client";
 
+import { motion } from "motion/react";
 import { formatClock } from "@/lib/client/date";
-import { cn } from "@/lib/client/theme";
-import { ProgressBar } from "@/components/ui";
+import { useMe } from "@/lib/client/hooks/useMe";
+import { springs } from "@/lib/client/motion";
+import { cn, MEMBERS } from "@/lib/client/theme";
 import type { FocusTimerController } from "@/lib/client/hooks/useFocusTimer";
+
+const RADIUS = 92;
+const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
 
 const PRESETS = [25, 50, 90];
 
@@ -25,22 +30,10 @@ export function FocusDisplay({
   const statusLabel =
     status === "running" ? "Focusing" : status === "paused" ? "Paused" : "Ready";
 
-  return (
-    <div className="rounded-2xl border border-white/[0.07] bg-gradient-to-b from-white/[0.05] to-transparent p-4">
-      <div className="flex items-baseline justify-between">
-        <span className="eyebrow">{statusLabel}</span>
-        <span
-          className={cn(
-            "text-2xs font-semibold uppercase tracking-[0.12em]",
-            status === "running" ? "text-emerald-300" : "text-faint",
-          )}
-        >
-          {status === "running"
-            ? "In the zone"
-            : `${Math.round(progress)}%`}
-        </span>
-      </div>
+  const color = MEMBERS[useMe().id].accent;
 
+  return (
+    <div>
       <p className="sr-only" role="status" aria-live="polite">
         {status === "running"
           ? "Focus timer running."
@@ -49,23 +42,39 @@ export function FocusDisplay({
             : "Focus timer ready."}
       </p>
 
-      <p
-        role="timer"
-        aria-live="off"
-        className="mt-1 font-display text-5xl font-bold tabular-nums tracking-tight text-white sm:text-6xl"
-      >
-        {formatClock(remainingSec)}
-      </p>
+      <div className="relative mx-auto aspect-square w-full max-w-[15rem]">
+        <svg viewBox="0 0 200 200" className="size-full -rotate-90" aria-hidden="true">
+          <circle cx="100" cy="100" r={RADIUS} fill="none" stroke="#232838" strokeWidth="8" />
+          <motion.circle
+            cx="100"
+            cy="100"
+            r={RADIUS}
+            fill="none"
+            stroke={color}
+            strokeWidth="8"
+            strokeLinecap="round"
+            strokeDasharray={CIRCUMFERENCE}
+            initial={false}
+            animate={{ strokeDashoffset: CIRCUMFERENCE * (1 - progress / 100) }}
+            transition={springs.gentle}
+          />
+        </svg>
+        <div className="absolute inset-0 flex flex-col items-center justify-center">
+          <p
+            role="timer"
+            aria-live="off"
+            className="font-display text-5xl font-bold tabular-nums text-chalk sm:text-6xl"
+            style={{ fontVariationSettings: '"wdth" 85' }}
+          >
+            {formatClock(remainingSec)}
+          </p>
+          <p className={cn("mt-1 text-sm", status === "running" ? "text-chalk" : "text-faint")}>
+            {statusLabel}
+          </p>
+        </div>
+      </div>
 
-      <ProgressBar
-        className="mt-3"
-        value={durationSec - remainingSec}
-        max={durationSec}
-        tone="team"
-        size="sm"
-      />
-
-      <div className="mt-4 flex flex-wrap gap-2">
+      <div className="mt-5 flex flex-wrap justify-center gap-2">
         {PRESETS.map((minutes) => (
           <button
             key={minutes}
@@ -93,12 +102,12 @@ export function FocusDisplay({
             onChange={(event) => onCustomChange(event.target.value)}
             aria-label="Custom focus minutes"
             aria-invalid={customError ? true : undefined}
-            className="field w-16 px-2 py-1.5 text-center text-xs"
+            className="field tabular w-16 px-2 py-1.5 text-center text-xs"
             disabled={!canEdit}
           />
           <button
             type="button"
-            className="btn-ghost px-2.5 py-1.5 text-xs"
+            className="btn-ghost min-h-9 px-3 py-1.5 text-xs"
             onClick={onApplyCustom}
             disabled={!canEdit}
           >
@@ -107,7 +116,7 @@ export function FocusDisplay({
         </div>
       </div>
       {customError ? (
-        <p role="alert" className="mt-2 text-xs text-rose-200">
+        <p role="alert" className="mt-2 text-center text-xs text-danger">
           {customError}
         </p>
       ) : null}

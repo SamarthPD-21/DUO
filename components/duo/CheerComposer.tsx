@@ -4,20 +4,15 @@ import { useState } from "react";
 import { api } from "@/lib/client/api";
 import { useAsyncAction } from "@/lib/client/hooks/useAsyncAction";
 import { cn } from "@/lib/client/theme";
-import { SendIcon, SparklesIcon } from "@/components/icons";
-import {
-  ErrorNote,
-  SectionCard,
-  SectionHeader,
-  StatusNote,
-} from "@/components/ui";
+import { SendIcon } from "@/components/icons";
+import { ErrorNote, StatusNote } from "@/components/ui";
 
 const QUICK_CHEERS = [
-  "Proud of you 💪",
+  "Proud of you",
   "One more pomodoro?",
-  "We're doing this together ❤️",
-  "Saw your progress. Let's gooo 🚀",
-  "Rest is part of the plan too 🌙",
+  "We're doing this together",
+  "Saw your progress. Let's go",
+  "Rest is part of the plan too",
 ];
 
 export function CheerComposer({ partnerName }: { partnerName: string }) {
@@ -32,17 +27,14 @@ export function CheerComposer({ partnerName }: { partnerName: string }) {
     await send.run(async () => {
       await api.sendCheer(trimmed);
       setMessage("");
-      setNotice(`Cheer delivered to ${partnerName}. ❤️`);
+      setNotice(`Sent. ${partnerName} will see it under the bell.`);
     });
   }
 
   return (
-    <SectionCard>
-      <SectionHeader
-        icon={<SendIcon size={17} />}
-        title={`Send a cheer to ${partnerName}`}
-        hint="Cheap to send. Illegal to underestimate."
-      />
+    <section aria-labelledby="cheer-heading">
+      <h2 id="cheer-heading" className="font-display text-lg font-semibold">Send {partnerName} a cheer</h2>
+      <p className="mb-4 text-sm text-muted">Specific beats generic. Say what you noticed.</p>
 
       <div className="flex flex-wrap gap-2">
         {QUICK_CHEERS.map((cheer) => (
@@ -71,14 +63,11 @@ export function CheerComposer({ partnerName }: { partnerName: string }) {
             setMessage(event.target.value);
             setNotice(null);
           }}
-          placeholder={`Tell ${partnerName} what you noticed today…`}
+          placeholder={`Tell ${partnerName} what you noticed today`}
           className="field resize-y"
           data-testid="cheer-textarea"
         />
-        <div className="mt-1.5 flex items-center justify-between text-2xs text-faint">
-          <span>Specific beats generic. You know them.</span>
-          <span className="tabular-nums">{message.length}/280</span>
-        </div>
+        <p className="tabular mt-1.5 text-right text-xs text-faint">{message.length}/280</p>
       </div>
 
       {send.error ? (
@@ -98,10 +87,10 @@ export function CheerComposer({ partnerName }: { partnerName: string }) {
           disabled={send.pending || message.trim().length === 0}
           data-testid="cheer-send"
         >
-          <SparklesIcon size={15} />
-          {send.pending ? "Sending…" : "Send cheer"}
+          <SendIcon size={15} />
+          {send.pending ? "Sending" : "Send cheer"}
         </button>
       </div>
-    </SectionCard>
+    </section>
   );
 }

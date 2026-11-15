@@ -16,13 +16,13 @@ export function groupGoals(
 ): GoalGroup[] {
   if (tracks.length === 0) {
     return goals.length
-      ? [{ key: "flat", label: flatLabel, emoji: "🎯", color: null, goals }]
+      ? [{ key: "flat", label: flatLabel, emoji: "", color: null, goals }]
       : [];
   }
 
   return groupByTrack(goals, tracks, {
     untrackedLabel: flatLabel,
-    untrackedEmoji: "🧩",
+    untrackedEmoji: "",
     unknownLabel: "Other goals",
   }).map((group) => ({
     key: group.key,

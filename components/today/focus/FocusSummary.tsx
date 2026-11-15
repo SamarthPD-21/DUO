@@ -14,10 +14,10 @@ export function FocusSummary({
   );
 
   return (
-    <div className="mt-4 flex items-center justify-between rounded-xl border border-white/[0.07] bg-white/[0.025] px-3.5 py-3">
+    <div className="mt-4 flex items-center justify-between rounded-xl border border-line px-3.5 py-3">
       <div>
-        <p className="eyebrow">Your focus · {relativeDate(date)}</p>
-        <p className="font-display text-xl font-bold tabular-nums text-white">
+        <p className="text-xs text-faint">Your focus ({relativeDate(date)})</p>
+        <p className="font-display text-xl font-bold tabular-nums text-chalk">
           {formatMinutes(totalMinutes)}
         </p>
         <p className="text-2xs text-faint">

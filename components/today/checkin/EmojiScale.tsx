@@ -4,7 +4,6 @@ import { useId } from "react";
 
 export interface ScaleOption {
   value: number;
-  emoji: string;
   caption: string;
 }
 
@@ -25,9 +24,9 @@ export function EmojiScale({
   return (
     <fieldset>
       <legend className="field-label">{label}</legend>
-      <div className="flex gap-1.5">
+      <div className="flex gap-1">
         {options.map((option) => (
-          <label key={option.value} className="flex-1">
+          <label key={option.value} className="flex flex-1 items-end">
             <input
               type="radio"
               name={name}
@@ -37,17 +36,22 @@ export function EmojiScale({
               className="peer sr-only"
             />
             <span
-              className="grid h-11 cursor-pointer place-items-center rounded-xl border border-white/12 bg-white/[0.04] text-xl transition hover:border-white/25 hover:bg-white/[0.07] peer-checked:border-violet-400/60 peer-checked:bg-violet-500/15 peer-checked:shadow-[0_0_24px_-8px_rgba(139,92,246,0.8)] peer-focus-visible:ring-2 peer-focus-visible:ring-violet-300 peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-ink-900"
+              className="flex h-12 w-full cursor-pointer items-end rounded-lg p-1 peer-focus-visible:outline-2 peer-focus-visible:outline-team"
             >
-              <span aria-hidden="true">{option.emoji}</span>
+              <span
+                className={`w-full rounded-[5px] transition-[background-color,transform] duration-200 ease-out ${
+                  option.value <= value ? "bg-team" : "border border-line-control bg-transparent hover:bg-ink-700"
+                } ${option.value === value ? "scale-y-105" : ""}`}
+                style={{ height: `${28 + option.value * 14}%`, transformOrigin: "bottom" }}
+              />
               <span className="sr-only">
-                {label}: {option.value} of 5 — {option.caption}
+                {label}: {option.value} of 5, {option.caption}
               </span>
             </span>
           </label>
         ))}
       </div>
-      <p className="mt-1.5 text-2xs text-faint">
+      <p className="mt-1 text-sm text-soft" aria-hidden="true">
         {selected ? selected.caption : "Pick one"}
       </p>
     </fieldset>

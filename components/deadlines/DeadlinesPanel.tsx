@@ -4,18 +4,13 @@ import { useRef, useState } from "react";
 import { api, type DeadlineInput } from "@/lib/client/api";
 import { useApi } from "@/lib/client/hooks/useApi";
 import type { Deadline } from "@/lib/types";
-import { CalendarIcon, PlusIcon } from "@/components/icons";
-import {
-  EmptyState,
-  ErrorNote,
-  SectionCard,
-  SectionHeader,
-  Skeleton,
-} from "@/components/ui";
+import { PlusIcon } from "@/components/icons";
+import { ErrorNote, Skeleton } from "@/components/ui";
+import { Sheet } from "@/components/ui/Sheet";
 import { DeadlineForm } from "./DeadlineForm";
 import { DeadlineRow } from "./DeadlineRow";
 
-export default function DeadlinesPage() {
+export function DeadlinesPanel() {
   const deadlines = useApi<Deadline[]>("deadlines", () => api.getDeadlines());
   const [adding, setAdding] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
@@ -57,88 +52,63 @@ export default function DeadlinesPage() {
   }
 
   return (
-    <div className="animate-fade-up min-w-0 space-y-6">
-      <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div className="min-w-0">
-          <p className="eyebrow">Shared calendar</p>
-          <h1 className="mt-1 font-display text-3xl font-bold tracking-tight text-white sm:text-4xl">
-            Deadlines, <span className="text-gradient">counted down.</span>
-          </h1>
-          <p className="mt-1.5 max-w-xl text-sm text-muted">
-            Estimates are labeled. The clock is honest. Verify dates when the real
-            announcements drop — then move the bricks early.
-          </p>
-        </div>
+    <div className="min-w-0 space-y-5">
+      <div className="flex items-center justify-between gap-3">
+        <p className="text-sm text-muted">
+          {upcoming.length > 0
+            ? `${upcoming.length} ahead, counted down. Estimates are labelled; check them when the real dates drop.`
+            : "Nothing ahead right now."}
+        </p>
         <button
           ref={addDeadlineRef}
           type="button"
           className="btn-primary shrink-0"
-          onClick={() => setAdding((value) => !value)}
-          aria-expanded={adding}
+          onClick={() => setAdding(true)}
         >
-          <PlusIcon size={15} />
-          {adding ? "Close" : "Add deadline"}
+          <PlusIcon size={16} />
+          Add deadline
         </button>
-      </header>
+      </div>
 
-      {adding ? (
-        <SectionCard>
-          <SectionHeader
-            icon={<CalendarIcon size={17} />}
-            title="New deadline"
-            hint="Shared by default. Assign it to one person if it is personal."
-          />
-          <DeadlineForm
-            initial={null}
-            submitLabel="Add deadline"
-            onSubmit={createDeadline}
-            onCancel={() => setAdding(false)}
-          />
-        </SectionCard>
-      ) : null}
+      {deadlines.loading && !deadlines.data ? (
+        <div className="space-y-2">
+          {[0, 1, 2].map((row) => (
+            <Skeleton key={row} className="h-16 w-full" />
+          ))}
+        </div>
+      ) : deadlines.error && !deadlines.data ? (
+        <ErrorNote message={deadlines.error} onRetry={deadlines.reload} />
+      ) : upcoming.length === 0 ? (
+        <p className="border-y border-line py-10 text-center text-sm text-soft">
+          No deadlines ahead. Add what is coming so neither of you gets surprised.
+        </p>
+      ) : (
+        <ul className="divide-y divide-line border-y border-line">
+          {upcoming.map((deadline) => (
+            <DeadlineRow
+              key={deadline.id}
+              deadline={deadline}
+              past={false}
+              editing={editingId === deadline.id}
+              focusEdit={focusDeadlineId === deadline.id}
+              onEdit={() => setEditingId(deadline.id)}
+              onCancelEdit={() => setEditingId(null)}
+              onSave={(input) => saveDeadline(deadline.id, input)}
+              onDelete={() => removeDeadline(deadline.id)}
+            />
+          ))}
+        </ul>
+      )}
 
-      <SectionCard>
-        <SectionHeader
-          icon={<CalendarIcon size={17} />}
-          title="On the radar"
-          hint={
-            upcoming.length > 0
-              ? `${upcoming.length} ahead. Plenty of time to start — use it.`
-              : "Nothing ahead right now."
-          }
-        />
-
-        {deadlines.loading && !deadlines.data ? (
-          <div className="space-y-2.5">
-            {[0, 1, 2, 3].map((row) => (
-              <Skeleton key={row} className="h-20 w-full rounded-2xl" />
-            ))}
-          </div>
-        ) : deadlines.error && !deadlines.data ? (
-          <ErrorNote message={deadlines.error} onRetry={deadlines.reload} />
-        ) : upcoming.length === 0 ? (
-          <EmptyState
-            emoji="🗓️"
-            title="No deadlines ahead."
-            hint="Rare air. Add what's coming so future-you does not get ambushed."
-            action={
-              <button
-                type="button"
-                className="btn-ghost px-3 py-1.5 text-xs"
-                onClick={() => setAdding(true)}
-              >
-                <PlusIcon size={13} />
-                Add one
-              </button>
-            }
-          />
-        ) : (
-          <ul className="space-y-2.5">
-            {upcoming.map((deadline) => (
+      {past.length > 0 ? (
+        <section aria-labelledby="deadlines-past" className="pt-4">
+          <h2 id="deadlines-past" className="mb-2 font-display text-lg font-semibold text-muted">Past</h2>
+          <ul className="divide-y divide-line border-y border-line">
+            {past.map((deadline) => (
               <DeadlineRow
                 key={deadline.id}
                 deadline={deadline}
-                past={false}
+                past
                 editing={editingId === deadline.id}
                 focusEdit={focusDeadlineId === deadline.id}
                 onEdit={() => setEditingId(deadline.id)}
@@ -148,29 +118,19 @@ export default function DeadlinesPage() {
               />
             ))}
           </ul>
-        )}
+        </section>
+      ) : null}
 
-        {past.length > 0 ? (
-          <div className="mt-7">
-            <h3 className="eyebrow">Past</h3>
-            <ul className="mt-2 space-y-2">
-              {past.map((deadline) => (
-                <DeadlineRow
-                  key={deadline.id}
-                  deadline={deadline}
-                  past
-                  editing={editingId === deadline.id}
-                  focusEdit={focusDeadlineId === deadline.id}
-                  onEdit={() => setEditingId(deadline.id)}
-                  onCancelEdit={() => setEditingId(null)}
-                  onSave={(input) => saveDeadline(deadline.id, input)}
-                  onDelete={() => removeDeadline(deadline.id)}
-                />
-              ))}
-            </ul>
-          </div>
+      <Sheet open={adding} title="New deadline" onClose={() => setAdding(false)}>
+        {adding ? (
+          <DeadlineForm
+            initial={null}
+            submitLabel="Add deadline"
+            onSubmit={createDeadline}
+            onCancel={() => setAdding(false)}
+          />
         ) : null}
-      </SectionCard>
+      </Sheet>
     </div>
   );
 }

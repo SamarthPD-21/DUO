@@ -8,13 +8,17 @@ import type { Goal } from "@/lib/types";
 import { useToast } from "@/components/providers/ToastProvider";
 import { PlusIcon, XIcon } from "@/components/icons";
 import { ErrorNote } from "@/components/ui";
+import { StaticCheck } from "@/components/ui/StaticCheck";
+import { TickBox } from "@/components/ui/TickBox";
 
 export function MilestoneList({
   goal,
+  accent,
   readOnly,
   onChanged,
 }: {
   goal: Goal;
+  accent: string;
   readOnly: boolean;
   onChanged: () => void;
 }) {
@@ -22,12 +26,40 @@ export function MilestoneList({
   const [title, setTitle] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState<Set<number>>(new Set());
+  // Optimistic ticks, shown until the reloaded goal brings the saved state.
+  const [overrides, setOverrides] = useState<Map<number, boolean>>(new Map());
   const [focusId, setFocusId] = useState<number | null>(null);
   const [adding, setAdding] = useState(false);
   const checkboxRefs = useRef(new Map<number, HTMLInputElement>());
   const addRef = useRef<HTMLInputElement>(null);
 
-  const ordered = [...goal.milestones].sort((a, b) => a.sort - b.sort);
+  const ordered = [...goal.milestones]
+    .sort((a, b) => a.sort - b.sort)
+    .map((milestone) => ({ ...milestone, done: overrides.get(milestone.id) ?? milestone.done }));
+
+  // Once the server copy agrees with an optimistic tick, the override is no longer needed.
+  useEffect(() => {
+    if (overrides.size === 0) return;
+    const stale = goal.milestones.filter((m) => overrides.get(m.id) === m.done && !pending.has(m.id));
+    if (stale.length === 0) return;
+    const frame = window.requestAnimationFrame(() =>
+      setOverrides((previous) => {
+        const next = new Map(previous);
+        for (const milestone of stale) next.delete(milestone.id);
+        return next;
+      }),
+    );
+    return () => window.cancelAnimationFrame(frame);
+  }, [goal.milestones, overrides, pending]);
+
+  function override(id: number, done: boolean | null) {
+    setOverrides((previous) => {
+      const next = new Map(previous);
+      if (done === null) next.delete(id);
+      else next.set(id, done);
+      return next;
+    });
+  }
 
   useEffect(() => {
     if (focusId === null) return;
@@ -66,11 +98,13 @@ export function MilestoneList({
     if (pending.has(id)) return;
     setError(null);
     markPending(id, true);
+    override(id, done);
     try {
       await api.updateMilestone(id, { done });
       if (done) celebrate();
       onChanged();
     } catch (caught) {
+      override(id, null);
       setError(errorMessage(caught));
     } finally {
       markPending(id, false);
@@ -103,53 +137,52 @@ export function MilestoneList({
 
   return (
     <div className="mt-4">
-      <p className="eyebrow">Milestones</p>
+      <h4 className="text-xs font-medium text-muted">Milestones</h4>
       {goal.milestones.length === 0 ? (
-        <p className="mt-2 text-xs text-faint">
-          No milestones yet. Break it into bricks.
-        </p>
+        <p className="mt-1 text-sm text-faint">No milestones yet. Break it into bricks.</p>
       ) : (
-        <ul className="mt-2 space-y-1">
+        <ul className="mt-1 divide-y divide-line">
           {ordered.map((milestone) => (
-            <li
-              key={milestone.id}
-              className="group flex items-center gap-2 rounded-lg px-1 py-1 transition hover:bg-white/[0.03]"
-            >
-              <input
-                ref={(element) => {
-                  if (element) checkboxRefs.current.set(milestone.id, element);
-                }}
-                id={`milestone-${milestone.id}`}
-                type="checkbox"
-                checked={milestone.done}
-                disabled={readOnly || pending.has(milestone.id)}
-                onChange={(event) =>
-                  void toggle(goal.id, milestone.id, event.target.checked)
-                }
-                aria-label={`Mark milestone "${milestone.title}" ${
-                  milestone.done ? "not done" : "done"
-                }`}
-                className="size-4 shrink-0 cursor-pointer rounded accent-emerald-400 disabled:cursor-wait"
-              />
-              <label
-                htmlFor={`milestone-${milestone.id}`}
-                className={cn(
-                  "min-w-0 flex-1 text-xs",
-                  milestone.done
-                    ? "text-faint line-through"
-                    : "cursor-pointer text-soft",
-                )}
-              >
-                {milestone.title}
-              </label>
+            <li key={milestone.id} className="flex items-center gap-1">
+              {readOnly ? (
+                <span className="flex min-w-0 flex-1 items-start gap-3 py-2.5 pl-3 text-sm">
+                  <StaticCheck done={milestone.done} color={accent} />
+                  <span className={milestone.done ? "text-faint line-through decoration-faint/60" : "text-soft"}>
+                    {milestone.title}
+                  </span>
+                  <span className="sr-only">{milestone.done ? "(done)" : "(not done yet)"}</span>
+                </span>
+              ) : (
+                <>
+                  <TickBox
+                    id={`milestone-${milestone.id}`}
+                    inputRef={(element) => {
+                      if (element) checkboxRefs.current.set(milestone.id, element);
+                    }}
+                    checked={milestone.done}
+                    busy={pending.has(milestone.id)}
+                    color={accent}
+                    onChange={(next) => void toggle(goal.id, milestone.id, next)}
+                  />
+                  <label
+                    htmlFor={`milestone-${milestone.id}`}
+                    className={cn(
+                      "min-w-0 flex-1 cursor-pointer py-2.5 text-sm",
+                      milestone.done ? "text-faint line-through decoration-faint/60" : "text-soft",
+                    )}
+                  >
+                    {milestone.title}
+                  </label>
+                </>
+              )}
               {!readOnly ? (
                 <button
                   type="button"
-                  className="grid size-8 shrink-0 place-items-center rounded-lg text-faint transition hover:bg-rose-500/10 hover:text-rose-300"
+                  className="btn-icon text-faint hover:text-danger"
                   aria-label={`Delete milestone ${milestone.title}`}
                   onClick={() => void remove(milestone.id, milestone.title)}
                 >
-                  <XIcon size={12} />
+                  <XIcon size={14} />
                 </button>
               ) : null}
             </li>
@@ -163,14 +196,14 @@ export function MilestoneList({
             ref={addRef}
             value={title}
             onChange={(event) => setTitle(event.target.value)}
-            placeholder="Add a milestone…"
+            placeholder="Add a milestone"
             aria-label={`Add milestone to ${goal.title}`}
             maxLength={160}
-            className="field flex-1 py-1.5 text-xs"
+            className="field min-w-0 flex-1 py-2 text-sm"
           />
           <button
             type="submit"
-            className="btn-ghost px-2.5 py-1.5 text-xs"
+            className="btn-ghost shrink-0 text-xs"
             disabled={adding || title.trim().length === 0}
           >
             <PlusIcon size={13} />

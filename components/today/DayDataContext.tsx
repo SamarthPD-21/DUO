@@ -9,6 +9,8 @@ interface DayDataContextValue {
   tracks: Track[];
   tasks: Task[];
   day: DayData;
+  /** Tell the page that the server accepted an item being marked done. */
+  onTickConfirmed: () => void;
 }
 
 const DayDataContext = createContext<DayDataContextValue | null>(null);
@@ -18,10 +20,11 @@ export function DayDataProvider({
   tracks,
   tasks,
   day,
+  onTickConfirmed,
   children,
 }: DayDataContextValue & { children: ReactNode }) {
   return (
-    <DayDataContext.Provider value={{ date, tracks, tasks, day }}>
+    <DayDataContext.Provider value={{ date, tracks, tasks, day, onTickConfirmed }}>
       {children}
     </DayDataContext.Provider>
   );

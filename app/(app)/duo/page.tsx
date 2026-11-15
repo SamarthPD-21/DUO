@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import DuoPage from "@/components/duo/DuoPage";
 
 export const metadata: Metadata = {
-  title: "Duo",
+  title: "Us",
   description: "Samu and Sansu: one team, one score, zero rivalry.",
 };
 

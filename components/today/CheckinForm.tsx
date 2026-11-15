@@ -9,26 +9,24 @@ import type { Checkin } from "@/lib/types";
 import { CheckIcon } from "@/components/icons";
 import {
   ErrorNote,
-  SectionCard,
-  SectionHeader,
   Skeleton,
 } from "@/components/ui";
 import { EmojiScale, type ScaleOption } from "./checkin/EmojiScale";
 
 const ENERGY_OPTIONS: ScaleOption[] = [
-  { value: 1, emoji: "😵", caption: "Drained" },
-  { value: 2, emoji: "😴", caption: "Low" },
-  { value: 3, emoji: "😐", caption: "Okay" },
-  { value: 4, emoji: "⚡", caption: "Good" },
-  { value: 5, emoji: "🔥", caption: "Electric" },
+  { value: 1, caption: "Drained" },
+  { value: 2, caption: "Low" },
+  { value: 3, caption: "Okay" },
+  { value: 4, caption: "Good" },
+  { value: 5, caption: "Electric" },
 ];
 
 const MOOD_OPTIONS: ScaleOption[] = [
-  { value: 1, emoji: "😞", caption: "Rough" },
-  { value: 2, emoji: "😕", caption: "Meh" },
-  { value: 3, emoji: "🙂", caption: "Fine" },
-  { value: 4, emoji: "😄", caption: "Good" },
-  { value: 5, emoji: "🤩", caption: "Glowing" },
+  { value: 1, caption: "Rough" },
+  { value: 2, caption: "Meh" },
+  { value: 3, caption: "Fine" },
+  { value: 4, caption: "Good" },
+  { value: 5, caption: "Glowing" },
 ];
 
 function CheckinFields({
@@ -163,7 +161,7 @@ function CheckinFields({
           role="status"
           className={
             saved && !save.pending
-              ? "inline-flex items-center gap-1.5 text-xs font-medium text-emerald-300"
+              ? "inline-flex items-center gap-1.5 text-xs font-medium text-team-text"
               : "sr-only"
           }
         >
@@ -191,12 +189,9 @@ export default function CheckinForm({
   const key = `${date}:${checkin.loading ? "loading" : checkin.data ? "saved" : "fresh"}`;
 
   return (
-    <SectionCard>
-      <SectionHeader
-        icon={<span aria-hidden="true">🌙</span>}
-        title="Evening check-in"
-        hint={`${relativeDate(date)} · close the loop before you close the laptop`}
-      />
+    <section aria-labelledby="checkin-heading">
+      <h2 id="checkin-heading" className="font-display text-lg font-semibold">Evening check-in</h2>
+      <p className="mb-5 text-sm text-faint">{relativeDate(date)}: close the loop before you close the laptop</p>
 
       {checkin.loading && !checkin.data ? (
         <div className="space-y-3">
@@ -214,6 +209,6 @@ export default function CheckinForm({
           onSaved={onSaved}
         />
       )}
-    </SectionCard>
+    </section>
   );
 }

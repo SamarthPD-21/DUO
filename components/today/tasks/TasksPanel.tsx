@@ -1,30 +1,24 @@
 "use client";
 
+import { AnimatePresence } from "motion/react";
 import { useEffect, useRef, useState } from "react";
 import { api } from "@/lib/client/api";
 import { addDays } from "@/lib/client/date";
 import { errorMessage } from "@/lib/client/hooks/useApi";
 import { useAsyncAction } from "@/lib/client/hooks/useAsyncAction";
-import { hexToRgba, MEMBERS } from "@/lib/client/theme";
+import { useMe } from "@/lib/client/hooks/useMe";
+import { MEMBERS } from "@/lib/client/theme";
 import type { Task } from "@/lib/types";
 import { useToast } from "@/components/providers/ToastProvider";
-import { CheckIcon, SparklesIcon } from "@/components/icons";
-import {
-  EmptyState,
-  ErrorNote,
-  SectionCard,
-  SectionHeader,
-  Skeleton,
-  StatusNote,
-  GroupHeader,
-} from "@/components/ui";
+import { SparklesIcon } from "@/components/icons";
+import { ErrorNote, Skeleton, StatusNote } from "@/components/ui";
 import { AddTaskForm } from "./AddTaskForm";
 import { TaskRow } from "./TaskRow";
 import { groupTasks, sortTasks } from "./taskGroups";
 import { useDayDataContext } from "../DayDataContext";
 
 export default function TasksPanel() {
-  const { date, tracks, day } = useDayDataContext();
+  const { date, tracks, day, onTickConfirmed } = useDayDataContext();
   const {
     data: tasks,
     loading,
@@ -33,7 +27,9 @@ export default function TasksPanel() {
     setData: setTasks,
   } = day.tasks;
   const onChanged = day.invalidate;
-  const { celebrate, showUndo, showToast } = useToast();
+  const me = useMe();
+  const color = MEMBERS[me.id].accent;
+  const { showUndo, showToast } = useToast();
   const carry = useAsyncAction();
   const [actionError, setActionError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -41,11 +37,17 @@ export default function TasksPanel() {
   const [focusId, setFocusId] = useState<number | null>(null);
   const checkboxRefs = useRef(new Map<number, HTMLInputElement>());
   const titleRef = useRef<HTMLInputElement>(null);
+  const currentDate = useRef(date);
+  const deleting = useRef(new Set<number>());
 
   const list = tasks ?? [];
   const done = list.filter((task) => task.done).length;
   const groups = groupTasks(list, tracks);
   const carryTarget = addDays(date, -1);
+
+  useEffect(() => {
+    currentDate.current = date;
+  }, [date]);
 
   useEffect(() => {
     if (focusId === null) return;
@@ -88,7 +90,7 @@ export default function TasksPanel() {
           : previous,
       );
       onChanged();
-      if (nextDone) celebrate();
+      if (nextDone && currentDate.current === task.date) onTickConfirmed();
     } catch (caught) {
       setActionError(errorMessage(caught));
       reloadTasks();
@@ -98,6 +100,9 @@ export default function TasksPanel() {
   }
 
   async function handleDelete(task: Task) {
+    // The row stays on screen for its exit animation; a second tap must not delete twice.
+    if (deleting.current.has(task.id)) return;
+    deleting.current.add(task.id);
     setActionError(null);
     const ordered = groups.flatMap((group) => sortTasks(group.tasks));
     const index = ordered.findIndex((item) => item.id === task.id);
@@ -133,6 +138,8 @@ export default function TasksPanel() {
     } catch (caught) {
       setActionError(errorMessage(caught));
       reloadTasks();
+    } finally {
+      deleting.current.delete(task.id);
     }
   }
 
@@ -151,27 +158,19 @@ export default function TasksPanel() {
   }
 
   return (
-    <SectionCard>
-      <SectionHeader
-        icon={<CheckIcon size={17} />}
-        title="My tasks"
-        hint={
-          list.length > 0
-            ? `${done} of ${list.length} done · every tick is a brick`
-            : "One clear list. One focused day."
-        }
-        action={
-          <button
-            type="button"
-            className="btn-ghost px-3 py-1.5 text-xs"
-            onClick={handleCarryOver}
-            disabled={carry.pending}
-          >
-            <SparklesIcon size={14} />
-            Bring yesterday&apos;s unfinished
-          </button>
-        }
-      />
+    <section aria-labelledby="tasks-heading">
+      <div className="mb-2 flex items-center justify-between gap-3">
+        <h2 id="tasks-heading" className="font-display text-lg font-semibold">
+          Tasks
+          {list.length > 0 ? (
+            <span className="tabular ml-2 text-sm font-normal text-faint">{done}/{list.length}</span>
+          ) : null}
+        </h2>
+        <button type="button" className="chip" onClick={handleCarryOver} disabled={carry.pending}>
+          <SparklesIcon size={14} />
+          Bring yesterday&apos;s unfinished
+        </button>
+      </div>
 
       <AddTaskForm
         date={date}
@@ -184,82 +183,66 @@ export default function TasksPanel() {
       />
 
       {actionError ? (
-        <div className="mb-3">
-          <ErrorNote message={actionError} onDismiss={() => setActionError(null)} />
-        </div>
+        <div className="mb-3"><ErrorNote message={actionError} onDismiss={() => setActionError(null)} /></div>
       ) : null}
-
       {carry.error ? (
-        <div className="mb-3">
-          <ErrorNote message={carry.error} onDismiss={carry.reset} />
-        </div>
+        <div className="mb-3"><ErrorNote message={carry.error} onDismiss={carry.reset} /></div>
       ) : null}
-
-      <div className="mb-3">
-        <StatusNote message={notice} />
-      </div>
+      <StatusNote message={notice} />
 
       {loadError && !tasks ? (
         <ErrorNote message={loadError} onRetry={reloadTasks} />
       ) : loading && !tasks ? (
         <div className="space-y-2.5">
-          {[0, 1, 2, 3].map((row) => (
+          {[0, 1, 2].map((row) => (
             <Skeleton key={row} className="h-12 w-full" />
           ))}
         </div>
       ) : groups.length === 0 ? (
-        <EmptyState
-          emoji="🧱"
-          title="Blank page. Perfect."
-          hint="Add the first brick above. Momentum starts embarrassingly small — that's the point."
-        />
+        <p className="border-y border-line py-6 text-center text-sm text-faint">
+          No tasks for this day yet. The first one is the hardest; make it small.
+        </p>
       ) : (
-        <div className="space-y-5">
+        <div className="space-y-4">
           {groups.map((group) => {
             const groupDone = group.tasks.filter((task) => task.done).length;
             return (
               <div key={group.key}>
-                <GroupHeader
-                  emoji={group.emoji}
-                  label={group.label}
-                  count={`${groupDone}/${group.tasks.length}`}
-                  color={group.color}
-                  as="h3"
-                />
-                <ul className="space-y-1.5">
-                  {sortTasks(group.tasks).map((task) => (
-                    <TaskRow
-                      key={task.id}
-                      task={task}
-                      disabled={pendingIds.has(task.id)}
-                      checkboxRef={(element) => {
-                        if (element) checkboxRefs.current.set(task.id, element);
-                      }}
-                      onToggle={(item, nextDone) => {
-                        void handleToggle(item, nextDone);
-                      }}
-                      onDelete={(item) => {
-                        void handleDelete(item);
-                      }}
-                    />
-                  ))}
+                <h3 className="flex items-center gap-2 pb-1 text-xs font-medium text-muted">
+                  <span
+                    aria-hidden="true"
+                    className="size-2 rounded-full"
+                    style={{ backgroundColor: group.color ?? "var(--color-faint)" }}
+                  />
+                  {group.label}
+                  <span className="tabular text-faint">{groupDone}/{group.tasks.length}</span>
+                </h3>
+                <ul className="divide-y divide-line border-y border-line">
+                  <AnimatePresence initial={false}>
+                    {sortTasks(group.tasks).map((task) => (
+                      <TaskRow
+                        key={task.id}
+                        task={task}
+                        color={color}
+                        disabled={pendingIds.has(task.id)}
+                        checkboxRef={(element) => {
+                          if (element) checkboxRefs.current.set(task.id, element);
+                        }}
+                        onToggle={(item, nextDone) => {
+                          void handleToggle(item, nextDone);
+                        }}
+                        onDelete={(item) => {
+                          void handleDelete(item);
+                        }}
+                      />
+                    ))}
+                  </AnimatePresence>
                 </ul>
               </div>
             );
           })}
         </div>
       )}
-
-      {list.length > 0 ? (
-        <p className="mt-5 flex items-center gap-1.5 text-2xs text-faint">
-          <span
-            className="size-1.5 rounded-full"
-            style={{ backgroundColor: hexToRgba(MEMBERS.samu.accent, 1) }}
-            aria-hidden="true"
-          />
-          Personal list, team score. Everything here feeds the same XP bar.
-        </p>
-      ) : null}
-    </SectionCard>
+    </section>
   );
 }

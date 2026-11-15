@@ -44,61 +44,59 @@ export function AddTaskForm({
   }
 
   return (
-    <form onSubmit={handleSubmit} className="mb-4">
-      <div className="flex flex-wrap gap-2">
+    <form onSubmit={handleSubmit} className="mb-4 space-y-2">
+      <div className="flex gap-2">
         <input
           ref={titleInputRef}
           value={title}
           onChange={(event) => setTitle(event.target.value)}
-          placeholder="What needs doing?"
+          placeholder="Add a task"
           aria-label="Task title"
           maxLength={200}
           data-testid="add-task-title"
-          className="field min-w-0 flex-1 basis-44"
+          className="field min-w-0 flex-1"
         />
-        <TrackSelect
-          value={trackId}
-          onChange={setTrackId}
-          tracks={tracks}
-          label="Track"
-          className="w-[8.5rem]"
-        />
-        <input
-          type="number"
-          min={5}
-          max={600}
-          step={5}
-          value={estMinutes}
-          onChange={(event) => setEstMinutes(event.target.value)}
-          aria-label="Estimated minutes"
-          className="field w-20"
-        />
-        <select
-          value={priority}
-          onChange={(event) => setPriority(event.target.value)}
-          aria-label="Priority"
-          className="field w-[4.6rem]"
-        >
-          <option value="1">P1</option>
-          <option value="2">P2</option>
-          <option value="3">P3</option>
-        </select>
         <button
           type="submit"
-          className="btn-primary px-3.5 py-2.5"
+          className="btn-primary shrink-0 px-4"
           disabled={add.pending || title.trim().length === 0}
           aria-label="Add task"
           data-testid="add-task-submit"
         >
           <PlusIcon size={16} />
-          Add
+          <span className="hidden sm:inline">Add</span>
         </button>
       </div>
-      {add.error ? (
-        <div className="mt-2">
-          <ErrorNote message={add.error} onDismiss={add.reset} />
-        </div>
-      ) : null}
+      <div className="grid grid-cols-[1fr_auto_auto] gap-2">
+        <TrackSelect value={trackId} onChange={setTrackId} tracks={tracks} label="Track" className="min-w-0 py-2 text-xs" />
+        <label className="relative">
+          <span className="sr-only">Estimated minutes</span>
+          <input
+            type="number"
+            min={5}
+            max={600}
+            step={5}
+            value={estMinutes}
+            onChange={(event) => setEstMinutes(event.target.value)}
+            aria-label="Estimated minutes"
+            className="field tabular w-[5.5rem] py-2 pr-9 text-xs"
+          />
+          <span aria-hidden="true" className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-xs text-faint">
+            min
+          </span>
+        </label>
+        <select
+          value={priority}
+          onChange={(event) => setPriority(event.target.value)}
+          aria-label="Priority"
+          className="field w-[6.5rem] py-2 text-xs"
+        >
+          <option value="1">Must do</option>
+          <option value="2">Should</option>
+          <option value="3">Could</option>
+        </select>
+      </div>
+      {add.error ? <ErrorNote message={add.error} onDismiss={add.reset} /> : null}
     </form>
   );
 }

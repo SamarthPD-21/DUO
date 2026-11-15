@@ -2,16 +2,16 @@ import DuoDashboard from "./DuoDashboard";
 
 export default function DuoPage() {
   return (
-    <div className="animate-fade-up min-w-0 space-y-6">
+    <div className="min-w-0 space-y-10">
       <header className="min-w-0">
-        <p className="eyebrow">Samu + Sansu</p>
-        <h1 className="mt-1 font-display text-3xl font-bold tracking-tight sm:text-4xl">
-          <span className="text-gradient">US</span> vs{" "}
-          <span className="text-white">THE WORLD</span>
+        <h1
+          className="font-display text-4xl font-extrabold text-chalk sm:text-5xl"
+          style={{ fontVariationSettings: '"wdth" 80' }}
+        >
+          Us against the world
         </h1>
-        <p className="mt-1.5 max-w-xl text-sm text-muted">
-          One team. One score. Zero rivalry. Everything you both do lands on the
-          same bar.
+        <p className="mt-2 max-w-xl text-sm text-muted">
+          One wall, built from both sides. Every brick either of you lays lands on the same score.
         </p>
       </header>
 

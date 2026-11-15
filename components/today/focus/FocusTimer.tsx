@@ -5,21 +5,8 @@ import { relativeDate } from "@/lib/client/date";
 import { useFocusTimer } from "@/lib/client/hooks/useFocusTimer";
 import type { ApiResource } from "@/lib/client/hooks/useApi";
 import type { FocusSession, Task, Track } from "@/lib/types";
-import {
-  ClockIcon,
-  PauseIcon,
-  PlayIcon,
-  StopIcon,
-  XIcon,
-} from "@/components/icons";
-import {
-  ErrorNote,
-  SectionCard,
-  SectionHeader,
-  Skeleton,
-  StatusNote,
-  TrackSelect,
-} from "@/components/ui";
+import { PauseIcon, PlayIcon, StopIcon, XIcon } from "@/components/icons";
+import { ErrorNote, Skeleton, StatusNote, TrackSelect } from "@/components/ui";
 import { FocusDisplay } from "./FocusDisplay";
 import { FocusSummary } from "./FocusSummary";
 
@@ -71,12 +58,9 @@ export default function FocusTimer({
   }
 
   return (
-    <SectionCard>
-      <SectionHeader
-        icon={<ClockIcon size={17} />}
-        title="Focus timer"
-        hint={`${relativeDate(date)} · one session at a time`}
-      />
+    <section aria-labelledby="focus-heading">
+      <h2 id="focus-heading" className="font-display text-lg font-semibold">Focus</h2>
+      <p className="mb-5 text-sm text-faint">{relativeDate(date)}, one session at a time</p>
 
       <FocusDisplay
         controller={controller}
@@ -190,7 +174,7 @@ export default function FocusTimer({
         role="status"
         className={
           pendingCount > 0 && !error
-            ? "mt-3 text-xs font-medium text-emerald-300"
+            ? "mt-3 text-xs font-medium text-team-text"
             : "sr-only"
         }
       >
@@ -203,7 +187,7 @@ export default function FocusTimer({
             <div
               key={item.id}
               role="status"
-              className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-rose-400/20 bg-rose-500/[0.08] px-3.5 py-2.5 text-xs text-rose-200"
+              className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-danger/40 bg-danger/10 px-3.5 py-2.5 text-xs text-[#ffc2ba]"
             >
               <span>
                 Could not log {item.minutes}{" "}
@@ -245,6 +229,6 @@ export default function FocusTimer({
       ) : (
         <FocusSummary date={date} sessions={focus.data ?? []} />
       )}
-    </SectionCard>
+    </section>
   );
 }

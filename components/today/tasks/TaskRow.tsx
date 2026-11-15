@@ -1,80 +1,77 @@
 "use client";
 
+import { motion, useReducedMotion } from "motion/react";
+import { motionTokens, springs } from "@/lib/client/motion";
 import { cn } from "@/lib/client/theme";
 import type { Task } from "@/lib/types";
-import { ClockIcon, TrashIcon } from "@/components/icons";
-import { IconButton } from "@/components/ui";
+import { TrashIcon } from "@/components/icons";
+import { TickBox } from "@/components/ui/TickBox";
 import { PRIORITY_STYLE } from "./taskGroups";
 
 export function TaskRow({
   task,
+  color,
   disabled,
   checkboxRef,
   onToggle,
   onDelete,
 }: {
   task: Task;
+  color: string;
   disabled: boolean;
   checkboxRef: (element: HTMLInputElement | null) => void;
   onToggle: (task: Task, nextDone: boolean) => void;
   onDelete: (task: Task) => void;
 }) {
-  const priorityStyle = PRIORITY_STYLE[task.priority] ?? PRIORITY_STYLE[2];
+  const reduce = useReducedMotion();
+  const priority = PRIORITY_STYLE[task.priority] ?? PRIORITY_STYLE[2];
 
   return (
-    <li
-      className={cn(
-        "group flex items-center gap-3 rounded-xl border px-3 py-2.5 transition",
-        task.done
-          ? "border-white/[0.05] bg-white/[0.015]"
-          : "border-white/[0.07] bg-white/[0.025] hover:border-white/15 hover:bg-white/[0.045]",
-      )}
+    <motion.li
+      layout={!reduce ? "position" : false}
+      initial={reduce ? { opacity: 0 } : { opacity: 0, y: -motionTokens.distance.xs }}
+      animate={{ opacity: 1, y: 0 }}
+      exit={{ opacity: 0, transition: { duration: motionTokens.duration.fast } }}
+      transition={springs.snappy}
+      className="flex items-center gap-1"
     >
-      <input
-        ref={checkboxRef}
+      <TickBox
         id={`task-${task.id}`}
-        type="checkbox"
+        inputRef={checkboxRef}
         checked={task.done}
-        disabled={disabled}
-        onChange={(event) => onToggle(task, event.target.checked)}
-        aria-label={`Mark "${task.title}" ${task.done ? "not done" : "done"}`}
-        data-testid="task-toggle"
-        className="size-5 shrink-0 cursor-pointer rounded-md border-white/20 bg-white/5 accent-emerald-400 disabled:cursor-wait"
+        busy={disabled}
+        color={color}
+        onChange={(next) => onToggle(task, next)}
+        testId="task-toggle"
       />
-      <label
-        htmlFor={`task-${task.id}`}
-        className="flex min-w-0 flex-1 cursor-pointer items-center gap-2"
-      >
-        <span
+      <div className="min-w-0 flex-1 py-3">
+        {/* Only the title names the checkbox; the details below are read separately. */}
+        <label
+          htmlFor={`task-${task.id}`}
           className={cn(
-            "truncate text-sm",
-            task.done ? "text-faint line-through" : "font-medium text-white",
+            "block cursor-pointer text-[0.95rem] [overflow-wrap:anywhere] transition-colors duration-200",
+            task.done ? "text-faint line-through decoration-faint/60" : "text-chalk",
           )}
         >
           {task.title}
-        </span>
-      </label>
-      <span
-        className={cn(
-          "badge hidden shrink-0 border sm:inline-flex",
-          priorityStyle.className,
-        )}
-      >
-        {priorityStyle.label}
-      </span>
-      <span className="hidden shrink-0 items-center gap-1 text-2xs tabular-nums text-soft sm:flex">
-        <ClockIcon size={12} />
-        {task.estMinutes}m
-      </span>
-      <IconButton
-        label={`Delete "${task.title}"`}
-        tone="danger"
+        </label>
+        {!task.done ? (
+          <span className="mt-0.5 flex items-center gap-2 text-xs text-faint">
+            <span className="tabular">{task.estMinutes} min</span>
+            {task.priority === 1 ? <span className="text-[#ffb0a6]">Must do</span> : null}
+          </span>
+        ) : null}
+      </div>
+      <span className={cn("badge hidden shrink-0 border sm:inline-flex", priority.className)}>{priority.label}</span>
+      <button
+        type="button"
+        className="btn-icon text-faint hover:text-danger"
+        aria-label={`Delete "${task.title}"`}
         onClick={() => onDelete(task)}
         disabled={disabled}
-        className="text-faint disabled:opacity-40"
       >
-        <TrashIcon size={15} />
-      </IconButton>
-    </li>
+        <TrashIcon size={16} />
+      </button>
+    </motion.li>
   );
 }

@@ -120,7 +120,7 @@ export function DeadlineForm({
           type="checkbox"
           checked={isEstimate}
           onChange={(event) => setIsEstimate(event.target.checked)}
-          className="size-4 rounded accent-amber-400"
+          className="size-4 rounded accent-[#5ee0b5]"
         />
         This date is an estimate — verify it later
       </label>

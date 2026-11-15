@@ -4,7 +4,6 @@ import { useState } from "react";
 import { api } from "@/lib/client/api";
 import { useAsyncAction } from "@/lib/client/hooks/useAsyncAction";
 import type { Track } from "@/lib/types";
-import { SparklesIcon } from "@/components/icons";
 import { ErrorNote, TrackSelect } from "@/components/ui";
 
 export function AddGoalForm({
@@ -102,11 +101,10 @@ export function AddGoalForm({
 
       <button
         type="submit"
-        className="btn-primary"
+        className="btn-primary w-full sm:w-auto"
         disabled={add.pending || title.trim().length === 0}
       >
-        <SparklesIcon size={15} />
-        {add.pending ? "Adding…" : "Add goal"}
+        {add.pending ? "Adding" : "Add goal"}
       </button>
     </form>
   );

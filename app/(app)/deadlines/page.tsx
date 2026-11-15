@@ -1,11 +1,6 @@
-import type { Metadata } from "next";
-import DeadlinesPage from "@/components/deadlines/DeadlinesPage";
+import { redirect } from "next/navigation";
 
-export const metadata: Metadata = {
-  title: "Deadlines",
-  description: "The shared calendar, counted down honestly.",
-};
-
+// Deadlines now live in the shared space.
 export default function Page() {
-  return <DeadlinesPage />;
+  redirect("/shared#deadlines");
 }

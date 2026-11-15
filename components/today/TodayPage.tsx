@@ -1,77 +1,152 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { LayoutGroup } from "motion/react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api } from "@/lib/client/api";
 import { todayISO } from "@/lib/client/date";
 import { useApi } from "@/lib/client/hooks/useApi";
+import { useDayCelebration } from "@/lib/client/hooks/useDayCelebration";
 import { useDayData } from "@/lib/client/hooks/useDayData";
+import { DESKTOP_QUERY, useMediaQuery } from "@/lib/client/hooks/useMediaQuery";
+import { useMe } from "@/lib/client/hooks/useMe";
+import { cn, MEMBERS } from "@/lib/client/theme";
 import type { Track } from "@/lib/types";
+import { panelId, TabList, tabId } from "@/components/ui/Tabs";
 import { DayDataProvider } from "./DayDataContext";
-import { DateSwitcher } from "./DateSwitcher";
-import { TeamBanner } from "./TeamBanner";
+import { DayHero } from "./DayHero";
+import { DayWon } from "./DayWon";
+import { DayGoalsPanel } from "./goals/DayGoalsPanel";
 import TasksPanel from "./tasks/TasksPanel";
 import FocusTimer from "./focus/FocusTimer";
 import CheckinForm from "./CheckinForm";
 
+const PANES = [
+  { key: "plan", label: "Plan" },
+  { key: "focus", label: "Focus" },
+  { key: "evening", label: "Evening" },
+] as const;
+type Pane = (typeof PANES)[number]["key"];
+
 export default function TodayPage() {
+  const me = useMe();
   const [date, setDate] = useState(() => todayISO());
+  const [pane, setPane] = useState<Pane>("plan");
+  const [confirmed, setConfirmed] = useState(0);
+  const desktop = useMediaQuery(DESKTOP_QUERY);
+  const currentDate = useRef(date);
+  useEffect(() => {
+    currentDate.current = date;
+  }, [date]);
   const day = useDayData(date);
   const tracks = useApi<Track[]>("tracks", () => api.getTracks());
 
   const trackList = useMemo(() => tracks.data ?? [], [tracks.data]);
   const taskList = useMemo(() => day.tasks.data ?? [], [day.tasks.data]);
+  const plans = day.plans.data;
+  const ownGoals = useMemo(() => plans?.[me.id].goals ?? [], [plans, me.id]);
+
+  const mine = {
+    done: taskList.filter((task) => task.done).length + ownGoals.filter((goal) => goal.done).length,
+    total: taskList.length + ownGoals.length,
+  };
+  const partnerToday = day.dashboard.data?.members[me.partner.id].today;
+  const partnerGoals = plans?.[me.partner.id].goals ?? [];
+  const partner = {
+    done: (partnerToday?.tasksDone ?? 0) + partnerGoals.filter((goal) => goal.done).length,
+    total: (partnerToday?.tasksTotal ?? 0) + partnerGoals.length,
+  };
+  const ready = day.tasks.data !== null && plans !== null;
+
+  const { wonAt, dismissWin } = useDayCelebration({
+    userId: me.id, date, done: mine.done, total: mine.total, confirmed,
+  });
+  const onTickConfirmed = useCallback(() => setConfirmed((count) => count + 1), []);
+
+  const { setData: setPlans, reload: reloadPlans } = day.plans;
+  const saveMission = useCallback(
+    async (mission: string) => {
+      const forDate = date;
+      await api.setMission(forDate, mission);
+      if (currentDate.current !== forDate) return;
+      setPlans((previous) =>
+        previous ? { ...previous, [me.id]: { ...previous[me.id], mission } } : previous,
+      );
+    },
+    [date, me.id, setPlans],
+  );
+
+  // Below lg the sections are tabs; at lg and up they are all visible, so they are plain regions.
+  const paneProps = (key: Pane) =>
+    desktop ? {} : { id: panelId("today", key), role: "tabpanel", "aria-labelledby": tabId("today", key) };
+  const hidden = (key: Pane) => (!desktop && pane !== key ? "hidden" : false);
 
   return (
-    <DayDataProvider
-      date={date}
-      tracks={trackList}
-      tasks={taskList}
-      day={day}
-    >
-      <div className="animate-fade-up min-w-0 space-y-6">
-        <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-          <div className="min-w-0">
-            <p className="eyebrow">Today</p>
-            <h1 className="mt-1 font-display text-3xl font-bold tracking-tight text-white sm:text-4xl">
-              Build today, <span className="text-gradient">together.</span>
-            </h1>
-            <p className="mt-1.5 max-w-xl text-sm text-muted">
-              Small bricks, big wall. You are not competing — you are both
-              outrunning the version of you from yesterday.
-            </p>
-          </div>
-          <DateSwitcher date={date} onChange={setDate} />
-        </header>
-
-        <TeamBanner
-          dashboard={day.dashboard.data}
-          loading={day.dashboard.loading}
-          error={day.dashboard.error}
-          onRetry={day.dashboard.reload}
+    <DayDataProvider date={date} tracks={trackList} tasks={taskList} day={day} onTickConfirmed={onTickConfirmed}>
+      <div className="min-w-0 space-y-8">
+        <DayHero
+          me={me}
+          date={date}
+          onDateChange={setDate}
+          mission={plans?.[me.id].mission ?? ""}
+          onSaveMission={saveMission}
+          mine={mine}
+          partner={partner}
+          partnerMission={plans?.[me.partner.id].mission ?? ""}
+          ready={ready}
         />
 
-        <div className="grid grid-cols-1 min-w-0 gap-6 lg:grid-cols-12">
-          <div className="min-w-0 lg:col-span-7">
+        {!desktop ? (
+          <LayoutGroup id="today-panes">
+            <TabList
+              label="Today sections"
+              prefix="today"
+              items={PANES}
+              value={pane}
+              onChange={setPane}
+              className="sticky top-14 z-30 -mx-4 bg-night/95 px-4 backdrop-blur-md lg:hidden"
+            />
+          </LayoutGroup>
+        ) : null}
+
+        <div className="grid min-w-0 grid-cols-1 gap-10 lg:grid-cols-12 lg:gap-12">
+          <div {...paneProps("plan")} className={cn("min-w-0 space-y-10 lg:col-span-7 lg:block", hidden("plan"))}>
+            {plans ? (
+              <DayGoalsPanel
+                me={me}
+                date={date}
+                goals={ownGoals}
+                setPlans={setPlans}
+                reload={reloadPlans}
+                onChanged={day.invalidate}
+                onTickConfirmed={onTickConfirmed}
+              />
+            ) : null}
             <TasksPanel />
           </div>
 
-          <div className="min-w-0 space-y-6 lg:col-span-5">
-            <FocusTimer
-              date={date}
-              tracks={trackList}
-              tasks={taskList}
-              tasksLoaded={!day.tasks.loading && day.tasks.error === null}
-              focus={day.focus}
-              onLogged={day.invalidate}
-            />
-            <CheckinForm
-              date={date}
-              checkin={day.checkin}
-              onSaved={day.invalidate}
-            />
+          <div className="min-w-0 space-y-10 lg:col-span-5">
+            <div {...paneProps("focus")} className={cn("lg:block", hidden("focus"))}>
+              <FocusTimer
+                date={date}
+                tracks={trackList}
+                tasks={taskList}
+                tasksLoaded={!day.tasks.loading && day.tasks.error === null}
+                focus={day.focus}
+                onLogged={day.invalidate}
+              />
+            </div>
+            <div {...paneProps("evening")} className={cn("lg:block", hidden("evening"))}>
+              <CheckinForm date={date} checkin={day.checkin} onSaved={day.invalidate} />
+            </div>
           </div>
         </div>
       </div>
+      <DayWon
+        wonAt={wonAt}
+        partnerName={me.partner.nickname}
+        color={MEMBERS[me.id].accent}
+        onDismiss={dismissWin}
+      />
     </DayDataProvider>
   );
 }
