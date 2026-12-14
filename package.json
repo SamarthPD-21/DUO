@@ -8,6 +8,7 @@
     "start": "next start",
     "lint": "eslint",
     "setup": "node scripts/setup.mjs",
+    "reset-password": "node scripts/reset-password.mjs",
     "unlock": "node scripts/unlock.mjs",
     "backup": "node scripts/backup.mjs",
     "test": "node --import ./scripts/ts-resolver.mjs --test tests/unit/",

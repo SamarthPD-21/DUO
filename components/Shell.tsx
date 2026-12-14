@@ -9,7 +9,8 @@ import { api } from "@/lib/client/api";
 import { springs } from "@/lib/client/motion";
 import { cn } from "@/lib/client/theme";
 import type { Me } from "@/lib/types";
-import { LogOutIcon } from "@/components/icons";
+import { KeyIcon, LogOutIcon } from "@/components/icons";
+import { ChangePasswordSheet } from "@/components/shell/ChangePasswordSheet";
 import { CheersBell } from "@/components/shell/CheersBell";
 import { NAV, NavGlyph, isActive } from "@/components/shell/nav";
 
@@ -42,6 +43,7 @@ export default function Shell({
 }) {
   const pathname = usePathname();
   const [loggingOut, setLoggingOut] = useState(false);
+  const [passwordOpen, setPasswordOpen] = useState(false);
   const ownColor = me.id === "samu" ? "bg-samu" : "bg-sansu";
 
   async function handleLogout() {
@@ -113,6 +115,10 @@ export default function Shell({
             </Link>
             <p className="min-w-0 flex-1 truncate text-sm text-muted">{greeting}</p>
             <CheersBell me={me} />
+            <button type="button" className="btn-icon" aria-label="Change password"
+              onClick={() => setPasswordOpen(true)} data-testid="change-password">
+              <KeyIcon size={18} />
+            </button>
             {logout}
           </div>
         </header>
@@ -162,6 +168,7 @@ export default function Shell({
           </nav>
         </LayoutGroup>
       </div>
+      <ChangePasswordSheet open={passwordOpen} onClose={() => setPasswordOpen(false)} />
     </div>
   );
 }

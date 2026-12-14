@@ -187,6 +187,10 @@ export const api = {
     return request<{ ok: true }>("/api/logout", { method: "POST" });
   },
 
+  changePassword(current: string, next: string) {
+    return request<{ ok: true }>("/api/password", { method: "PUT", body: { current, next } });
+  },
+
   getMe() {
     return request<Me>("/api/me");
   },

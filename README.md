@@ -20,13 +20,17 @@ The site opens on a single password box. Samu's password logs in as Samu, Sansu'
 "This site is unavailable") for 15 minutes. If you are already logged in, you keep working.
 Locked yourselves out by a typo? Run `npm run unlock` on the server.
 
-Running `npm run setup` again changes the passwords and signs out every open session.
+To change your own password, use the key button at the top of the app: it asks for the current one and signs
+you out on your other devices. Forgot it? Passwords are stored only as one-way hashes, so they can't be looked
+up; on the machine running the app, `npm run reset-password samu` (or `sansu`) sets a new one for that person
+only. Running `npm run setup` again resets both and signs everyone out.
 
 ## Scripts
 
 | Command | What it does |
 |---|---|
-| `npm run setup` | Set or change both passwords |
+| `npm run setup` | Set both passwords (first run) |
+| `npm run reset-password samu` | Forgot a password: set a new one for one person (`samu` or `sansu`) |
 | `npm run unlock` | Clear the lockout |
 | `npm run backup` | Copy the database to `data/backups/` (safe while the app is running) |
 | `npm test` | Unit and integration tests (Node test runner) |
