@@ -3,7 +3,7 @@ import TodayPage from "@/components/today/TodayPage";
 
 export const metadata: Metadata = {
   title: "Today",
-  description: "Tasks, focus, check-ins and the team score for today.",
+  description: "Today's DSA target, goals and tasks, side by side with your partner.",
 };
 
 export default function Page() {

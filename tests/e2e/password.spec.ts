@@ -22,6 +22,7 @@ test.describe("changing a password", () => {
     expect((await other.get("/api/me")).status()).toBe(200);
 
     await samuPage.goto("/");
+    await samuPage.getByTestId("account-menu").click();
     await samuPage.getByTestId("change-password").click();
     const sheet = samuPage.getByRole("dialog", { name: "Change password" });
     await sheet.getByLabel("Current password").fill(E2E.passwords.samu);

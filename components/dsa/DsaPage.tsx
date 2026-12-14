@@ -7,24 +7,31 @@ import { useApi } from "@/lib/client/hooks/useApi";
 import { useMe } from "@/lib/client/hooks/useMe";
 import { MEMBERS } from "@/lib/client/theme";
 import { ErrorNote, Skeleton } from "@/components/ui";
-import { PlusIcon } from "@/components/icons";
+import { ChevronRightIcon, PlusIcon } from "@/components/icons";
 import { useToast } from "@/components/providers/ToastProvider";
-import type { DsaOverview, ProblemEntry, UserId } from "@/lib/types";
+import type { DsaOverview, Judge, ProblemEntry, UserId } from "@/lib/types";
 import { Contests } from "./Contests";
-import { JudgeCards, SolveStrip } from "./JudgeCards";
+import { JudgeCards } from "./JudgeCards";
 import { LogProblemSheet } from "./LogProblemSheet";
 import { ProblemLog, RevisionQueue, TopicCoverage } from "./Problems";
 import { SettingsSheet } from "./SettingsSheet";
-import { MyWall, PartnerWall } from "./TodayWalls";
+import { JUDGE_NAME, JUDGES } from "./format";
+import { MyWall, RefreshButton, SolvedToday } from "./TodayWalls";
 import { CodeIcon, SettingsIcon } from "./icons";
 import { useDsaRefresh } from "./useDsaRefresh";
 import { useNow } from "./useNow";
 
+const PROBLEM_LIST: Record<Judge, string> = {
+  leetcode: "https://leetcode.com/problemset/",
+  codeforces: "https://codeforces.com/problemset",
+  codechef: "https://www.codechef.com/practice",
+};
+
 function Section({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) {
   return (
-    <section className="border-t border-line pt-5">
-      <div className="mb-2 flex items-center justify-between gap-3">
-        <h2 className="font-display text-lg font-semibold text-chalk">{title}</h2>
+    <section className="border-t border-line pt-4">
+      <div className="mb-1 flex min-h-11 items-center justify-between gap-3">
+        <h2 className="font-display text-base font-semibold text-chalk">{title}</h2>
         {action}
       </div>
       {children}
@@ -32,16 +39,24 @@ function Section({ title, action, children }: { title: string; action?: ReactNod
   );
 }
 
+function Fold({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <details className="group border-t border-line pt-2">
+      <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between font-display text-base font-semibold text-chalk">
+        {title}
+        <ChevronRightIcon size={16} aria-hidden="true" className="text-faint transition-transform group-open:rotate-90" />
+      </summary>
+      <div className="pb-2">{children}</div>
+    </details>
+  );
+}
+
 function NoHandles({ onOpen }: { onOpen: () => void }) {
   return (
-    <div className="flex items-start gap-4 rounded-2xl border border-dashed border-line-strong px-4 py-5">
-      <CodeIcon size={22} className="mt-0.5 shrink-0 text-team" />
-      <div className="space-y-3">
-        <p className="text-sm text-soft">
-          Add your LeetCode, Codeforces or CodeChef handle and the wall fills itself every time you get an accept.
-        </p>
-        <button type="button" className="btn-primary" onClick={onOpen}>Add handles</button>
-      </div>
+    <div className="flex items-center gap-4 rounded-2xl border border-line-strong px-4 py-4">
+      <CodeIcon size={22} className="shrink-0 text-team" />
+      <p className="min-w-0 flex-1 text-sm text-soft">Add your LeetCode, Codeforces or CodeChef handle</p>
+      <button type="button" className="btn-primary shrink-0" onClick={onOpen} data-testid="add-handles">Add</button>
     </div>
   );
 }
@@ -56,6 +71,7 @@ export default function DsaPage() {
   const due = useApi<ProblemEntry[]>("problems-due", () => api.listProblems({ due: true }));
   const wallRef = useRef<HTMLDivElement>(null);
   const [sheet, setSheet] = useState<"settings" | "log" | null>(null);
+  const [solvePlatform, setSolvePlatform] = useState<Judge>("leetcode");
   const setDsa = dsa.setData;
   const replaceDsa = useCallback((next: DsaOverview) => setDsa(next), [setDsa]);
   const refresher = useDsaRefresh(dsa.data, replaceDsa, wallRef);
@@ -83,88 +99,118 @@ export default function DsaPage() {
   }
 
   const data = dsa.data;
+  const connectedJudges = data?.me.judges.map((judge) => judge.platform) ?? [];
+  const selectedJudge = connectedJudges.includes(solvePlatform) ? solvePlatform : connectedJudges[0];
+  const openSettings = () => setSheet("settings");
   return (
     <div className="min-w-0 space-y-6">
-      <header className="flex items-start justify-between gap-3">
-        <div>
-          <h1 className="font-display text-3xl font-bold sm:text-4xl">DSA arena</h1>
-          <p className="mt-1.5 text-sm text-muted">
-            {data
-              ? `Team streak ${data.team.streak} days · ${data.team.weekSolved} solved together this week`
-              : "Samu and Sansu against the world."}
-          </p>
-        </div>
+      <header className="flex items-center gap-2">
+        <h1 className="flex-1 font-display text-3xl font-bold">DSA</h1>
+        {data ? <RefreshButton refreshing={refresher.busy} locked={refresher.locked}
+          hasStatus={data.me.judges.length > 0} onRefresh={() => void refresher.refresh()} /> : null}
         <button type="button" className="btn-icon size-11 shrink-0" aria-label="Handles and daily target"
-          disabled={!data} onClick={() => setSheet("settings")} data-testid="dsa-settings">
+          disabled={!data} onClick={openSettings} data-testid="dsa-settings">
           <SettingsIcon size={20} />
         </button>
       </header>
 
-      {dsa.error && !data ? <ErrorNote message={`Couldn't load your arena: ${dsa.error}`} onRetry={dsa.reload} /> : null}
+      {dsa.error && !data ? <ErrorNote message={`Couldn't load DSA: ${dsa.error}`} onRetry={dsa.reload} /> : null}
       {!data && !dsa.error ? (
         <div className="space-y-3">
-          <Skeleton className="h-16 rounded-2xl" />
-          <Skeleton className="h-12 rounded-2xl" />
+          <Skeleton className="h-24 rounded-2xl" />
           <Skeleton className="h-40 rounded-2xl" />
         </div>
       ) : null}
 
       {data ? (
-        <div className="grid gap-8 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:gap-12">
+        <div className="grid gap-6 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:gap-12">
           <div className="min-w-0 space-y-6">
-            <section aria-label="Today" className="space-y-4">
-              {refresher.error ? <ErrorNote message={refresher.error} onDismiss={refresher.clearError} /> : null}
-              <MyWall member={data.me} wallRef={wallRef} now={now} refreshing={refresher.busy}
-                locked={refresher.locked} onRefresh={() => void refresher.refresh()} />
-              <PartnerWall member={data.partner} />
-            </section>
-
-            {data.me.judges.length === 0 ? <NoHandles onOpen={() => setSheet("settings")} /> : (
-              <Section title="Your judges"><JudgeCards member={data.me} /></Section>
-            )}
-
-            <Section title="Last 30 days">
-              <div className="space-y-3">
-                <SolveStrip member={data.me} color={own.accent} />
-                <SolveStrip member={data.partner} color={MEMBERS[data.partner.userId].accent} />
-                <p className="text-xs text-faint">
-                  Top row you, bottom row {MEMBERS[data.partner.userId].nickname}. {data.team.allTimeSolved} solved together so far.
-                </p>
+            {refresher.error ? <ErrorNote message={refresher.error} onDismiss={refresher.clearError} /> : null}
+            <MyWall member={data.me} partner={data.partner} wallRef={wallRef} now={now} />
+            {data.me.judges.length === 0 ? <NoHandles onOpen={openSettings} /> : null}
+            {selectedJudge ? (
+              <div className="flex flex-wrap items-center gap-2">
+                {connectedJudges.length > 1 ? (
+                  <label className="sr-only" htmlFor="solve-platform">Choose platform</label>
+                ) : null}
+                {connectedJudges.length > 1 ? (
+                  <select
+                    id="solve-platform"
+                    className="field min-h-11 w-auto"
+                    value={selectedJudge}
+                    onChange={(event) => {
+                      const platform = JUDGES.find((judge) => judge === event.currentTarget.value);
+                      if (platform) setSolvePlatform(platform);
+                    }}
+                  >
+                    {JUDGES.filter((judge) => connectedJudges.includes(judge)).map((judge) => (
+                      <option key={judge} value={judge}>{JUDGE_NAME[judge]}</option>
+                    ))}
+                  </select>
+                ) : null}
+                <a
+                  className="btn-primary min-h-11"
+                  href={PROBLEM_LIST[selectedJudge]}
+                  target="_blank"
+                  rel="noopener"
+                >
+                  Solve a problem ↗
+                </a>
               </div>
+            ) : null}
+
+            {/* The Log button must stay reachable even before the first solve of the day. */}
+            <Section title="Solved today" action={(
+              <button type="button" className="btn-ghost min-h-11" onClick={() => setSheet("log")} data-testid="problem-log-add">
+                <PlusIcon size={16} /> Log
+              </button>
+            )}>
+              {data.me.today.length > 0 ? <SolvedToday member={data.me} /> : null}
             </Section>
 
-            {data.partner.judges.length > 0 ? (
-              <Section title={`${MEMBERS[data.partner.userId].nickname}'s judges`}>
-                <JudgeCards member={data.partner} />
+            {due.error ? <ErrorNote message={due.error} onRetry={due.reload} /> : null}
+            {due.data?.length ? (
+              <Section title={`To revise (${due.data.length})`}>
+                <RevisionQueue due={due.data} onRevised={revised} />
               </Section>
             ) : null}
           </div>
 
           <div className="min-w-0 space-y-6">
-            <Section title="Contests">
-              <Contests contests={data.contests} me={me.id} now={now} onChange={setGoing} />
-            </Section>
+            {data.contests.length > 0 ? (
+              <Section title="Upcoming contests">
+                <Contests contests={data.contests} me={me.id} now={now} onChange={setGoing} />
+              </Section>
+            ) : null}
 
-            <Section title={`Revision${due.data?.length ? ` · ${due.data.length} due` : ""}`}>
-              {due.error ? <ErrorNote message={due.error} onRetry={due.reload} /> : null}
-              {due.data ? <RevisionQueue due={due.data} onRevised={revised} /> : <Skeleton className="h-14 rounded-xl" />}
-            </Section>
-
-            <Section
-              title="Problem log"
-              action={(
-                <button type="button" className="btn-ghost min-h-11" onClick={() => setSheet("log")} data-testid="problem-log-add">
-                  <PlusIcon size={16} /> Log
+            {data.me.judges.length > 0 ? (
+              <Section title="Ratings" action={(
+                <button type="button" className="chip min-h-11" onClick={openSettings} data-testid="edit-handles">
+                  Edit handles
                 </button>
-              )}
-            >
-              {problems.error ? <ErrorNote message={problems.error} onRetry={problems.reload} /> : null}
-              {problems.data ? <ProblemLog problems={problems.data} /> : <Skeleton className="h-14 rounded-xl" />}
-            </Section>
+              )}>
+                <JudgeCards member={data.me} onAdd={openSettings} />
+              </Section>
+            ) : null}
 
-            <Section title="Topic coverage">
-              <TopicCoverage problems={problems.data ?? []} color={own.accent} />
-            </Section>
+            {data.partner.judges.length > 0 ? (
+              <Fold title={`${MEMBERS[data.partner.userId].nickname}'s ratings`}>
+                <JudgeCards member={data.partner} />
+              </Fold>
+            ) : null}
+
+            {problems.error ? <ErrorNote message={problems.error} onRetry={problems.reload} /> : null}
+            {problems.data?.length ? (
+              <Section title="Logged">
+                <ProblemLog problems={problems.data} />
+              </Section>
+            ) : null}
+
+            {problems.data?.some((problem) => problem.topics.length > 0) ? (
+              <Fold title="Topics">
+                <TopicCoverage problems={problems.data} color={own.accent} />
+              </Fold>
+            ) : null}
           </div>
         </div>
       ) : null}

@@ -55,7 +55,7 @@ export function RevisionQueue({
   }
 
   if (due.length === 0) {
-    return <p className="py-3 text-sm text-muted">Nothing due. Everything you logged is still fresh.</p>;
+    return null;
   }
   return (
     <div className="space-y-2">
@@ -86,9 +86,9 @@ export function RevisionQueue({
   );
 }
 
-export function ProblemLog({ problems, limit = 8 }: { problems: ProblemEntry[]; limit?: number }) {
+export function ProblemLog({ problems, limit = 5 }: { problems: ProblemEntry[]; limit?: number }) {
   if (problems.length === 0) {
-    return <p className="py-3 text-sm text-muted">Log the ones worth remembering. They come back for revision.</p>;
+    return null;
   }
   return (
     <ul className="divide-y divide-line">
@@ -115,7 +115,7 @@ export function TopicCoverage({ problems, color }: { problems: ProblemEntry[]; c
   }
   const rows = [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 10);
   if (rows.length === 0) {
-    return <p className="py-3 text-sm text-muted">Tag logged problems with topics to see where you are strong.</p>;
+    return null;
   }
   const peak = rows[0][1];
   return (

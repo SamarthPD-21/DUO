@@ -10,9 +10,8 @@ import { Sheet } from "@/components/ui/Sheet";
 import { DeadlineForm } from "./DeadlineForm";
 import { DeadlineRow } from "./DeadlineRow";
 
-export function DeadlinesPanel() {
+export function DeadlinesPanel({ adding, onAddingChange }: { adding: boolean; onAddingChange: (adding: boolean) => void }) {
   const deadlines = useApi<Deadline[]>("deadlines", () => api.getDeadlines());
-  const [adding, setAdding] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [focusDeadlineId, setFocusDeadlineId] = useState<number | null>(null);
   const addDeadlineRef = useRef<HTMLButtonElement>(null);
@@ -27,7 +26,7 @@ export function DeadlinesPanel() {
 
   async function createDeadline(input: DeadlineInput) {
     await api.createDeadline(input);
-    setAdding(false);
+    onAddingChange(false);
     deadlines.reload();
   }
 
@@ -53,17 +52,12 @@ export function DeadlinesPanel() {
 
   return (
     <div className="min-w-0 space-y-5">
-      <div className="flex items-center justify-between gap-3">
-        <p className="text-sm text-muted">
-          {upcoming.length > 0
-            ? `${upcoming.length} ahead, counted down. Estimates are labelled; check them when the real dates drop.`
-            : "Nothing ahead right now."}
-        </p>
+      <div className="flex justify-end">
         <button
           ref={addDeadlineRef}
           type="button"
           className="btn-primary shrink-0"
-          onClick={() => setAdding(true)}
+          onClick={() => onAddingChange(true)}
         >
           <PlusIcon size={16} />
           Add deadline
@@ -121,13 +115,13 @@ export function DeadlinesPanel() {
         </section>
       ) : null}
 
-      <Sheet open={adding} title="New deadline" onClose={() => setAdding(false)}>
+      <Sheet open={adding} title="New deadline" onClose={() => onAddingChange(false)}>
         {adding ? (
           <DeadlineForm
             initial={null}
             submitLabel="Add deadline"
             onSubmit={createDeadline}
-            onCancel={() => setAdding(false)}
+            onCancel={() => onAddingChange(false)}
           />
         ) : null}
       </Sheet>

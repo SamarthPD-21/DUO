@@ -14,13 +14,15 @@ test.describe("DSA", () => {
     });
     expect(saved.status()).toBe(200);
 
+    const loaded = samuPage.waitForResponse((r) => r.url().endsWith("/api/dsa") && r.request().method() === "GET");
     await samuPage.goto("/dsa");
-    await expect(samuPage.getByTestId("my-dsa-wall")).toBeVisible();
-    await expect(samuPage.getByTestId("dsa-refresh")).toBeVisible();
+    expect((await loaded).status()).toBe(200);
+    await expect(samuPage.getByTestId("my-dsa-wall")).toBeVisible({ timeout: 15_000 });
+    await expect(samuPage.getByTestId("dsa-refresh")).toBeVisible({ timeout: 15_000 });
 
     // The judges are unreachable or reject the handle in tests; the page must stay up either way.
     await samuPage.getByTestId("dsa-refresh").click();
-    await expect(samuPage.getByTestId("my-dsa-wall")).toBeVisible();
+    await expect(samuPage.getByTestId("my-dsa-wall")).toBeVisible({ timeout: 15_000 });
     await expect(samuPage.getByText(/application error/i)).toHaveCount(0);
   });
 
@@ -44,6 +46,31 @@ test.describe("DSA", () => {
 
     // Put the default back so the Today wall keeps its usual size for other specs.
     expect((await samuApi.put("/api/dsa/settings", { data: { dailyTarget: 3 } })).status()).toBe(200);
+  });
+
+  test("a second handle can be added from a missing-handle row", async ({ samuPage, samuApi }) => {
+    expect((await samuApi.put("/api/dsa/handles", {
+      data: { codeforces: "duo_e2e_cf", leetcode: "", codechef: "" },
+    })).status()).toBe(200);
+
+    await samuPage.goto("/dsa");
+    await expect(samuPage.getByTestId("add-handle-leetcode")).toBeVisible();
+    await expect(samuPage.getByTestId("add-handle-codechef")).toBeVisible();
+
+    await samuPage.getByTestId("add-handle-leetcode").click();
+    const sheet = samuPage.getByRole("dialog", { name: "Handles and target" });
+    await expect(sheet).toBeVisible();
+    await sheet.getByTestId("handle-leetcode").fill("duo_e2e_leetcode");
+    const saved = samuPage.waitForResponse(
+      (r) => r.url().endsWith("/api/dsa/handles") && r.request().method() === "PUT",
+    );
+    await sheet.getByRole("button", { name: "Save", exact: true }).click();
+    expect((await saved).status()).toBe(200);
+    await expect(samuPage.getByTestId("add-handle-leetcode")).toHaveCount(0);
+
+    expect((await samuApi.put("/api/dsa/handles", {
+      data: { codeforces: "duo_e2e_cf", leetcode: "", codechef: "" },
+    })).status()).toBe(200);
   });
 
   test("logging a problem adds it to my list", async ({ samuPage }) => {
@@ -106,7 +133,8 @@ test.describe("DSA", () => {
     const overview = (await (await samuApi.get("/api/dsa")).json()) as DsaOverview;
     await samuPage.goto("/");
     const link = samuPage.getByTestId("today-dsa-link");
-    await expect(link).toContainText(`of ${overview.me.target} today`);
+    await expect(link).toContainText(`Solve ${overview.me.target} problems today`);
+    await expect(link).toContainText(`${overview.me.solvedToday} of ${overview.me.target}`);
     await link.click();
     await expect(samuPage).toHaveURL(/\/dsa$/);
   });

@@ -6,8 +6,10 @@ import { api } from "@/lib/client/api";
 import { useAsyncAction } from "@/lib/client/hooks/useAsyncAction";
 import type { Track } from "@/lib/types";
 import { PlusIcon } from "@/components/icons";
-import { ErrorNote, TrackSelect } from "@/components/ui";
+import { ErrorNote } from "@/components/ui";
+import { DEFAULT_DETAILS, detailsPayload, TaskFields, type TaskDetails } from "./TaskFields";
 
+/** One input by default; track, minutes and priority wait behind "More". */
 export function AddTaskForm({
   date,
   tracks,
@@ -20,9 +22,8 @@ export function AddTaskForm({
   titleInputRef?: Ref<HTMLInputElement>;
 }) {
   const [title, setTitle] = useState("");
-  const [trackId, setTrackId] = useState<number | null>(null);
-  const [estMinutes, setEstMinutes] = useState("25");
-  const [priority, setPriority] = useState("2");
+  const [details, setDetails] = useState<TaskDetails>(DEFAULT_DETAILS);
+  const [more, setMore] = useState(false);
   const add = useAsyncAction();
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
@@ -31,20 +32,14 @@ export function AddTaskForm({
     if (!trimmed || add.pending) return;
 
     await add.run(async () => {
-      await api.createTask({
-        date,
-        title: trimmed,
-        trackId,
-        estMinutes: Number(estMinutes) > 0 ? Number(estMinutes) : 25,
-        priority: (Number(priority) as 1 | 2 | 3) ?? 2,
-      });
+      await api.createTask({ date, title: trimmed, ...detailsPayload(details) });
       setTitle("");
       onAdded();
     });
   }
 
   return (
-    <form onSubmit={handleSubmit} className="mb-4 space-y-2">
+    <form onSubmit={handleSubmit} className="mb-3 space-y-2">
       <div className="flex gap-2">
         <input
           ref={titleInputRef}
@@ -64,37 +59,20 @@ export function AddTaskForm({
           data-testid="add-task-submit"
         >
           <PlusIcon size={16} />
-          <span className="hidden sm:inline">Add</span>
         </button>
       </div>
-      <div className="grid grid-cols-[1fr_auto_auto] gap-2">
-        <TrackSelect value={trackId} onChange={setTrackId} tracks={tracks} label="Track" className="min-w-0 py-2 text-xs" />
-        <label className="relative">
-          <span className="sr-only">Estimated minutes</span>
-          <input
-            type="number"
-            min={5}
-            max={600}
-            step={5}
-            value={estMinutes}
-            onChange={(event) => setEstMinutes(event.target.value)}
-            aria-label="Estimated minutes"
-            className="field tabular w-[5.5rem] py-2 pr-9 text-xs"
-          />
-          <span aria-hidden="true" className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-xs text-faint">
-            min
-          </span>
-        </label>
-        <select
-          value={priority}
-          onChange={(event) => setPriority(event.target.value)}
-          aria-label="Priority"
-          className="field w-[6.5rem] py-2 text-xs"
-        >
-          <option value="1">Must do</option>
-          <option value="2">Should</option>
-          <option value="3">Could</option>
-        </select>
+      <button
+        type="button"
+        className="inline-flex min-h-11 items-center gap-1 rounded-md px-1 text-[0.8125rem] text-muted hover:text-chalk"
+        aria-expanded={more}
+        aria-controls="add-task-more"
+        onClick={() => setMore((open) => !open)}
+      >
+        <span aria-hidden="true" className={more ? "rotate-90" : ""}>›</span>
+        <span>{more ? "Less" : "Task details"}</span>
+      </button>
+      <div id="add-task-more" hidden={!more}>
+        <TaskFields idPrefix="new-task" tracks={tracks} value={details} onChange={setDetails} />
       </div>
       {add.error ? <ErrorNote message={add.error} onDismiss={add.reset} /> : null}
     </form>

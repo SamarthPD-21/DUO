@@ -40,15 +40,15 @@ export function WeekStrip({
   }
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-2">
       <div className="flex items-center justify-between gap-2">
-        <button type="button" className="btn-ghost size-11 justify-center p-0" aria-label="Previous week" onClick={() => onShift(-1)}>
+        <button type="button" className="btn-icon" aria-label="Previous week" onClick={() => onShift(-1)}>
           <ChevronLeftIcon />
         </button>
         <p className="tabular text-sm font-medium text-soft" aria-live="polite">
           {weekRange(start)}
         </p>
-        <button type="button" className="btn-ghost size-11 justify-center p-0" aria-label="Next week" onClick={() => onShift(1)}>
+        <button type="button" className="btn-icon" aria-label="Next week" onClick={() => onShift(1)}>
           <ChevronRightIcon />
         </button>
       </div>

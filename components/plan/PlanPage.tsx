@@ -1,17 +1,20 @@
 "use client";
 
 import { LayoutGroup } from "motion/react";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState } from "react";
 import { DeadlinesPanel } from "@/components/deadlines/DeadlinesPanel";
 import GoalsPage from "@/components/goals/GoalsPage";
+import { PlusIcon } from "@/components/icons";
+import { ClassesPanel } from "@/components/shared/classes/ClassesPanel";
+import { NotesPanel } from "@/components/shared/notes/NotesPanel";
 import { panelId, TabList, tabId } from "@/components/ui/Tabs";
-import { DESKTOP_QUERY, useMediaQuery } from "@/lib/client/hooks/useMediaQuery";
 import { WeekPlanner } from "./WeekPlanner";
 
 const TABS = [
   { key: "week", label: "Week" },
-  { key: "goals", label: "Goals" },
+  { key: "classes", label: "Classes" },
   { key: "deadlines", label: "Deadlines" },
+  { key: "goals", label: "Goals" },
 ] as const;
 type Tab = (typeof TABS)[number]["key"];
 
@@ -19,45 +22,28 @@ function isTab(value: string): value is Tab {
   return TABS.some((tab) => tab.key === value);
 }
 
+/** Old links land here by hash: #classes and #notes from the shared space, #goals and #deadlines. */
 function hashTab(): Tab | null {
   const hash = window.location.hash.slice(1);
+  if (hash === "notes") return "goals";
   return isTab(hash) ? hash : null;
 }
 
-function DeadlinesSection() {
-  return (
-    <section aria-labelledby="plan-deadlines-title" className="min-w-0 space-y-4">
-      <h2
-        id="plan-deadlines-title"
-        className="font-display text-2xl font-extrabold text-chalk"
-        style={{ fontVariationSettings: '"wdth" 80' }}
-      >
-        Deadlines
-      </h2>
-      <DeadlinesPanel />
-    </section>
-  );
-}
-
-function sectionFor(tab: Tab): ReactNode {
-  if (tab === "week") return <WeekPlanner />;
-  if (tab === "goals") return <GoalsPage embedded />;
-  return <DeadlinesSection />;
-}
-
 export default function PlanPage() {
-  const desktop = useMediaQuery(DESKTOP_QUERY);
   const [tab, setTab] = useState<Tab>("week");
+  const [adding, setAdding] = useState(false);
+  const addLabel = `Add ${tab === "week" ? "block" : tab === "classes" ? "class" : tab === "deadlines" ? "deadline" : "goal"}`;
 
-  // The hash picks the tab on phones (old /goals and /deadlines links land here) and scrolls on desktop.
   useEffect(() => {
     function sync() {
+      const notes = window.location.hash === "#notes";
       const next = hashTab();
       if (!next) return;
       setTab(next);
-      if (desktop) {
+      setAdding(false);
+      if (notes) {
         window.requestAnimationFrame(() =>
-          document.getElementById(`plan-${next}`)?.scrollIntoView({ block: "start" }),
+          document.getElementById("plan-notes")?.scrollIntoView({ block: "start" }),
         );
       }
     }
@@ -67,63 +53,72 @@ export default function PlanPage() {
       window.cancelAnimationFrame(frame);
       window.removeEventListener("hashchange", sync);
     };
-  }, [desktop]);
+  }, []);
 
   function choose(next: Tab) {
     setTab(next);
+    setAdding(false);
     window.history.replaceState(null, "", `#${next}`);
   }
 
+  function addToSelectedSection() {
+    setAdding(true);
+  }
+
   return (
-    <div className="min-w-0 space-y-6">
-      <header>
+    <div className="min-w-0 space-y-4">
+      <header className="flex items-center justify-between gap-3">
         <h1 className="font-display text-3xl font-bold sm:text-4xl">Plan</h1>
-        <p className="mt-1.5 max-w-xl text-sm text-muted">
-          One week for both of you: GSoC, LFX, DSA and classes side by side, with the long game underneath.
-        </p>
+        <button
+          type="button"
+          className="btn-primary min-h-11 shrink-0"
+          aria-label={addLabel}
+          onClick={addToSelectedSection}
+          data-testid="block-add"
+        >
+          <PlusIcon size={18} />
+          {addLabel}
+        </button>
       </header>
 
-      {desktop ? (
-        <div className="space-y-14">
-          <div className="grid grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] gap-10">
-            <div id="plan-week" className="scroll-mt-20">
-              <WeekPlanner />
-            </div>
-            <div id="plan-deadlines" className="scroll-mt-20 border-l border-line pl-10">
-              <DeadlinesSection />
-            </div>
-          </div>
-          <div id="plan-goals" className="scroll-mt-20 border-t border-line pt-10">
-            <GoalsPage embedded />
-          </div>
-        </div>
-      ) : (
-        <>
-          <LayoutGroup id="plan-tabs">
-            <TabList
-              label="Plan sections"
-              prefix="plan"
-              items={TABS}
-              value={tab}
-              onChange={choose}
-              className="sticky top-14 z-30 -mx-4 bg-night/95 px-4 backdrop-blur-md"
-            />
-          </LayoutGroup>
+      <LayoutGroup id="plan-tabs">
+        <TabList
+          label="Plan sections"
+          prefix="plan"
+          items={TABS}
+          value={tab}
+          onChange={choose}
+          className="sticky top-14 z-30 -mx-4 bg-night/95 px-4 backdrop-blur-md lg:mx-0 lg:px-0"
+        />
+      </LayoutGroup>
 
-          {/* Every panel id exists so each tab's aria-controls resolves; only the selected one has content. */}
-          {TABS.map((item) => (
-            <div
-              key={item.key}
-              id={panelId("plan", item.key)}
-              role="tabpanel"
-              aria-labelledby={tabId("plan", item.key)}
-              hidden={item.key !== tab}
-            >
-              {item.key === tab ? sectionFor(item.key) : null}
+      {/* Every panel id exists so each tab's aria-controls resolves; only the selected one has content. */}
+      {TABS.map((item) => (
+        <div
+          key={item.key}
+          id={panelId("plan", item.key)}
+          role="tabpanel"
+          aria-labelledby={tabId("plan", item.key)}
+          hidden={item.key !== tab}
+          className="pt-2"
+        >
+          {item.key !== tab ? null : item.key === "week" ? (
+            <WeekPlanner adding={adding} onAddingChange={setAdding} onOpenDeadlines={() => choose("deadlines")} />
+          ) : item.key === "classes" ? (
+            <ClassesPanel adding={adding} onAddingChange={setAdding} />
+          ) : item.key === "deadlines" ? (
+            <DeadlinesPanel adding={adding} onAddingChange={setAdding} />
+          ) : (
+            <div className="space-y-10">
+              <GoalsPage adding={adding} onAddingChange={setAdding} />
+              <section id="plan-notes" aria-labelledby="plan-notes-title" className="scroll-mt-28 space-y-3">
+                <h2 id="plan-notes-title" className="font-display text-lg font-semibold">Notes</h2>
+                <NotesPanel />
+              </section>
             </div>
-          ))}
-        </>
-      )}
+          )}
+        </div>
+      ))}
     </div>
   );
 }

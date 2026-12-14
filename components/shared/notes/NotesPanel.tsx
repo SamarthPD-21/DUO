@@ -63,8 +63,7 @@ export function NotesPanel() {
 
   return (
     <div className="space-y-5">
-      <div className="flex items-center justify-between gap-3">
-        <p className="text-sm text-muted">Class notes, links and lists you both keep coming back to.</p>
+      <div className="flex justify-end">
         <button
           ref={newNoteButton}
           type="button"
@@ -87,7 +86,7 @@ export function NotesPanel() {
         <ErrorNote message={notes.error} onRetry={notes.reload} />
       ) : list.length === 0 ? (
         <p className="border-y border-line py-10 text-center text-sm text-soft">
-          No notes yet. Start one for the next class or the next proposal draft.
+          No notes yet.
         </p>
       ) : (
         <ul className="divide-y divide-line border-y border-line">

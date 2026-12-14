@@ -6,13 +6,11 @@ import { errorMessage } from "@/lib/client/hooks/useApi";
 import { haptic } from "@/lib/client/motion";
 import { cn, MEMBERS } from "@/lib/client/theme";
 import { ErrorNote } from "@/components/ui";
+import { ExternalLinkIcon } from "@/components/icons";
 import type { Contest, UserId } from "@/lib/types";
-import { countdown, formatDuration, JUDGE_NAME } from "./format";
-import { ExternalIcon } from "./icons";
+import { countdown, formatContestDateTime, formatDuration, JUDGE_NAME } from "./format";
 
-const WHEN = new Intl.DateTimeFormat("en-IN", {
-  weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata",
-});
+const SHOWN = 2;
 
 function ContestRow({
   contest,
@@ -43,15 +41,15 @@ function ContestRow({
     <li className="flex items-start gap-3 py-3.5" data-testid="contest-row">
       <div className="min-w-0 flex-1">
         <a href={contest.url} target="_blank" rel="noreferrer"
-          className="inline-flex max-w-full items-center gap-1.5 font-medium text-chalk hover:underline">
-          <span className="truncate">{contest.name}</span>
-          <ExternalIcon size={13} className="shrink-0 text-faint" />
+          className="inline-flex max-w-full items-start gap-1.5 font-medium text-[15px] leading-5 text-chalk hover:underline">
+          <span className="line-clamp-2">{contest.name}</span>
+          <ExternalLinkIcon className="mt-0.5 shrink-0 text-faint" />
           <span className="sr-only"> (opens {JUDGE_NAME[contest.platform]})</span>
         </a>
-        <p className="mt-0.5 text-xs text-muted">
-          {JUDGE_NAME[contest.platform]} · {WHEN.format(contest.startsAt)} · {formatDuration(contest.durationS)}
+        <p className="mt-0.5 text-[13px] text-muted">
+          {JUDGE_NAME[contest.platform]} · {formatContestDateTime(contest.startsAt)} · {formatDuration(contest.durationS)}
         </p>
-        <p className="mt-1 flex flex-wrap items-center gap-x-3 text-xs">
+        <p className="mt-1 flex flex-wrap items-center gap-x-3 text-[13px]">
           <span className={cn("font-semibold tabular", soon ? "text-samu-text" : "text-soft")}>
             {countdown(contest.startsAt, contest.durationS, now)}
           </span>
@@ -71,7 +69,7 @@ function ContestRow({
         onClick={() => void toggle()}
         data-testid="contest-going"
       >
-        {going ? "I'm in" : "Join"}
+        {"I'm in"}
       </button>
     </li>
   );
@@ -89,6 +87,7 @@ export function Contests({
   onChange: (id: string, going: UserId[]) => void;
 }) {
   const [error, setError] = useState<string | null>(null);
+  const [all, setAll] = useState(false);
 
   async function toggle(contest: Contest, going: boolean) {
     const previous = contest.going;
@@ -103,17 +102,19 @@ export function Contests({
     }
   }
 
-  if (contests.length === 0) {
-    return <p className="py-3 text-sm text-muted">No contests in the next two weeks. Rest those wrists.</p>;
-  }
   return (
     <div className="space-y-2">
       {error ? <ErrorNote message={error} onDismiss={() => setError(null)} /> : null}
       <ul className="divide-y divide-line">
-        {contests.map((contest) => (
+        {(all ? contests : contests.slice(0, SHOWN)).map((contest) => (
           <ContestRow key={contest.id} contest={contest} me={me} now={now} onToggle={toggle} />
         ))}
       </ul>
+      {contests.length > SHOWN ? (
+        <button type="button" className="btn-ghost min-h-11" aria-expanded={all} onClick={() => setAll((open) => !open)}>
+          {all ? "Fewer contests" : `All contests (${contests.length})`}
+        </button>
+      ) : null}
     </div>
   );
 }

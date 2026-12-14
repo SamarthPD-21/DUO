@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { api } from "@/lib/client/api";
 import { useApi } from "@/lib/client/hooks/useApi";
 import { MEMBERS } from "@/lib/client/theme";
@@ -9,7 +9,17 @@ import type { Cheer, Me } from "@/lib/types";
 import { BellIcon, ChevronRightIcon, XIcon } from "@/components/icons";
 import { CheerList } from "./CheerList";
 
-export function CheersBell({ me }: { me: Me }) {
+/**
+ * The cheers inbox. Kept as `cheer-bell` for the e2e contract even when the visible trigger moves
+ * to the partner row; the mark-seen behaviour is intentionally unchanged.
+ */
+export function CheersBell({
+  me,
+  trigger,
+}: {
+  me: Me;
+  trigger?: (props: { onClick: () => void; unread: number; label: string }) => ReactNode;
+}) {
   const cheers = useApi<Cheer[]>("cheers", () => api.getCheers());
   const [open, setOpen] = useState(false);
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -100,28 +110,31 @@ export function CheersBell({ me }: { me: Me }) {
 
   const unseen = (cheerData ?? []).filter((cheer) => !cheer.seen).length;
   const partner = MEMBERS[me.partner.id].nickname;
+  const label = `Cheers${unseen > 0 ? `, ${unseen} unseen` : ""}`;
 
   return (
     <>
-      <button
-        type="button"
-        className="btn-icon relative"
-        aria-label={`Cheers${unseen > 0 ? `, ${unseen} unseen` : ""}`}
-        aria-haspopup="dialog"
-        aria-controls="cheers-dialog"
-        data-testid="cheer-bell"
-        onClick={() => setOpen(true)}
-      >
-        <BellIcon size={18} />
-        {unseen > 0 ? (
-          <span
-            className="tabular absolute top-1 right-1 grid size-[1.125rem] place-items-center rounded-full bg-sansu text-3xs font-bold text-night"
-            aria-hidden="true"
-          >
-            {unseen > 9 ? "9+" : unseen}
-          </span>
-        ) : null}
-      </button>
+      {trigger ? (
+        trigger({ onClick: () => setOpen(true), unread: unseen, label })
+      ) : (
+        <button
+          type="button"
+          className="btn-icon relative"
+          aria-label={label}
+          aria-haspopup="dialog"
+          aria-controls="cheers-dialog"
+          data-testid="cheer-bell"
+          onClick={() => setOpen(true)}
+        >
+          <BellIcon size={18} />
+          {unseen > 0 ? (
+            <span
+              className="absolute top-2 right-2 size-2.5 rounded-full bg-sansu ring-2 ring-night"
+              aria-hidden="true"
+            />
+          ) : null}
+        </button>
+      )}
 
       <dialog
         id="cheers-dialog"

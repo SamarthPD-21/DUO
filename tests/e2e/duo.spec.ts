@@ -11,6 +11,7 @@ test.describe("Signing in", () => {
     await expect(page).toHaveURL(/\/$/);
     await expect(page.getByText(/Sansu/).first()).toBeVisible();
 
+    await page.getByTestId("account-menu").click();
     await page.getByRole("button", { name: /log ?out|sign ?out/i }).click();
     await expect(page).toHaveURL(/\/login$/);
   });
@@ -19,15 +20,18 @@ test.describe("Signing in", () => {
 test.describe("Duo", () => {
   test("the team dashboard shows both people as one team", async ({ samuPage }) => {
     await samuPage.goto("/duo");
-    await expect(samuPage.getByRole("heading", { level: 1 })).toContainText(/world/i);
-    await expect(samuPage.getByText("Samarth").first()).toBeVisible();
-    await expect(samuPage.getByText("Sanskriti").first()).toBeVisible();
+    await expect(samuPage.getByRole("heading", { level: 1 })).toHaveText("Us");
+    // Both people show in the activity history, which is folded by default.
+    await samuPage.getByText("Activity history").click();
+    await expect(samuPage.getByText("Samu", { exact: true }).first()).toBeVisible();
+    await expect(samuPage.getByText("Sansu", { exact: true }).first()).toBeVisible();
   });
 
   test("a cheer sent by one person reaches the other", async ({ samuPage, sansuPage }) => {
     const message = uniqueTitle("One more pomodoro, you've got this");
 
     await samuPage.goto("/duo");
+    await samuPage.getByRole("button", { name: "Write your own" }).click();
     await samuPage.getByTestId("cheer-textarea").fill(message);
     const sent = samuPage.waitForResponse((r) => r.url().endsWith("/api/cheers") && r.request().method() === "POST");
     await samuPage.getByTestId("cheer-send").click();

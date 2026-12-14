@@ -11,6 +11,26 @@ export const JUDGES: Judge[] = ["leetcode", "codeforces", "codechef"];
 
 export const DIFFICULTY_COLOR = { easy: "#5ee0b5", medium: "#f4b23e", hard: "#ff7a6b" } as const;
 
+const CONTEST_DATE_TIME = new Intl.DateTimeFormat("en-IN", {
+  weekday: "short",
+  day: "numeric",
+  month: "short",
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+  timeZone: "Asia/Kolkata",
+});
+
+export function formatContestDateTime(epochMs: number): string {
+  return CONTEST_DATE_TIME.format(epochMs);
+}
+
+export function formatClock(value: string): string {
+  const match = /^(\d{1,2}):(\d{2})$/.exec(value);
+  if (!match) return value;
+  return `${match[1].padStart(2, "0")}:${match[2]}`;
+}
+
 export interface Tier {
   label: string;
   color: string;
@@ -64,10 +84,10 @@ export function countdown(startsAt: number, durationS: number, now: number): str
 
 export function minutesAgo(epochMs: number, now: number): string {
   const minutes = Math.floor(Math.max(0, now - epochMs) / 60000);
-  if (minutes < 1) return "updated just now";
-  if (minutes < 60) return `updated ${minutes} min ago`;
+  if (minutes < 1) return "synced just now";
+  if (minutes < 60) return `synced ${minutes} min ago`;
   const hours = Math.floor(minutes / 60);
-  return hours < 24 ? `updated ${hours}h ago` : `updated ${Math.floor(hours / 24)}d ago`;
+  return hours < 24 ? `synced ${hours}h ago` : `synced ${Math.floor(hours / 24)}d ago`;
 }
 
 export function formatDuration(seconds: number): string {

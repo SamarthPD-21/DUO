@@ -5,15 +5,12 @@ import { api } from "@/lib/client/api";
 import { todayISO } from "@/lib/client/date";
 import { useApi } from "@/lib/client/hooks/useApi";
 import { useMe } from "@/lib/client/hooks/useMe";
-import type { Dashboard, DayPlan, UserId } from "@/lib/types";
+import type { Cheer, Dashboard } from "@/lib/types";
+import { CheerList } from "@/components/shell/CheerList";
 import { ErrorNote, Skeleton } from "@/components/ui";
 import Heatmap from "./Heatmap";
 import { CheerComposer } from "./CheerComposer";
-import { DeadlineMiniList } from "./DeadlineMiniList";
-import { DsaComparison } from "./DsaComparison";
-import { MemberDay } from "./MemberDay";
 import { TeamOverview } from "./TeamOverview";
-import { TeamWall } from "./TeamWall";
 
 const REFRESH_MS = 60_000;
 
@@ -36,10 +33,10 @@ export default function DuoDashboard() {
   const me = useMe();
   const [date, setDate] = useState(() => todayISO());
   const dashboard = useApi<Dashboard>(`dashboard:${date}`, () => api.getDashboard(date));
-  const plans = useApi<Record<UserId, DayPlan>>(`day:${date}`, () => api.getDay(date));
+  const cheers = useApi<Cheer[]>("cheers", () => api.getCheers());
 
   const reloadDashboard = dashboard.reload;
-  const reloadPlans = plans.reload;
+  const reloadCheers = cheers.reload;
   const refresh = useCallback(() => {
     // Left open past midnight, the page moves on to the new day instead of polling yesterday.
     const today = todayISO();
@@ -48,8 +45,8 @@ export default function DuoDashboard() {
       return;
     }
     reloadDashboard();
-    reloadPlans();
-  }, [date, reloadDashboard, reloadPlans]);
+    reloadCheers();
+  }, [date, reloadDashboard, reloadCheers]);
   useVisibleRefresh(refresh);
 
   const data = dashboard.data;
@@ -63,60 +60,40 @@ export default function DuoDashboard() {
       <div className="space-y-6" aria-busy="true" aria-live="polite">
         <p className="sr-only">Loading team stats</p>
         <Skeleton className="h-36 w-full rounded-2xl" />
-        <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
-          <Skeleton className="h-72 w-full rounded-2xl" />
-          <Skeleton className="h-72 w-full rounded-2xl" />
-        </div>
+        <Skeleton className="h-40 w-full rounded-2xl" />
       </div>
     );
   }
 
-  const progress = (id: UserId) => {
-    const today = data.members[id].today;
-    const dsaTotal = Math.max(0, today.dsaTarget);
-    const dsaDone = Math.min(Math.max(0, today.dsaSolved), dsaTotal);
-    return {
-      done: today.tasksDone + today.goalsDone + dsaDone,
-      total: today.tasksTotal + today.goalsTotal + dsaTotal,
-    };
-  };
-
   return (
-    <div className="space-y-12">
-      <TeamWall progress={{ samu: progress("samu"), sansu: progress("sansu") }} />
-
-      <div className="grid grid-cols-1 gap-10 md:grid-cols-2">
-        <MemberDay member={data.members.samu} plan={plans.data?.samu ?? null} />
-        <MemberDay member={data.members.sansu} plan={plans.data?.sansu ?? null} />
+    <div className="space-y-8">
+      <div className="grid min-w-0 grid-cols-1 gap-8 lg:grid-cols-2">
+        <CheerComposer partnerName={me.partner.nickname} />
+        <section aria-labelledby="cheer-history-heading" className="min-w-0">
+          <h2 id="cheer-history-heading" className="mb-2 font-display text-lg font-semibold">Cheers</h2>
+          <div className="border-y border-line">
+            {cheers.error && !cheers.data ? (
+              <ErrorNote message={cheers.error} onRetry={cheers.reload} />
+            ) : (
+              <CheerList cheers={cheers.data ?? []} />
+            )}
+          </div>
+        </section>
       </div>
-
-      <DsaComparison date={date} />
 
       <TeamOverview team={data.team} />
 
       <section aria-labelledby="heatmap-heading">
-        <h2 id="heatmap-heading" className="font-display text-lg font-semibold">The last 12 weeks</h2>
-        <p className="mb-4 text-sm text-muted">Each square is a day, split between the two of you.</p>
-        <Heatmap days={data.team.heatmap} />
+        <details className="group">
+          <summary className="inline-flex min-h-11 cursor-pointer list-none items-center gap-2 font-display text-lg font-semibold text-chalk">
+            <span id="heatmap-heading">Activity history</span>
+            <span aria-hidden="true" className="text-sm text-muted group-open:rotate-90">›</span>
+          </summary>
+          <div className="mt-3">
+            <Heatmap days={data.team.heatmap} />
+          </div>
+        </details>
       </section>
-
-      <div className="grid min-w-0 grid-cols-1 gap-12 lg:grid-cols-12">
-        <div className="min-w-0 space-y-12 lg:col-span-7">
-          <CheerComposer partnerName={me.partner.nickname} />
-          <figure>
-            <blockquote
-              className="font-display text-2xl leading-snug font-semibold text-chalk sm:text-3xl"
-              style={{ fontVariationSettings: '"wdth" 90' }}
-            >
-              {data.quote.text}
-            </blockquote>
-            <figcaption className="mt-3 text-sm text-faint">{data.quote.author}</figcaption>
-          </figure>
-        </div>
-        <div className="min-w-0 lg:col-span-5">
-          <DeadlineMiniList deadlines={data.deadlines} />
-        </div>
-      </div>
     </div>
   );
 }

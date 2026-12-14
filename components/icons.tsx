@@ -100,15 +100,6 @@ export function SparklesIcon(props: IconProps) {
   );
 }
 
-export function TargetIcon(props: IconProps) {
-  return (
-    <Icon {...props}>
-      <circle cx="12" cy="12" r="8" />
-      <circle cx="12" cy="12" r="4" />
-      <circle cx="12" cy="12" r="1" />
-    </Icon>
-  );
-}
 
 export function CalendarIcon(props: IconProps) {
   return (
@@ -119,14 +110,6 @@ export function CalendarIcon(props: IconProps) {
   );
 }
 
-export function ClockIcon(props: IconProps) {
-  return (
-    <Icon {...props}>
-      <circle cx="12" cy="12" r="9" />
-      <path d="M12 7v5l3 2" />
-    </Icon>
-  );
-}
 
 export function LogOutIcon(props: IconProps) {
   return (
@@ -179,14 +162,6 @@ export function StopIcon(props: IconProps) {
   );
 }
 
-export function SunIcon(props: IconProps) {
-  return (
-    <Icon {...props}>
-      <circle cx="12" cy="12" r="4" />
-      <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
-    </Icon>
-  );
-}
 
 export function UsersIcon(props: IconProps) {
   return (
@@ -199,22 +174,7 @@ export function UsersIcon(props: IconProps) {
   );
 }
 
-export function BookIcon(props: IconProps) {
-  return (
-    <Icon {...props}>
-      <path d="M4 19.5V5a2 2 0 0 1 2-2h13v15H6.5A2.5 2.5 0 0 0 4 20.5 2.5 2.5 0 0 0 6.5 23H19v-5" />
-    </Icon>
-  );
-}
 
-export function NoteIcon(props: IconProps) {
-  return (
-    <Icon {...props}>
-      <path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z" />
-      <path d="M14 3v6h6M8 13h8M8 17h5" />
-    </Icon>
-  );
-}
 
 export function PinIcon(props: IconProps) {
   return (
@@ -242,13 +202,6 @@ export function BricksIcon(props: IconProps) {
   );
 }
 
-export function GripIcon(props: IconProps) {
-  return (
-    <Icon {...props}>
-      <path d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01" strokeWidth={3} />
-    </Icon>
-  );
-}
 
 export function CodeIcon(props: IconProps) {
   return (
@@ -263,6 +216,16 @@ export function KeyIcon(props: IconProps) {
     <Icon {...props}>
       <circle cx="7.5" cy="15.5" r="4.5" />
       <path d="m10.7 12.3 9.8-9.8M17 6l3 3M14.5 8.5l2 2" />
+    </Icon>
+  );
+}
+
+export function ExternalLinkIcon({ size = 14, ...props }: IconProps) {
+  return (
+    <Icon size={size} {...props}>
+      <path d="M14 4h6v6" />
+      <path d="M20 4 11 13" />
+      <path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" />
     </Icon>
   );
 }

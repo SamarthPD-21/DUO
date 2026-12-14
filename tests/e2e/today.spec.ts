@@ -47,6 +47,8 @@ test.describe("Today", () => {
 
     await today.openPane("Evening");
     const wins = uniqueTitle("Finished the DBMS assignment");
+    const more = sansuPage.getByRole("button", { name: "More", exact: true });
+    await more.click();
     await sansuPage.getByLabel("Focused hours").fill("5.5");
     await sansuPage.getByLabel("Wins today").fill(wins);
     const saved = sansuPage.waitForResponse((r) => r.url().includes("/api/checkins/") && r.request().method() === "PUT");

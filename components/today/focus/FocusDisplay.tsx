@@ -2,9 +2,8 @@
 
 import { motion } from "motion/react";
 import { formatClock } from "@/lib/client/date";
-import { useMe } from "@/lib/client/hooks/useMe";
 import { springs } from "@/lib/client/motion";
-import { cn, MEMBERS } from "@/lib/client/theme";
+import { cn } from "@/lib/client/theme";
 import type { FocusTimerController } from "@/lib/client/hooks/useFocusTimer";
 
 const RADIUS = 92;
@@ -12,25 +11,11 @@ const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
 
 const PRESETS = [25, 50, 90];
 
-export function FocusDisplay({
-  controller,
-  custom,
-  customError,
-  onCustomChange,
-  onApplyCustom,
-}: {
-  controller: FocusTimerController;
-  custom: string;
-  customError: string | null;
-  onCustomChange: (value: string) => void;
-  onApplyCustom: () => void;
-}) {
+export function FocusDisplay({ controller, color }: { controller: FocusTimerController; color: string }) {
   const { status, durationSec, remainingSec, progress } = controller;
   const canEdit = status === "idle";
   const statusLabel =
     status === "running" ? "Focusing" : status === "paused" ? "Paused" : "Ready";
-
-  const color = MEMBERS[useMe().id].accent;
 
   return (
     <div>
@@ -42,7 +27,7 @@ export function FocusDisplay({
             : "Focus timer ready."}
       </p>
 
-      <div className="relative mx-auto aspect-square w-full max-w-[15rem]">
+      <div className="relative mx-auto aspect-square w-full max-w-[14rem]">
         <svg viewBox="0 0 200 200" className="size-full -rotate-90" aria-hidden="true">
           <circle cx="100" cy="100" r={RADIUS} fill="none" stroke="#232838" strokeWidth="8" />
           <motion.circle
@@ -83,43 +68,14 @@ export function FocusDisplay({
               "chip",
               durationSec === minutes * 60 && "chip-active",
             )}
-            onClick={() => {
-              onCustomChange(String(minutes));
-              controller.setDurationMinutes(minutes);
-            }}
+            onClick={() => controller.setDurationMinutes(minutes)}
             aria-pressed={durationSec === minutes * 60}
             disabled={!canEdit}
           >
             {minutes}m
           </button>
         ))}
-        <div className="flex items-center gap-1.5">
-          <input
-            type="number"
-            min={1}
-            max={240}
-            value={custom}
-            onChange={(event) => onCustomChange(event.target.value)}
-            aria-label="Custom focus minutes"
-            aria-invalid={customError ? true : undefined}
-            className="field tabular w-16 px-2 py-1.5 text-center text-xs"
-            disabled={!canEdit}
-          />
-          <button
-            type="button"
-            className="btn-ghost min-h-9 px-3 py-1.5 text-xs"
-            onClick={onApplyCustom}
-            disabled={!canEdit}
-          >
-            Set
-          </button>
-        </div>
       </div>
-      {customError ? (
-        <p role="alert" className="mt-2 text-center text-xs text-danger">
-          {customError}
-        </p>
-      ) : null}
     </div>
   );
 }

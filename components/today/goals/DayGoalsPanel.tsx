@@ -7,12 +7,13 @@ import { errorMessage } from "@/lib/client/hooks/useApi";
 import { motionTokens, springs } from "@/lib/client/motion";
 import { cn, MEMBERS } from "@/lib/client/theme";
 import type { DayGoal, DayPlan, Me, UserId } from "@/lib/types";
-import { PlusIcon, TrashIcon } from "@/components/icons";
+import { PlusIcon, XIcon } from "@/components/icons";
 import { useToast } from "@/components/providers/ToastProvider";
 import { ErrorNote } from "@/components/ui";
 import { TickBox } from "@/components/ui/TickBox";
 
-export const MAX_DAY_GOALS = 8;
+/** Three goals that matter; the rest belongs in tasks. */
+const MAX_DAY_GOALS = 3;
 
 type Plans = Record<UserId, DayPlan>;
 
@@ -143,7 +144,7 @@ export function DayGoalsPanel({
   return (
     <section aria-labelledby="day-goals-heading">
       <div className="mb-2 flex items-baseline justify-between gap-3">
-        <h2 id="day-goals-heading" className="font-display text-lg font-semibold">Goals for today</h2>
+        <h2 id="day-goals-heading" className="font-display text-lg font-semibold">Goals</h2>
         {goals.length > 0 ? (
           <span className="tabular text-sm text-faint">{doneCount}/{goals.length}</span>
         ) : null}
@@ -159,7 +160,7 @@ export function DayGoalsPanel({
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, transition: { duration: motionTokens.duration.fast } }}
               transition={springs.snappy}
-              className="flex items-center gap-1"
+              className="flex min-h-12 items-center gap-1"
             >
               <TickBox
                 id={`day-goal-${goal.id}`}
@@ -180,47 +181,41 @@ export function DayGoalsPanel({
               </label>
               <button
                 type="button"
-                className="btn-icon text-faint hover:text-danger"
+                className="btn-icon text-faint/70 hover:text-danger"
                 aria-label={`Delete goal "${goal.title}"`}
                 onClick={() => void remove(goal)}
               >
-                <TrashIcon size={16} />
+                <XIcon size={15} />
               </button>
             </motion.li>
           ))}
         </AnimatePresence>
-        <li>
-          <form onSubmit={add} className="flex items-center gap-1">
-            <span className="inline-flex size-11 shrink-0 items-center justify-center text-faint" aria-hidden="true">
-              <PlusIcon size={18} />
-            </span>
-            <label htmlFor="new-day-goal" className="sr-only">New goal for today</label>
-            <input
-              id="new-day-goal"
-              ref={inputRef}
-              value={title}
-              onChange={(event) => setTitle(event.target.value)}
-              maxLength={120}
-              readOnly={full}
-              aria-disabled={full || undefined}
-              aria-describedby={full ? "day-goals-full" : undefined}
-              placeholder={full ? "No room for more goals today" : "Add a goal for today"}
-              className="min-w-0 flex-1 rounded-md bg-transparent px-1 py-3 text-[0.95rem] text-chalk placeholder:text-faint focus-visible:outline-2 focus-visible:outline-team"
-              data-testid="day-goal-input"
-            />
-            {title.trim() && !full ? (
-              <button type="submit" className="btn-ghost min-h-11 px-3 text-xs" disabled={adding}>
-                Add
-              </button>
-            ) : null}
-          </form>
-        </li>
+        {!full ? (
+          <li>
+            <form onSubmit={add} className="flex items-center gap-1">
+              <span className="inline-flex size-11 shrink-0 items-center justify-center text-faint" aria-hidden="true">
+                <PlusIcon size={18} />
+              </span>
+              <label htmlFor="new-day-goal" className="sr-only">New goal</label>
+              <input
+                id="new-day-goal"
+                ref={inputRef}
+                value={title}
+                onChange={(event) => setTitle(event.target.value)}
+                maxLength={120}
+                placeholder="Add a goal"
+                className="min-w-0 flex-1 rounded-md bg-transparent px-1 py-3 text-[0.95rem] text-chalk placeholder:text-faint focus-visible:outline-2 focus-visible:outline-team"
+                data-testid="day-goal-input"
+              />
+              {title.trim() ? (
+                <button type="submit" className="btn-ghost min-h-11 px-3 text-xs" disabled={adding}>
+                  Add
+                </button>
+              ) : null}
+            </form>
+          </li>
+        ) : null}
       </ul>
-      {full ? (
-        <p id="day-goals-full" className="mt-2 text-sm text-faint">
-          That&apos;s {MAX_DAY_GOALS} goals. Finish some before adding more.
-        </p>
-      ) : null}
       {error ? (
         <div className="mt-2"><ErrorNote message={error} onDismiss={() => setError(null)} /></div>
       ) : null}

@@ -35,6 +35,7 @@ test.describe("regressions", () => {
     await samuPage.clock.install();
     const today = new TodayPage(samuPage);
     await today.goto();
+    await today.openPane("Focus");
     await samuPage.getByRole("button", { name: /^25/ }).click();
     await today.focusStart.click();
 
@@ -56,7 +57,9 @@ test.describe("regressions", () => {
 
     const today = new TodayPage(samuPage);
     await today.goto();
-    await samuPage.getByRole("button", { name: `Delete "${title}"` }).click();
+    await samuPage.getByRole("button", { name: `Edit "${title}"`, exact: true }).click();
+    const editSheet = samuPage.getByRole("dialog", { name: "Edit task" });
+    await editSheet.getByRole("button", { name: `Delete "${title}"`, exact: true }).click();
     const undo = samuPage.getByRole("button", { name: "Undo" });
     await expect(undo).toBeVisible();
 

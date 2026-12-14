@@ -1,11 +1,6 @@
-import type { Metadata } from "next";
-import SharedPage from "@/components/shared/SharedPage";
+import { redirect } from "next/navigation";
 
-export const metadata: Metadata = {
-  title: "Shared",
-  description: "Classes and notes that belong to both of you.",
-};
-
+// Classes and notes now live in the Plan page.
 export default function Page() {
-  return <SharedPage />;
+  redirect("/plan#classes");
 }

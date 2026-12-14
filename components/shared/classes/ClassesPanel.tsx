@@ -11,7 +11,7 @@ import { ConfirmDialog, ErrorNote, Skeleton } from "@/components/ui";
 import { Sheet } from "@/components/ui/Sheet";
 import { ClassForm } from "./ClassForm";
 import { ClassRow } from "./ClassRow";
-import { liveMarker, nowMinutes, sortSlots, todayWeekday, WEEKDAYS } from "./schedule";
+import { liveMarker, nowMinutes, sortSlots, todayWeekday, weekRuns } from "./schedule";
 
 type Editing = { mode: "new"; weekday: number } | { mode: "edit"; slot: ClassSlot } | null;
 
@@ -30,7 +30,7 @@ function useMinuteClock() {
   return now;
 }
 
-export function ClassesPanel() {
+export function ClassesPanel({ adding, onAddingChange }: { adding: boolean; onAddingChange: (adding: boolean) => void }) {
   const me = useMe();
   const { showToast } = useToast();
   const classes = useApi<ClassSlot[]>("classes", () => api.listClasses());
@@ -44,6 +44,7 @@ export function ClassesPanel() {
   const list = sortSlots(classes.data ?? []);
   const today = list.filter((slot) => slot.weekday === weekday);
   const marker = now === null ? null : liveMarker(today, now);
+  const activeEditing = editing ?? (adding ? { mode: "new" as const, weekday } : null);
 
   async function save(input: ClassInput) {
     if (editing?.mode === "edit") {
@@ -54,6 +55,7 @@ export function ClassesPanel() {
       showToast("Class added.");
     }
     setEditing(null);
+    onAddingChange(false);
     classes.reload();
   }
 
@@ -74,9 +76,8 @@ export function ClassesPanel() {
   const open = (slot: ClassSlot) => setEditing({ mode: "edit", slot });
 
   return (
-    <div className="space-y-8">
-      <div className="flex items-center justify-between gap-3">
-        <p className="text-sm text-muted">Both timetables in one place, so you know when the other is free.</p>
+    <div className="space-y-6">
+      <div className="flex justify-end">
         <button
           ref={addButton}
           type="button"
@@ -99,7 +100,7 @@ export function ClassesPanel() {
         <ErrorNote message={classes.error} onRetry={classes.reload} />
       ) : list.length === 0 ? (
         <div className="border-y border-line py-10 text-center">
-          <p className="text-sm text-soft">No classes yet. Add your timetable once and it repeats every week.</p>
+          <p className="text-sm text-soft">No classes yet. Add one and it repeats every week.</p>
           <button
             type="button"
             className="btn-ghost mt-4"
@@ -132,59 +133,50 @@ export function ClassesPanel() {
 
           <section aria-labelledby="classes-week">
             <h2 id="classes-week" className="mb-2 font-display text-lg font-semibold">This week</h2>
-            <div className="divide-y divide-line border-y border-line lg:grid lg:grid-cols-7 lg:gap-2 lg:divide-y-0 lg:border-0">
-              {WEEKDAYS.map((day) => {
-                const slots = list.filter((slot) => slot.weekday === day.value);
-                return (
-                  <div key={day.value} className="py-3 lg:min-h-32 lg:rounded-xl lg:border lg:border-line lg:p-2">
-                    <div className="flex items-center justify-between">
-                      <h3 className={day.value === weekday ? "text-sm font-semibold text-chalk" : "text-sm text-muted"}>
-                        <span className="lg:hidden">{day.long}</span>
-                        <span className="hidden lg:inline">{day.short}</span>
-                      </h3>
-                      <button
-                        type="button"
-                        className="btn-icon size-9 text-faint"
-                        aria-label={`Add a class on ${day.long}`}
-                        onClick={() => setEditing({ mode: "new", weekday: day.value })}
-                      >
-                        <PlusIcon size={15} />
-                      </button>
-                    </div>
-                    {slots.length === 0 ? (
-                      <p className="text-xs text-faint lg:hidden">Free</p>
-                    ) : (
-                      <ul className="lg:space-y-1">
-                        {slots.map((slot) => (
-                          <ClassRow key={slot.id} slot={slot} onOpen={open} compact />
-                        ))}
-                      </ul>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
+            <ul className="divide-y divide-line border-y border-line">
+              {weekRuns(list).map((run) =>
+                run.kind === "free" ? (
+                  <li key={`free-${run.from.value}`} className="py-3 text-sm text-faint">
+                    {run.from.value === run.to.value ? run.from.long : `${run.from.short}-${run.to.short}`} free
+                  </li>
+                ) : (
+                  <li key={run.day.value} className="py-3">
+                    <h3 className={run.day.value === weekday ? "text-sm font-semibold text-chalk" : "text-sm text-muted"}>
+                      {run.day.long}
+                    </h3>
+                    <ul>
+                      {run.slots.map((slot) => (
+                        <ClassRow key={slot.id} slot={slot} onOpen={open} compact />
+                      ))}
+                    </ul>
+                  </li>
+                ),
+              )}
+            </ul>
           </section>
         </>
       )}
 
       <Sheet
-        open={editing !== null}
-        title={editing?.mode === "edit" ? "Edit class" : "New class"}
-        onClose={() => setEditing(null)}
+        open={activeEditing !== null}
+        title={activeEditing?.mode === "edit" ? "Edit class" : "New class"}
+        onClose={() => {
+          setEditing(null);
+          onAddingChange(false);
+        }}
       >
-        {editing ? (
+        {activeEditing ? (
           <ClassForm
-            key={editing.mode === "edit" ? `edit-${editing.slot.id}` : `new-${editing.weekday}`}
-            initial={editing.mode === "edit" ? editing.slot : null}
-            defaultWeekday={editing.mode === "new" ? editing.weekday : weekday}
+            key={activeEditing.mode === "edit" ? `edit-${activeEditing.slot.id}` : `new-${activeEditing.weekday}`}
+            initial={activeEditing.mode === "edit" ? activeEditing.slot : null}
+            defaultWeekday={activeEditing.mode === "new" ? activeEditing.weekday : weekday}
             defaultWho={me.id}
-            submitLabel={editing.mode === "edit" ? "Save" : "Add class"}
+            submitLabel={activeEditing.mode === "edit" ? "Save" : "Add class"}
             onSubmit={save}
             onDelete={
-              editing.mode === "edit"
+              activeEditing.mode === "edit"
                 ? () => {
-                    const slot = editing.slot;
+                    const slot = activeEditing.slot;
                     setEditing(null);
                     setConfirming(slot);
                   }

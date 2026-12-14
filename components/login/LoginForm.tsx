@@ -16,6 +16,7 @@ const BRICKS = [
 export function LoginForm() {
   const router = useRouter();
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const reduce = useReducedMotion();
@@ -76,21 +77,42 @@ export function LoginForm() {
             <label htmlFor="password" className="field-label">
               Password
             </label>
-            <input
-              id="password"
-              name="password"
-              type="password"
-              autoComplete="current-password"
-              autoFocus
-              required
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-              aria-describedby={error ? "login-error" : "login-hint"}
-              data-testid="login-password"
-              className="field h-12 text-base"
-            />
-            <p id="login-hint" className="mt-2 text-xs text-faint">
-              Your own password opens your own side.
+            <div className="relative">
+              <input
+                id="password"
+                name="password"
+                type={showPassword ? "text" : "password"}
+                autoComplete="current-password"
+                autoFocus
+                required
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+                aria-describedby={error ? "login-error" : "login-hint"}
+                data-testid="login-password"
+                className="field h-12 pr-12 text-base"
+              />
+              <button
+                type="button"
+                className="btn-icon absolute right-1 top-1/2 -translate-y-1/2 text-muted hover:text-chalk"
+                aria-label={showPassword ? "Hide password" : "Show password"}
+                aria-pressed={showPassword}
+                onClick={() => setShowPassword((value) => !value)}
+              >
+                {showPassword ? (
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M10.7 6.3A11 11 0 0 1 12 6c6.5 0 10 6 10 6a16 16 0 0 1-3.8 4.3M9.9 9.9A2.7 2.7 0 0 0 12 14.7c.8 0 1.6-.4 2.1-1M6.2 6.2C2.9 8.2 2 12 2 12s3.5 6 10 6c1.6 0 3-.3 4.2-.8" />
+                    <path d="m3 3 18 18" />
+                  </svg>
+                ) : (
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6Z" />
+                    <circle cx="12" cy="12" r="2.7" />
+                  </svg>
+                )}
+              </button>
+            </div>
+            <p id="login-hint" className="mt-2 text-[0.8125rem] text-muted">
+              Your password identifies you as Samu or Sansu.
             </p>
 
             {error ? (
@@ -109,7 +131,7 @@ export function LoginForm() {
               data-testid="login-submit"
               className="btn-primary mt-6 h-12 w-full text-base"
             >
-              {busy ? "Opening" : "Open"}
+              {busy ? "Signing in" : "Sign in"}
             </button>
           </form>
         </motion.div>

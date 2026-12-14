@@ -7,16 +7,11 @@ import { cn } from "@/lib/client/theme";
 import { SendIcon } from "@/components/icons";
 import { ErrorNote, StatusNote } from "@/components/ui";
 
-const QUICK_CHEERS = [
-  "Proud of you",
-  "One more pomodoro?",
-  "We're doing this together",
-  "Saw your progress. Let's go",
-  "Rest is part of the plan too",
-];
+const PRESETS = ["Proud of you", "One more problem?", "We have got this"];
 
 export function CheerComposer({ partnerName }: { partnerName: string }) {
   const [message, setMessage] = useState("");
+  const [custom, setCustom] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const send = useAsyncAction();
 
@@ -27,48 +22,64 @@ export function CheerComposer({ partnerName }: { partnerName: string }) {
     await send.run(async () => {
       await api.sendCheer(trimmed);
       setMessage("");
-      setNotice(`Sent. ${partnerName} will see it under the bell.`);
+      setCustom(false);
+      setNotice("Sent.");
     });
   }
+
+  const showTextarea = custom || (message.length > 0 && !PRESETS.includes(message));
 
   return (
     <section aria-labelledby="cheer-heading">
       <h2 id="cheer-heading" className="font-display text-lg font-semibold">Send {partnerName} a cheer</h2>
-      <p className="mb-4 text-sm text-muted">Specific beats generic. Say what you noticed.</p>
-
-      <div className="flex flex-wrap gap-2">
-        {QUICK_CHEERS.map((cheer) => (
+      <div className="mt-3 flex flex-wrap gap-2">
+        {PRESETS.map((cheer) => (
           <button
             key={cheer}
             type="button"
-            className={cn("chip", message === cheer && "chip-active")}
+            className={cn("chip min-h-11", message === cheer && "chip-active")}
             aria-pressed={message === cheer}
-            onClick={() => setMessage(cheer)}
+            onClick={() => {
+              setMessage(cheer);
+              setCustom(false);
+              setNotice(null);
+            }}
           >
             {cheer}
           </button>
         ))}
+        <button
+          type="button"
+          className={cn("chip min-h-11", showTextarea && "chip-active")}
+          aria-pressed={showTextarea}
+          aria-controls="cheer-custom"
+          onClick={() => setCustom((open) => !open)}
+        >
+          Write your own
+        </button>
       </div>
 
-      <div className="mt-3">
-        <label htmlFor="cheer-message" className="sr-only">
-          Cheer message
-        </label>
-        <textarea
-          id="cheer-message"
-          rows={3}
-          maxLength={280}
-          value={message}
-          onChange={(event) => {
-            setMessage(event.target.value);
-            setNotice(null);
-          }}
-          placeholder={`Tell ${partnerName} what you noticed today`}
-          className="field resize-y"
-          data-testid="cheer-textarea"
-        />
-        <p className="tabular mt-1.5 text-right text-xs text-faint">{message.length}/280</p>
-      </div>
+      {showTextarea ? (
+        <div id="cheer-custom" className="mt-3">
+          <label htmlFor="cheer-message" className="sr-only">
+            Cheer message
+          </label>
+          <textarea
+            id="cheer-message"
+            rows={3}
+            maxLength={280}
+            value={message}
+            onChange={(event) => {
+              setMessage(event.target.value);
+              setNotice(null);
+            }}
+            placeholder={`Tell ${partnerName} what you noticed today`}
+            className="field resize-y"
+            data-testid="cheer-textarea"
+          />
+          <p className="tabular mt-1.5 text-right text-xs text-muted">{message.length}/280</p>
+        </div>
+      ) : null}
 
       {send.error ? (
         <div className="mt-3">
@@ -88,7 +99,7 @@ export function CheerComposer({ partnerName }: { partnerName: string }) {
           data-testid="cheer-send"
         >
           <SendIcon size={15} />
-          {send.pending ? "Sending" : "Send cheer"}
+          {send.pending ? "Sending" : "Send"}
         </button>
       </div>
     </section>

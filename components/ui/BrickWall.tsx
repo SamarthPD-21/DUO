@@ -34,14 +34,16 @@ export function BrickWall({
 }) {
   const reduce = useReducedMotion();
   const rows = rowsFor(total);
-  const height = size === "lg" ? "h-5 sm:h-6" : "h-2.5";
+  const height = size === "lg" ? "h-4 sm:h-[1.125rem]" : "h-2.5";
   const gap = size === "lg" ? "gap-1.5" : "gap-1";
+  const complete = total > 0 && done >= total;
+  const fill = complete ? "var(--color-team)" : color;
 
   if (total === 0) {
     return (
       <div aria-hidden="true" className={cn("flex", gap, className)}>
         {Array.from({ length: 5 }, (_, i) => (
-          <span key={i} className={cn("flex-1 rounded-[5px] border border-dashed border-line-control", height)} />
+          <span key={i} className={cn("flex-1 rounded-[5px] bg-ink-700/70", height)} />
         ))}
       </div>
     );
@@ -58,13 +60,15 @@ export function BrickWall({
             return (
               <span
                 key={position}
-                className={cn("relative flex-1 overflow-hidden rounded-[5px] bg-ink-700 ring-1 ring-inset ring-line-control/60", height)}
+                className={cn("relative flex-1 overflow-hidden rounded-[5px] bg-ink-700/80", height)}
               >
                 <motion.span
                   className="absolute inset-0 rounded-[5px]"
-                  style={{ backgroundColor: color, transformOrigin: "50% 100%" }}
+                  style={{ backgroundColor: fill, transformOrigin: "50% 100%" }}
                   initial={false}
-                  animate={lit ? { opacity: 1, scaleY: 1, y: 0 } : { opacity: 0, scaleY: reduce ? 1 : 0.4, y: reduce ? 0 : 6 }}
+                  animate={lit
+                    ? { opacity: 1, scaleY: 1, y: 0 }
+                    : { opacity: 0, scaleY: reduce ? 1 : 0.35, y: reduce ? 0 : 5 }}
                   transition={reduce ? { duration: 0 } : springs.bouncy}
                 />
               </span>

@@ -37,10 +37,10 @@ export class TodayPage {
     await expect(this.myProgress).toHaveAttribute("data-ready", "true");
   }
 
-  /** On phones the Focus and Evening sections sit behind tabs. */
-  async openPane(name: "Plan" | "Focus" | "Evening"): Promise<void> {
-    const tab = this.page.getByRole("tab", { name });
-    if (await tab.isVisible()) await tab.click();
+  async openPane(name: "Focus" | "Evening"): Promise<void> {
+    await this.page
+      .getByTestId(name === "Focus" ? "focus-open" : "checkin-open")
+      .click();
   }
 
   /** Checkboxes are named by their visible title; ticked or not is their checked state. */

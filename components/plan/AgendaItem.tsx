@@ -1,12 +1,12 @@
 "use client";
 
 import { motion } from "motion/react";
-import { TrashIcon } from "@/components/icons";
+import { ExternalLinkIcon, TrashIcon } from "@/components/icons";
 import { TickBox } from "@/components/ui/TickBox";
 import { springs } from "@/lib/client/motion";
 import { cn, whoTone } from "@/lib/client/theme";
 import type { PlanItem } from "@/lib/types";
-import { ExternalLinkIcon } from "./icons";
+import { formatClock } from "@/components/dsa/format";
 import { ITEM_KIND_LABEL } from "./planUtils";
 
 export function AgendaItem({
@@ -26,7 +26,7 @@ export function AgendaItem({
 }) {
   const tone = whoTone(item.who);
   const tickId = `plan-item-${item.kind}-${item.id}`;
-  const time = item.start ? `${item.start}${item.end ? `–${item.end}` : ""}` : "All day";
+  const time = item.start ? `${formatClock(item.start)}${item.end ? `–${formatClock(item.end)}` : ""}` : "All day";
   const meta = [ITEM_KIND_LABEL[item.kind], tone.label, trackName].filter(Boolean).join(" · ");
 
   return (
@@ -61,10 +61,13 @@ export function AgendaItem({
               href={item.url}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex max-w-full items-center gap-1.5 text-[0.95rem] font-medium text-chalk underline decoration-line-strong underline-offset-4 hover:decoration-chalk"
+              className={cn(
+                "inline-flex max-w-full items-start gap-1.5 text-[0.95rem] font-medium text-chalk underline decoration-line-strong underline-offset-4 hover:decoration-chalk",
+                item.kind === "contest" ? "line-clamp-2" : "",
+              )}
             >
-              <span className="truncate">{item.title}</span>
-              <ExternalLinkIcon className="shrink-0 text-faint" />
+              <span className={cn("min-w-0", item.kind === "contest" ? "line-clamp-2" : "truncate")}>{item.title}</span>
+              <ExternalLinkIcon className="mt-0.5 shrink-0 text-faint" />
               <span className="sr-only">(opens in a new tab)</span>
             </a>
           ) : (

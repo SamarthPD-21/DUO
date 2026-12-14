@@ -3,8 +3,7 @@ import { test, expect, uniqueTitle } from "./fixtures";
 test.describe("Shared space", () => {
   test("a class added by one person shows up for the other", async ({ samuPage, sansuApi }) => {
     const title = uniqueTitle("DBMS lecture");
-    await samuPage.goto("/shared");
-    await samuPage.getByRole("tab", { name: "Classes" }).click();
+    await samuPage.goto("/plan#classes");
     await samuPage.getByTestId("class-add").first().click();
 
     const sheet = samuPage.getByRole("dialog");

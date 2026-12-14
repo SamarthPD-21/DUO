@@ -45,3 +45,20 @@ export function liveMarker(today: ClassSlot[], now: number): { id: number; kind:
   const next = today.find((slot) => toMinutes(slot.start) > now);
   return next ? { id: next.id, kind: "next" } : null;
 }
+
+export type WeekRun =
+  | { kind: "day"; day: (typeof WEEKDAYS)[number]; slots: ClassSlot[] }
+  | { kind: "free"; from: (typeof WEEKDAYS)[number]; to: (typeof WEEKDAYS)[number] };
+
+/** The week as day rows, with each run of class-free days folded into one "Thu-Sun free" line. */
+export function weekRuns(slots: ClassSlot[]): WeekRun[] {
+  const runs: WeekRun[] = [];
+  for (const day of WEEKDAYS) {
+    const daySlots = slots.filter((slot) => slot.weekday === day.value);
+    const last = runs[runs.length - 1];
+    if (daySlots.length > 0) runs.push({ kind: "day", day, slots: daySlots });
+    else if (last?.kind === "free") last.to = day;
+    else runs.push({ kind: "free", from: day, to: day });
+  }
+  return runs;
+}

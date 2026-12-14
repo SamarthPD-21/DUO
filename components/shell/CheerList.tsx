@@ -7,9 +7,6 @@ export function CheerList({ cheers }: { cheers: Cheer[] }) {
     return (
       <div className="px-4 py-8 text-center">
         <p className="text-sm font-medium text-chalk">No cheers yet</p>
-        <p className="mt-1 text-xs text-muted">
-          Send the first one from the Us page. It costs nothing and it lands.
-        </p>
       </div>
     );
   }

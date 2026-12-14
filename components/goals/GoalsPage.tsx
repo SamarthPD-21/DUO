@@ -18,12 +18,10 @@ import { groupGoals } from "./goalGroups";
 
 type View = "mine" | "partner";
 
-/** `embedded` renders the heading as a section title, for when Goals sits inside the Plan page. */
-export default function GoalsPage({ embedded = false }: { embedded?: boolean } = {}) {
-  const Heading = embedded ? "h2" : "h1";
+/** The long-term goals list. It sits inside the Plan page, whose tab already names it. */
+export default function GoalsPage({ adding, onAddingChange }: { adding: boolean; onAddingChange: (adding: boolean) => void }) {
   const me = useMe();
   const [view, setView] = useState<View>("mine");
-  const [adding, setAdding] = useState(false);
   const [focusGoalId, setFocusGoalId] = useState<number | null>(null);
   const addGoalRef = useRef<HTMLButtonElement>(null);
 
@@ -60,23 +58,8 @@ export default function GoalsPage({ embedded = false }: { embedded?: boolean } =
   ];
 
   return (
-    <div className="min-w-0 space-y-8">
-      <header className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
-        <div className="min-w-0">
-          <Heading
-            className={cn(
-              "font-display font-extrabold text-chalk",
-              embedded ? "text-2xl" : "text-4xl sm:text-5xl",
-            )}
-            style={{ fontVariationSettings: '"wdth" 80' }}
-          >
-            Goals
-          </Heading>
-          <p className="mt-2 max-w-xl text-sm text-muted">
-            The long game: GSoC, LFX, Kaggle, exams. Each milestone is a brick in it.
-          </p>
-        </div>
-
+    <div className="min-w-0 space-y-6">
+      <header className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-2">
           <LayoutGroup id="goal-view">
             <div className="inline-flex rounded-xl border border-line p-1" role="group" aria-label="Whose goals to show">
@@ -100,7 +83,7 @@ export default function GoalsPage({ embedded = false }: { embedded?: boolean } =
             </div>
           </LayoutGroup>
           {view === "mine" ? (
-            <button ref={addGoalRef} type="button" className="btn-primary" onClick={() => setAdding(true)}>
+            <button ref={addGoalRef} type="button" className="btn-primary"             onClick={() => onAddingChange(true)}>
               <PlusIcon size={16} />
               New goal
             </button>
@@ -132,18 +115,18 @@ export default function GoalsPage({ embedded = false }: { embedded?: boolean } =
           </p>
           <p className="mx-auto mt-1 max-w-sm text-sm text-muted">
             {view === "mine"
-              ? "Pick something big enough to scare you a little, then break it into three milestones."
+              ? "Break it into three milestones."
               : "When they add one, it shows up here."}
           </p>
           {view === "mine" ? (
-            <button type="button" className="btn-primary mt-5" onClick={() => setAdding(true)}>
+            <button type="button" className="btn-primary mt-5" onClick={() => onAddingChange(true)}>
               <PlusIcon size={16} />
               Add your first goal
             </button>
           ) : null}
         </div>
       ) : (
-        <div className="space-y-12">
+        <div className="space-y-8">
           {groups.map((group) => (
             <section key={group.key} aria-labelledby={`goal-group-${group.key}`} className="min-w-0">
               <h2 id={`goal-group-${group.key}`} className="mb-4 flex items-center gap-2 text-sm font-medium text-muted">
@@ -170,11 +153,11 @@ export default function GoalsPage({ embedded = false }: { embedded?: boolean } =
         </div>
       )}
 
-      <Sheet open={adding} title="New goal" onClose={() => setAdding(false)}>
+      <Sheet open={adding} title="New goal" onClose={() => onAddingChange(false)}>
         <AddGoalForm
           tracks={trackList}
           onCreated={() => {
-            setAdding(false);
+            onAddingChange(false);
             goals.reload();
           }}
         />

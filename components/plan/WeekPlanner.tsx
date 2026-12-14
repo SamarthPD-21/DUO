@@ -1,7 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
-import { PlusIcon } from "@/components/icons";
+import { useMemo, useState } from "react";
 import { ConfirmDialog, ErrorNote, Skeleton } from "@/components/ui";
 import { Sheet } from "@/components/ui/Sheet";
 import { useToast } from "@/components/providers/ToastProvider";
@@ -12,6 +11,7 @@ import { useMe } from "@/lib/client/hooks/useMe";
 import type { PlanDay, PlanItem, TimeBlockInput, Track } from "@/lib/types";
 import { Agenda } from "./Agenda";
 import { BlockForm } from "./BlockForm";
+import { NextDeadline } from "./NextDeadline";
 import { blockId, weekDates, weekStart } from "./planUtils";
 import { WeekStrip } from "./WeekStrip";
 
@@ -22,15 +22,22 @@ function patchItem(days: PlanDay[], id: string, patch: Partial<PlanItem>): PlanD
   }));
 }
 
-export function WeekPlanner() {
+/** The week view. The page header owns the add button, so `adding` lives with the caller. */
+export function WeekPlanner({
+  adding,
+  onAddingChange,
+  onOpenDeadlines,
+}: {
+  adding: boolean;
+  onAddingChange: (adding: boolean) => void;
+  onOpenDeadlines: () => void;
+}) {
   const me = useMe();
   const { showToast } = useToast();
   const today = todayISO();
   const [selected, setSelected] = useState(today);
-  const [adding, setAdding] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<PlanItem | null>(null);
-  const addRef = useRef<HTMLButtonElement>(null);
 
   const start = weekStart(selected);
   const dates = useMemo(() => weekDates(start), [start]);
@@ -76,7 +83,6 @@ export function WeekPlanner() {
     updateDays((list) => list.map((day) => ({ ...day, items: day.items.filter((entry) => entry !== item) })));
     try {
       await api.deleteBlock(id);
-      window.requestAnimationFrame(() => addRef.current?.focus());
     } catch (caught) {
       showToast(errorMessage(caught));
       plan.reload();
@@ -85,23 +91,13 @@ export function WeekPlanner() {
 
   async function createBlock(input: TimeBlockInput) {
     await api.createBlock(input);
-    setAdding(false);
+    onAddingChange(false);
     setSelected(input.date);
     plan.reload();
   }
 
   return (
-    <section aria-labelledby="plan-week-title" className="min-w-0 space-y-5">
-      <div className="flex items-center justify-between gap-3">
-        <h2 id="plan-week-title" className="font-display text-2xl font-extrabold text-chalk" style={{ fontVariationSettings: '"wdth" 80' }}>
-          Week
-        </h2>
-        <button ref={addRef} type="button" className="btn-primary" onClick={() => setAdding(true)} data-testid="block-add">
-          <PlusIcon size={16} />
-          Add block
-        </button>
-      </div>
-
+    <section aria-label="Week" className="min-w-0 space-y-5">
       <WeekStrip
         start={start}
         dates={dates}
@@ -129,11 +125,13 @@ export function WeekPlanner() {
           trackNames={trackNames}
           onToggle={toggle}
           onDelete={setDeleting}
-          onAdd={() => setAdding(true)}
+          onAdd={() => onAddingChange(true)}
         />
       )}
 
-      <Sheet open={adding} title="New time block" onClose={() => setAdding(false)}>
+      <NextDeadline onOpen={onOpenDeadlines} />
+
+      <Sheet open={adding} title="New time block" onClose={() => onAddingChange(false)}>
         <BlockForm key={selected} defaultDate={selected} tracks={tracks.data ?? []} onSubmit={createBlock} />
       </Sheet>
 
