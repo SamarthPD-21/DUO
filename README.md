@@ -33,6 +33,7 @@ only. Running `npm run setup` again resets both and signs everyone out.
 | `npm run reset-password samu` | Forgot a password: set a new one for one person (`samu` or `sansu`) |
 | `npm run unlock` | Clear the lockout |
 | `npm run backup` | Copy the database to `data/backups/` (safe while the app is running) |
+| `npm run check-dsa [samu\|sansu] [YYYY-MM-DD] [--json]` | Check Codeforces, LeetCode and app-recorded CodeChef submissions for a day |
 | `npm test` | Unit and integration tests (Node test runner) |
 | `npm run test:e2e` | End-to-end tests in a real browser against a production build (Playwright) |
 | `npm run lint` | ESLint |

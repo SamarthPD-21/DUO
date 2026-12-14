@@ -10,7 +10,7 @@ test("fresh database migrates through schema and seed versions", () => {
   const version = db.prepare("PRAGMA user_version").get() as {
     user_version: number;
   };
-  assert.equal(Number(version.user_version), 5);
+  assert.equal(Number(version.user_version), 6);
   assert.equal(Number((db.prepare("SELECT COUNT(*) AS n FROM tracks").get() as { n: number }).n), 8);
   applyMigrations(db);
   assert.equal(Number((db.prepare("SELECT COUNT(*) AS n FROM tracks").get() as { n: number }).n), 8);
@@ -118,7 +118,7 @@ test("legacy version zero database preserves user rows through rebuild", () => {
   const version = db.prepare("PRAGMA user_version").get() as {
     user_version: number;
   };
-  assert.equal(Number(version.user_version), 5);
+  assert.equal(Number(version.user_version), 6);
   db.close();
 });
 
@@ -268,7 +268,7 @@ test("a database already at version 2 without integrity checks is rebuilt with t
   applyMigrations(db);
 
   const version = db.prepare("PRAGMA user_version").get() as { user_version: number };
-  assert.equal(Number(version.user_version), 5);
+  assert.equal(Number(version.user_version), 6);
   // Old rows survive, including dates outside the range the API accepts today.
   const task = db.prepare("SELECT title, date FROM tasks WHERE id=2").get() as { title: string; date: string };
   assert.deepEqual({ ...task }, { title: "Planned long ago", date: "2019-12-30" });
@@ -292,7 +292,7 @@ test("an up-to-date database is not rebuilt again", () => {
   const after = db.prepare("SELECT COUNT(*) AS n FROM tracks").get() as { n: number };
   assert.equal(Number(after.n), Number(before.n));
   const version = db.prepare("PRAGMA user_version").get() as { user_version: number };
-  assert.equal(Number(version.user_version), 5);
+  assert.equal(Number(version.user_version), 6);
   db.close();
 });
 
@@ -311,7 +311,7 @@ test("a version 3 database gains the new tables without rebuilding the old ones"
 
   applyMigrations(db);
   assert.equal(markerExists(), true, "existing tables were rebuilt");
-  assert.equal(Number((db.prepare("PRAGMA user_version").get() as { user_version: number }).user_version), 5);
+  assert.equal(Number((db.prepare("PRAGMA user_version").get() as { user_version: number }).user_version), 6);
   assert.ok(db.prepare("SELECT 1 FROM sqlite_master WHERE name='day_goals'").get());
 
   // A later integrity check must also see the upgraded tables as current.
@@ -344,7 +344,7 @@ test("the v4 to v5 migration preserves existing tables and adds v5 tables identi
   applyMigrations(db);
 
   const version = db.prepare("PRAGMA user_version").get() as { user_version: number };
-  assert.equal(Number(version.user_version), 5);
+  assert.equal(Number(version.user_version), 6);
   assert.equal(
     (db.prepare("SELECT title FROM tasks WHERE date='2026-12-01'").get() as { title: string }).title,
     "Kept during v5",
@@ -375,5 +375,16 @@ test("the v4 to v5 migration preserves existing tables and adds v5 tables identi
     assert.equal(migratedSql.replace(/\s+/g, " ").trim(), freshSql.replace(/\s+/g, " ").trim());
   }
   fresh.close();
+  db.close();
+});
+
+test("a database that ran version 4 without the date indexes gets them", () => {
+  const db = new DatabaseSync(":memory:");
+  applyMigrations(db);
+  db.exec("DROP INDEX day_goals_date; DROP INDEX day_plans_date; PRAGMA user_version=5");
+  applyMigrations(db);
+  const names = (db.prepare("SELECT name FROM sqlite_master WHERE type='index'").all() as Array<{ name: string }>)
+    .map((row) => row.name);
+  assert.ok(names.includes("day_goals_date") && names.includes("day_plans_date"));
   db.close();
 });

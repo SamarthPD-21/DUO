@@ -11,6 +11,7 @@
     "reset-password": "node scripts/reset-password.mjs",
     "unlock": "node scripts/unlock.mjs",
     "backup": "node scripts/backup.mjs",
+    "check-dsa": "node --import ./scripts/ts-resolver.mjs scripts/check-dsa.ts",
     "test": "node --import ./scripts/ts-resolver.mjs --test tests/unit/",
     "test:e2e": "playwright test"
   },

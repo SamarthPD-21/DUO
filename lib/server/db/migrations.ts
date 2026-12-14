@@ -627,6 +627,16 @@ const MIGRATIONS: readonly Migration[] = [
       db.exec(v5Schema);
     },
   },
+  // Databases that ran version 4 before its date indexes were added get them here.
+  {
+    version: 6,
+    up: (db) => {
+      db.exec(`
+        CREATE INDEX IF NOT EXISTS day_goals_date ON day_goals(date);
+        CREATE INDEX IF NOT EXISTS day_plans_date ON day_plans(date);
+      `);
+    },
+  },
 ];
 
 function currentVersion(db: DatabaseSync): number {
