@@ -50,10 +50,15 @@ Running `npm run setup` again changes the passwords and signs out every open ses
   finishing them all wins the day. Also the focus timer and the evening check-in (tabs on a phone).
 - **Us** — both walls stacked into one, each other's mission and goals (read-only), team level & XP, shared streak,
   12-week heatmap, cheers.
-- **Shared** — things that belong to both of you: class timetables (with what's on now and next), shared notes
-  (edits never silently overwrite each other) and deadlines. The seeded GSoC 2027 / LFX dates are *estimates* —
+- **Shared** — class timetables (with what's on now and next) and shared notes
+  (edits never silently overwrite each other). The seeded GSoC 2027 / LFX dates are *estimates* —
   check the official timelines and edit them.
-- **Goals** — long-term goals with milestones per track; peek at your partner's (read-only).
+- **DSA** — add your LeetCode, Codeforces and CodeChef handles and the day's problem target fills itself from
+  your accepted solves (refreshed every 20 minutes, or on demand). Ratings and tiers, a team DSA streak,
+  upcoming contests from all three judges with an "I'm in" toggle, a problem log with topic coverage and a
+  revision queue (each problem comes back after 3, 7 and 21 days).
+- **Plan** — one week for both of you: your time blocks, classes, contests and deadlines in a single agenda,
+  plus long-term goals per program (GSoC, LFX, courses) and the deadlines list.
 
 On a phone, use the browser's "Add to Home screen" for a full-screen app. Animations follow your system's
 reduced-motion setting.

@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 
-// Deadlines now live in the shared space.
+// Deadlines now live in the Plan page.
 export default function Page() {
-  redirect("/shared#deadlines");
+  redirect("/plan#deadlines");
 }

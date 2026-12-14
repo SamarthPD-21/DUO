@@ -136,6 +136,7 @@ export function DayHero({
   partner,
   partnerMission,
   ready,
+  dsa,
 }: {
   me: Me;
   date: string;
@@ -146,6 +147,7 @@ export function DayHero({
   partner: Progress;
   partnerMission: string;
   ready: boolean;
+  dsa: { solved: number; target: number } | null;
 }) {
   const own = MEMBERS[me.id];
   const other = MEMBERS[me.partner.id];
@@ -192,6 +194,16 @@ export function DayHero({
           />
         </div>
         <BrickWall done={mine.done} total={mine.total} color={own.accent} />
+        {dsa && dsa.target > 0 ? (
+          <Link
+            href="/dsa"
+            data-testid="today-dsa-link"
+            className="mt-2 inline-flex min-h-11 items-center gap-1 rounded-lg text-sm text-muted transition-colors duration-150 hover:text-chalk"
+          >
+            DSA: {Math.min(dsa.solved, dsa.target)} of {dsa.target} today
+            <ChevronRightIcon size={14} />
+          </Link>
+        ) : null}
       </div>
 
       <Link

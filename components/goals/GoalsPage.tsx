@@ -18,7 +18,9 @@ import { groupGoals } from "./goalGroups";
 
 type View = "mine" | "partner";
 
-export default function GoalsPage() {
+/** `embedded` renders the heading as a section title, for when Goals sits inside the Plan page. */
+export default function GoalsPage({ embedded = false }: { embedded?: boolean } = {}) {
+  const Heading = embedded ? "h2" : "h1";
   const me = useMe();
   const [view, setView] = useState<View>("mine");
   const [adding, setAdding] = useState(false);
@@ -61,12 +63,15 @@ export default function GoalsPage() {
     <div className="min-w-0 space-y-8">
       <header className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
         <div className="min-w-0">
-          <h1
-            className="font-display text-4xl font-extrabold text-chalk sm:text-5xl"
+          <Heading
+            className={cn(
+              "font-display font-extrabold text-chalk",
+              embedded ? "text-2xl" : "text-4xl sm:text-5xl",
+            )}
             style={{ fontVariationSettings: '"wdth" 80' }}
           >
             Goals
-          </h1>
+          </Heading>
           <p className="mt-2 max-w-xl text-sm text-muted">
             The long game: GSoC, LFX, Kaggle, exams. Each milestone is a brick in it.
           </p>

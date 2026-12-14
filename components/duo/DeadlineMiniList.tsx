@@ -7,7 +7,7 @@ export function DeadlineMiniList({ deadlines }: { deadlines: Deadline[] }) {
     <section aria-labelledby="deadlines-heading">
       <div className="flex items-baseline justify-between gap-3">
         <h2 id="deadlines-heading" className="font-display text-lg font-semibold">Coming up</h2>
-        <Link href="/shared" className="inline-flex min-h-10 items-center text-sm text-muted hover:text-chalk">
+        <Link href="/plan#deadlines" className="inline-flex min-h-11 items-center text-sm text-muted hover:text-chalk">
           All deadlines
         </Link>
       </div>

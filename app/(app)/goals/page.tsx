@@ -1,11 +1,6 @@
-import type { Metadata } from "next";
-import GoalsPage from "@/components/goals/GoalsPage";
+import { redirect } from "next/navigation";
 
-export const metadata: Metadata = {
-  title: "Goals",
-  description: "Long-game goals and milestones for Samu and Sansu.",
-};
-
+// Goals now live in the Plan page.
 export default function Page() {
-  return <GoalsPage />;
+  redirect("/plan#goals");
 }

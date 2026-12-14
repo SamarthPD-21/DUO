@@ -132,7 +132,7 @@ export default function Shell({
             aria-label="Main"
             className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-ink-950/95 pb-[var(--safe-bottom)] backdrop-blur-md lg:hidden"
           >
-            <div className="mx-auto grid h-[var(--tabbar-h)] max-w-md grid-cols-4 px-2">
+            <div className="mx-auto grid h-[var(--tabbar-h)] max-w-md grid-cols-5 px-1">
               {NAV.map((item) => {
                 const active = isActive(pathname, item.href);
                 return (
@@ -149,7 +149,7 @@ export default function Shell({
                     {active ? (
                       <motion.span
                         layoutId="tab-active"
-                        className="absolute inset-x-3 top-1.5 bottom-1.5 rounded-2xl bg-surface-2"
+                        className="absolute inset-x-1.5 top-1.5 bottom-1.5 rounded-2xl bg-surface-2"
                         transition={springs.snappy}
                       />
                     ) : null}

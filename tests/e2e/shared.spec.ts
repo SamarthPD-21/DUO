@@ -42,8 +42,8 @@ test.describe("Shared space", () => {
     expect(conflict.note.body).toBe("Paging, TLB");
   });
 
-  test("the old deadlines address opens the shared space", async ({ samuPage }) => {
+  test("the old deadlines address opens the plan", async ({ samuPage }) => {
     await samuPage.goto("/deadlines");
-    await expect(samuPage).toHaveURL(/\/shared/);
+    await expect(samuPage).toHaveURL(/\/plan/);
   });
 });

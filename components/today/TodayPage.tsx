@@ -20,6 +20,13 @@ import TasksPanel from "./tasks/TasksPanel";
 import FocusTimer from "./focus/FocusTimer";
 import CheckinForm from "./CheckinForm";
 
+/** The daily DSA target counts as bricks: one per problem, filled by solves up to the target. */
+function dsaBricks(today: { dsaSolved: number; dsaTarget: number } | undefined) {
+  if (!today) return { done: 0, total: 0 };
+  const total = Math.max(0, today.dsaTarget);
+  return { done: Math.min(Math.max(0, today.dsaSolved), total), total };
+}
+
 const PANES = [
   { key: "plan", label: "Plan" },
   { key: "focus", label: "Focus" },
@@ -45,17 +52,22 @@ export default function TodayPage() {
   const plans = day.plans.data;
   const ownGoals = useMemo(() => plans?.[me.id].goals ?? [], [plans, me.id]);
 
+  // Problems can only be solved up to today, so a future day's wall holds only what was planned for it.
+  const members = date <= todayISO() ? day.dashboard.data?.members : undefined;
+  const ownDsa = dsaBricks(members?.[me.id].today);
+  const partnerToday = members?.[me.partner.id].today;
+  const partnerDsa = dsaBricks(partnerToday);
   const mine = {
-    done: taskList.filter((task) => task.done).length + ownGoals.filter((goal) => goal.done).length,
-    total: taskList.length + ownGoals.length,
+    done: taskList.filter((task) => task.done).length + ownGoals.filter((goal) => goal.done).length + ownDsa.done,
+    total: taskList.length + ownGoals.length + ownDsa.total,
   };
-  const partnerToday = day.dashboard.data?.members[me.partner.id].today;
   const partnerGoals = plans?.[me.partner.id].goals ?? [];
   const partner = {
-    done: (partnerToday?.tasksDone ?? 0) + partnerGoals.filter((goal) => goal.done).length,
-    total: (partnerToday?.tasksTotal ?? 0) + partnerGoals.length,
+    done: (partnerToday?.tasksDone ?? 0) + partnerGoals.filter((goal) => goal.done).length + partnerDsa.done,
+    total: (partnerToday?.tasksTotal ?? 0) + partnerGoals.length + partnerDsa.total,
   };
-  const ready = day.tasks.data !== null && plans !== null;
+  // The dashboard carries the DSA bricks, so the wall only counts as ready once it has loaded too.
+  const ready = day.tasks.data !== null && plans !== null && (day.dashboard.data !== null || day.dashboard.error !== null);
 
   const { wonAt, dismissWin } = useDayCelebration({
     userId: me.id, date, done: mine.done, total: mine.total, confirmed,
@@ -93,6 +105,7 @@ export default function TodayPage() {
           partner={partner}
           partnerMission={plans?.[me.partner.id].mission ?? ""}
           ready={ready}
+          dsa={members ? { solved: members[me.id].today.dsaSolved, target: members[me.id].today.dsaTarget } : null}
         />
 
         {!desktop ? (

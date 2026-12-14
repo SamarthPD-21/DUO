@@ -249,3 +249,11 @@ export function GripIcon(props: IconProps) {
     </Icon>
   );
 }
+
+export function CodeIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="m8 8-4 4 4 4M16 8l4 4-4 4M13.5 6l-3 12" />
+    </Icon>
+  );
+}

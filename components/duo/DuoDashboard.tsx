@@ -10,6 +10,7 @@ import { ErrorNote, Skeleton } from "@/components/ui";
 import Heatmap from "./Heatmap";
 import { CheerComposer } from "./CheerComposer";
 import { DeadlineMiniList } from "./DeadlineMiniList";
+import { DsaComparison } from "./DsaComparison";
 import { MemberDay } from "./MemberDay";
 import { TeamOverview } from "./TeamOverview";
 import { TeamWall } from "./TeamWall";
@@ -72,7 +73,12 @@ export default function DuoDashboard() {
 
   const progress = (id: UserId) => {
     const today = data.members[id].today;
-    return { done: today.tasksDone + today.goalsDone, total: today.tasksTotal + today.goalsTotal };
+    const dsaTotal = Math.max(0, today.dsaTarget);
+    const dsaDone = Math.min(Math.max(0, today.dsaSolved), dsaTotal);
+    return {
+      done: today.tasksDone + today.goalsDone + dsaDone,
+      total: today.tasksTotal + today.goalsTotal + dsaTotal,
+    };
   };
 
   return (
@@ -83,6 +89,8 @@ export default function DuoDashboard() {
         <MemberDay member={data.members.samu} plan={plans.data?.samu ?? null} />
         <MemberDay member={data.members.sansu} plan={plans.data?.sansu ?? null} />
       </div>
+
+      <DsaComparison date={date} />
 
       <TeamOverview team={data.team} />
 

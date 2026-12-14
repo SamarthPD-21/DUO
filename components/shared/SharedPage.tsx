@@ -3,14 +3,12 @@
 import { LayoutGroup } from "motion/react";
 import { useEffect, useState } from "react";
 import { panelId, TabList, tabId } from "@/components/ui/Tabs";
-import { DeadlinesPanel } from "@/components/deadlines/DeadlinesPanel";
 import { ClassesPanel } from "./classes/ClassesPanel";
 import { NotesPanel } from "./notes/NotesPanel";
 
 const TABS = [
   { key: "classes", label: "Classes" },
   { key: "notes", label: "Notes" },
-  { key: "deadlines", label: "Deadlines" },
 ] as const;
 type Tab = (typeof TABS)[number]["key"];
 
@@ -20,7 +18,7 @@ function isTab(value: string | null): value is Tab {
   return TABS.some((tab) => tab.key === value);
 }
 
-/** The tab named in the URL hash wins (old /deadlines links land there), then the last one used. */
+/** The tab named in the URL hash wins , then the last one used. */
 function initialTab(): Tab | null {
   const hash = window.location.hash.slice(1);
   if (isTab(hash)) return hash;
@@ -58,7 +56,7 @@ export default function SharedPage() {
       <header>
         <h1 className="font-display text-3xl font-bold sm:text-4xl">Shared space</h1>
         <p className="mt-1.5 max-w-xl text-sm text-muted">
-          Things that belong to both of you: timetables, notes and the dates you are both racing.
+          Things that belong to both of you: timetables and notes. Deadlines live in Plan now.
         </p>
       </header>
 
@@ -84,10 +82,8 @@ export default function SharedPage() {
         >
           {item.key !== tab ? null : tab === "classes" ? (
             <ClassesPanel />
-          ) : tab === "notes" ? (
-            <NotesPanel />
           ) : (
-            <DeadlinesPanel />
+            <NotesPanel />
           )}
         </div>
       ))}
