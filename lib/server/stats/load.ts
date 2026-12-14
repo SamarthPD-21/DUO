@@ -7,12 +7,14 @@ import {
   MILESTONE_XP,
   TASK_XP,
 } from "../constants";
+import { listCountedDsaSolves } from "../dsa-solves";
 
 export interface ActivityRow {
   user_id: UserId;
   date: string;
   tasks_done: number;
   tasks_total: number;
+  dsa_solved: number;
   focus_minutes: number;
   checked_in: number;
   goals_done: number;
@@ -20,6 +22,7 @@ export interface ActivityRow {
 }
 
 export interface MissionRow { user_id: UserId; mission: string }
+export interface DsaTargetRow { user_id: UserId; daily_target: number }
 
 export interface XpRow {
   user_id: UserId;
@@ -52,6 +55,7 @@ export interface DashboardData {
   goals: GoalStatRow[];
   deadlines: DeadlineRow[];
   missions: MissionRow[];
+  dsaTargets: DsaTargetRow[];
 }
 
 export function loadDashboardData(weekStart: string, today: string): DashboardData {
@@ -61,6 +65,7 @@ export function loadDashboardData(weekStart: string, today: string): DashboardDa
     `SELECT user_id,date,
        SUM(tasks_done) tasks_done,
        SUM(tasks_total) tasks_total,
+       SUM(dsa_solved) dsa_solved,
        SUM(focus_minutes) focus_minutes,
        MAX(checked_in) checked_in,
        SUM(goals_done) goals_done,
@@ -69,6 +74,7 @@ export function loadDashboardData(weekStart: string, today: string): DashboardDa
        SELECT user_id,date,
          SUM(CASE WHEN done=1 THEN 1 ELSE 0 END) tasks_done,
          COUNT(*) tasks_total,
+         0 dsa_solved,
          0 focus_minutes,
          0 checked_in,
          0 goals_done,
@@ -76,21 +82,44 @@ export function loadDashboardData(weekStart: string, today: string): DashboardDa
        FROM tasks
        GROUP BY user_id,date
        UNION ALL
-       SELECT user_id,date,0,0,SUM(minutes),0,0,0
+       SELECT user_id,date,0,0,0,SUM(minutes),0,0,0
        FROM focus_sessions
        GROUP BY user_id,date
        UNION ALL
-       SELECT user_id,date,0,0,0,1,0,0
+       SELECT user_id,date,0,0,0,0,1,0,0
        FROM checkins
        GROUP BY user_id,date
        UNION ALL
-       SELECT user_id,date,0,0,0,0,
+       SELECT user_id,date,0,0,0,0,0,
          SUM(CASE WHEN done=1 THEN 1 ELSE 0 END),COUNT(*)
        FROM day_goals
        GROUP BY user_id,date
      )
      GROUP BY user_id,date`,
   );
+  const activityByDay = new Map(
+    activity.map((row) => [`${row.user_id}:${row.date}`, row]),
+  );
+  const countedDsaSolves = listCountedDsaSolves(today);
+  for (const solve of countedDsaSolves) {
+    const key = `${solve.user_id}:${solve.date}`;
+    let row = activityByDay.get(key);
+    if (!row) {
+      row = {
+        user_id: solve.user_id,
+        date: solve.date,
+        tasks_done: 0,
+        tasks_total: 0,
+        dsa_solved: 0,
+        focus_minutes: 0,
+        checked_in: 0,
+        goals_done: 0,
+        goals_total: 0,
+      };
+      activityByDay.set(key, row);
+    }
+    row.dsa_solved++;
+  }
   const xp = all<XpRow>(
     db,
     `SELECT user_id,SUM(points) xp
@@ -121,6 +150,11 @@ export function loadDashboardData(weekStart: string, today: string): DashboardDa
      )
      GROUP BY user_id`,
   );
+  const xpByUser = new Map(xp.map((row) => [row.user_id, row.xp]));
+  for (const solve of countedDsaSolves) {
+    xpByUser.set(solve.user_id, (xpByUser.get(solve.user_id) ?? 0) + 5);
+  }
+  const countedXp = [...xpByUser.entries()].map(([user_id, xp]) => ({ user_id, xp }));
   const tracks = all<TrackStatRow>(
     db,
     `SELECT t.id,t.user_id,t.name,t.emoji,t.color,
@@ -164,5 +198,14 @@ export function loadDashboardData(weekStart: string, today: string): DashboardDa
     today,
   );
   const missions = all<MissionRow>(db, "SELECT user_id,mission FROM day_plans WHERE date=?", today);
-  return { activity, xp, tracks, goals, deadlines, missions };
+  const dsaTargets = all<DsaTargetRow>(db, "SELECT user_id,daily_target FROM dsa_settings");
+  return {
+    activity: [...activityByDay.values()],
+    xp: countedXp,
+    tracks,
+    goals,
+    deadlines,
+    missions,
+    dsaTargets,
+  };
 }

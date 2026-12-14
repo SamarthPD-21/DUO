@@ -9,12 +9,23 @@ import type {
   DayPlan,
   Deadline,
   FocusSession,
+  DsaOverview,
+  DsaSettingsInput,
+  JudgeHandle,
   Goal,
   Me,
   Milestone,
   Note,
   NoteInput,
+  ProblemEntry,
+  ProblemInput,
+  ProblemPatch,
   Task,
+  SetHandlesInput,
+  TimeBlock,
+  TimeBlockInput,
+  TimeBlockPatch,
+  PlanDay,
   Track,
   UserId,
 } from "@/lib/types";
@@ -354,5 +365,73 @@ export const api = {
 
   getDashboard(date: string) {
     return request<Dashboard>(`/api/dashboard${query({ date })}`);
+  },
+
+  getDsa(date?: string) {
+    return request<DsaOverview>(`/api/dsa${query({ date })}`);
+  },
+
+  refreshDsa() {
+    return request<DsaOverview>("/api/dsa/refresh", { method: "POST" });
+  },
+
+  setHandles(input: SetHandlesInput) {
+    return request<JudgeHandle[]>("/api/dsa/handles", { method: "PUT", body: input });
+  },
+
+  setDsaSettings(input: DsaSettingsInput) {
+    return request<{ dailyTarget: number }>("/api/dsa/settings", { method: "PUT", body: input });
+  },
+
+  listProblems(options: { due?: boolean; user?: "partner" } = {}) {
+    return request<ProblemEntry[]>(`/api/problems${query({
+      due: options.due ? "1" : undefined,
+      user: options.user,
+    })}`);
+  },
+
+  createProblem(input: ProblemInput) {
+    return request<ProblemEntry>("/api/problems", { method: "POST", body: input });
+  },
+
+  updateProblem(id: number, patch: Omit<ProblemPatch, "revise">) {
+    return request<ProblemEntry>(`/api/problems/${id}`, { method: "PATCH", body: patch });
+  },
+
+  reviseProblem(id: number, revise: "done" | "again") {
+    return request<ProblemEntry>(`/api/problems/${id}`, {
+      method: "PATCH",
+      body: { revise },
+    });
+  },
+
+  deleteProblem(id: number) {
+    return request<{ ok: true }>(`/api/problems/${id}`, { method: "DELETE" });
+  },
+
+  setContestPlan(id: string, going: boolean) {
+    return request<{ id: string; going: boolean }>(
+      `/api/contests/${encodeURIComponent(id)}/plan`,
+      { method: "PUT", body: { going } },
+    );
+  },
+
+  getPlan(from?: string, days?: number) {
+    return request<{ days: PlanDay[] }>(`/api/plan${query({
+      from,
+      days: days?.toString(),
+    })}`);
+  },
+
+  createBlock(input: TimeBlockInput) {
+    return request<TimeBlock>("/api/blocks", { method: "POST", body: input });
+  },
+
+  updateBlock(id: number, patch: TimeBlockPatch) {
+    return request<TimeBlock>(`/api/blocks/${id}`, { method: "PATCH", body: patch });
+  },
+
+  deleteBlock(id: number) {
+    return request<{ ok: true }>(`/api/blocks/${id}`, { method: "DELETE" });
   },
 };

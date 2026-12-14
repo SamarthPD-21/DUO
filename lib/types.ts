@@ -2,6 +2,7 @@
 // Keep shapes in sync with PLAN.md.
 
 export type UserId = "samu" | "sansu";
+export type Judge = "leetcode" | "codeforces" | "codechef";
 
 export interface TaskInput {
   date: string;
@@ -38,6 +39,138 @@ export interface DeadlineInput {
   who: UserId | "both";
   note?: string;
   isEstimate?: boolean;
+}
+export interface SetHandlesInput {
+  leetcode?: string;
+  codeforces?: string;
+  codechef?: string;
+}
+export interface DsaSettingsInput { dailyTarget: number }
+export interface ProblemInput {
+  title: string;
+  url: string;
+  platform: Judge | "other";
+  difficulty: "easy" | "medium" | "hard" | "unknown";
+  topics?: string[];
+  notes?: string;
+  solvedOn: string;
+}
+export interface ProblemPatch {
+  title?: string;
+  url?: string;
+  platform?: Judge | "other";
+  difficulty?: "easy" | "medium" | "hard" | "unknown";
+  topics?: string[];
+  notes?: string;
+  solvedOn?: string;
+  revise?: "done" | "again";
+}
+export interface ContestPlanInput { going: boolean }
+export interface TimeBlockInput {
+  date: string;
+  start: string;
+  end: string;
+  title: string;
+  trackId?: number | null;
+  kind: "focus" | "dsa" | "class" | "other";
+}
+export interface TimeBlockPatch {
+  date?: string;
+  start?: string;
+  end?: string;
+  title?: string;
+  trackId?: number | null;
+  kind?: "focus" | "dsa" | "class" | "other";
+  done?: boolean;
+}
+
+export interface JudgeStats {
+  platform: Judge;
+  handle: string;
+  ok: boolean;
+  error: string | null;
+  fetchedAt: number | null;
+  solved: number;
+  easy: number | null;
+  medium: number | null;
+  hard: number | null;
+  rating: number | null;
+  maxRating: number | null;
+  rankLabel: string | null;
+  contests: number | null;
+}
+export interface JudgeHandle { platform: Judge; handle: string; updatedAt: number }
+export interface SolvedProblem {
+  platform: Judge | "other";
+  title: string;
+  url: string | null;
+  difficulty: string | null;
+  solvedAt: number;
+}
+export interface DsaMember {
+  userId: UserId;
+  target: number;
+  solvedToday: number;
+  streak: number;
+  weekSolved: number;
+  judges: JudgeStats[];
+  today: SolvedProblem[];
+  last30: { date: string; solved: number }[];
+  dueRevisions: number;
+}
+export interface Contest {
+  id: string;
+  platform: Judge;
+  name: string;
+  url: string;
+  startsAt: number;
+  durationS: number;
+  going: UserId[];
+}
+export interface DsaOverview {
+  date: string;
+  me: DsaMember;
+  partner: DsaMember;
+  team: { streak: number; bestStreak: number; weekSolved: number; allTimeSolved: number };
+  contests: Contest[];
+}
+export interface ProblemEntry {
+  id: number;
+  userId: UserId;
+  title: string;
+  url: string;
+  platform: Judge | "other";
+  difficulty: "easy" | "medium" | "hard" | "unknown";
+  topics: string[];
+  notes: string;
+  solvedOn: string;
+  revisitStage: number;
+  revisitOn: string | null;
+  createdAt: number;
+}
+export interface PlanItem {
+  kind: "block" | "class" | "contest" | "deadline";
+  id: string;
+  title: string;
+  start?: string;
+  end?: string;
+  who: UserId | "both";
+  trackId?: number;
+  done?: boolean;
+  url?: string;
+}
+export interface PlanDay { date: string; items: PlanItem[] }
+export interface TimeBlock {
+  id: number;
+  userId: UserId;
+  date: string;
+  start: string;
+  end: string;
+  title: string;
+  trackId: number | null;
+  kind: "focus" | "dsa" | "class" | "other";
+  done: boolean;
+  createdAt: number;
 }
 
 export interface DayGoal {
@@ -159,7 +292,7 @@ export interface MemberStats {
   nickname: string;
   today: {
     tasksDone: number; tasksTotal: number; focusMinutes: number; checkedIn: boolean;
-    goalsDone: number; goalsTotal: number; mission: string;
+    goalsDone: number; goalsTotal: number; mission: string; dsaSolved: number; dsaTarget: number;
   };
   streak: number; // personal active-day streak
   weekFocusMinutes: number; // last 7 days incl. today

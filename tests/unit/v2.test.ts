@@ -83,7 +83,7 @@ test("a v3 database keeps existing data and adds all v4 tables", () => {
     assert.ok(found, `Expected ${table} table`);
   }
   const version = db.prepare("PRAGMA user_version").get() as { user_version: number };
-  assert.equal(Number(version.user_version), 4);
+  assert.equal(Number(version.user_version), 5);
   db.close();
 });
 
