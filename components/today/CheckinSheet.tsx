@@ -7,7 +7,14 @@ import { notifyDataChanged } from '@/lib/client/live'
 import { Sheet } from '@/components/ui/Sheet'
 import { changedFields } from '@/components/ui/changes'
 
-type Fields = { energy: string; mood: string; hours: string; wins: string; blockers: string; tomorrow: string }
+type Fields = {
+  energy: string
+  mood: string
+  hours: string
+  wins: string
+  blockers: string
+  tomorrow: string
+}
 
 function toFields(c: Checkin | null): Fields {
   return {
@@ -55,7 +62,12 @@ export function CheckinSheet({ day, open, onClose }: { day: Day; open: boolean; 
   )
 }
 
-function CheckinForm({ day, onClose, busy, setBusy }: { day: Day; onClose: () => void; busy: boolean; setBusy: (b: boolean) => void }) {
+function CheckinForm({ day, onClose, busy, setBusy }: {
+  day: Day
+  onClose: () => void
+  busy: boolean
+  setBusy: (b: boolean) => void
+}) {
   const remote = toFields(day.checkin)
   const [base, setBase] = useState(remote)
   const [fields, setFields] = useState(remote)
@@ -118,7 +130,15 @@ function CheckinForm({ day, onClose, busy, setBusy }: { day: Day; onClose: () =>
       <div className="grid grid-cols-3 gap-3 max-[420px]:grid-cols-1">
         <div>
           <label className="field-label" htmlFor="energy">Energy (1-5)</label>
-          <input id="energy" type="number" min={1} max={5} className="field" value={fields.energy} onChange={set('energy')} />
+          <input
+            id="energy"
+            type="number"
+            min={1}
+            max={5}
+            className="field"
+            value={fields.energy}
+            onChange={set('energy')}
+          />
         </div>
         <div>
           <label className="field-label" htmlFor="mood">Mood (1-5)</label>
@@ -126,7 +146,16 @@ function CheckinForm({ day, onClose, busy, setBusy }: { day: Day; onClose: () =>
         </div>
         <div>
           <label className="field-label" htmlFor="hours">Study hours</label>
-          <input id="hours" type="number" min={0} max={24} step="any" className="field" value={fields.hours} onChange={set('hours')} />
+          <input
+            id="hours"
+            type="number"
+            min={0}
+            max={24}
+            step="any"
+            className="field"
+            value={fields.hours}
+            onChange={set('hours')}
+          />
         </div>
       </div>
       {more ? (

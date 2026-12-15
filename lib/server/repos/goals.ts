@@ -10,7 +10,7 @@ type Row = {
   status: "active" | "done";
   created_at: number;
 };
-export function getGoal(user: U, id: number): Goal | null {
+function getGoal(user: U, id: number): Goal | null {
   const r = one<Row>(getDb(), "SELECT * FROM goals WHERE id=? AND user_id=?", id, user);
   return r ? goalMap(r) : null;
 }

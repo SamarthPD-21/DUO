@@ -28,7 +28,7 @@ export type PendingFocusSave = {
   note: string
 }
 
-export type PendingKind = 'timer' | 'manual'
+type PendingKind = 'timer' | 'manual'
 
 const KEY = 'duo.timer.v1'
 const PENDING_KEYS: Record<PendingKind, string> = {

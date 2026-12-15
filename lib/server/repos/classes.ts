@@ -29,7 +29,7 @@ function map(r: Row): Slot {
 export function listClasses(): Slot[] {
   return all<Row>(getDb(), "SELECT * FROM classes ORDER BY weekday,start_time,id").map(map);
 }
-export function getClass(id: number): Slot | null {
+function getClass(id: number): Slot | null {
   const r = one<Row>(getDb(), "SELECT * FROM classes WHERE id=?", id);
   return r ? map(r) : null;
 }

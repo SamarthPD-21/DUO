@@ -4,6 +4,9 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { api, ApiError } from '@/lib/client/api'
 
+const SHOW_TOGGLE =
+  'absolute right-2 top-1/2 -translate-y-1/2 min-h-[44px] px-2 text-[0.875rem] font-semibold text-pine underline'
+
 export function LoginForm({ lockMinutes }: { lockMinutes: number }) {
   const router = useRouter()
   const [password, setPassword] = useState('')
@@ -51,7 +54,7 @@ export function LoginForm({ lockMinutes }: { lockMinutes: number }) {
           />
           <button
             type="button"
-            className="absolute right-2 top-1/2 -translate-y-1/2 min-h-[44px] px-2 text-[0.875rem] font-semibold text-pine underline"
+            className={SHOW_TOGGLE}
             onClick={() => setShow(v => !v)}
             aria-pressed={show}
             aria-label={show ? 'Hide password' : 'Show password'}

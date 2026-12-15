@@ -3,7 +3,7 @@ import type { U, Count, Solve } from "../../types";
 import { safeUrl } from "../validate";
 import type { J } from "../../types";
 
-export function getTarget(user: U): number {
+function getTarget(user: U): number {
   const r = one<{ target: number }>(getDb(), "SELECT target FROM people WHERE id=?", user);
   return r?.target ?? 3;
 }

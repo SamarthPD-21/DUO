@@ -36,6 +36,8 @@ export type FocusTimerSnapshot = Status & {
 }
 
 const CLEAR: Status = { savingId: null, error: null, missingLink: false, conflict: false }
+const TIMER_CONFLICT = 'A different focus entry was already saved under this timer. '
+  + 'Your minutes are kept here: save them as a new entry or discard them.'
 const EMPTY: FocusTimerSnapshot = { ...CLEAR, timer: null, pending: null, volatile: false }
 
 let status: Status = CLEAR
@@ -156,7 +158,7 @@ async function send(payload: PendingFocusSave): Promise<boolean> {
   }
   if (!stillCurrent) return false
   if (result.kind === 'conflict') {
-    setStatus({ ...CLEAR, conflict: true, error: 'A different focus entry was already saved under this timer. Your minutes are kept here: save them as a new entry or discard them.' })
+    setStatus({ ...CLEAR, conflict: true, error: TIMER_CONFLICT })
   } else if (result.kind === 'missing') {
     setStatus({ savingId: null, missingLink: true, error: 'The linked task was deleted. Save without it?' })
   } else if (result.kind === 'rejected') {

@@ -24,32 +24,44 @@ export class ApiError extends Error {
   }
 }
 
+export type SettingsPatch = Partial<Record<J, string>> & { target?: number }
+
 type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
 
 type ReqOpts = { signal?: AbortSignal }
+
+function isFailure(payload: unknown, code: Failure['error']): boolean {
+  return Boolean(payload) && typeof payload === 'object' && (payload as { error?: string }).error === code
+}
 
 async function request<T>(path: string, method: Method = 'GET', body?: unknown, opts?: ReqOpts): Promise<T> {
   const headers: Record<string, string> = { 'x-duo': '1', Accept: 'application/json' }
   const owner = signedInOwner()
   if (owner) headers['x-duo-owner'] = owner
   const init: RequestInit = { method, headers, credentials: 'same-origin', cache: 'no-store', signal: opts?.signal }
-  if (body !== undefined) { headers['Content-Type'] = 'application/json'; init.body = JSON.stringify(body) }
+  if (body !== undefined) {
+    headers['Content-Type'] = 'application/json'
+    init.body = JSON.stringify(body)
+  }
   const res = await fetch(path, init)
   const text = await res.text()
   let payload: unknown = null
-  if (text) { try { payload = JSON.parse(text) } catch { payload = null } }
-  if (res.status === 401 && path !== '/api/login') {
-    if (typeof window !== 'undefined') {
-    const loginUrl = `${window.location.origin}/login`
-    window.location.replace(loginUrl)
+  if (text) {
+    try {
+      payload = JSON.parse(text)
+    } catch {
+      payload = null
+    }
   }
+  if (res.status === 401 && path !== '/api/login') {
+    if (typeof window !== 'undefined') window.location.replace(`${window.location.origin}/login`)
     throw new ApiError(401, { error: 'unauthorized' })
   }
-  if (res.status === 403 && payload && typeof payload === 'object' && (payload as { error?: string }).error === 'locked') {
+  if (res.status === 403 && isFailure(payload, 'locked')) {
     if (typeof window !== 'undefined') window.location.reload()
     throw new ApiError(403, { error: 'locked' })
   }
-  if (res.status === 409 && payload && typeof payload === 'object' && (payload as { error?: string }).error === 'switched') {
+  if (res.status === 409 && isFailure(payload, 'switched')) {
     ownerSwitched()
     throw new ApiError(409, { error: 'switched' })
   }
@@ -75,27 +87,33 @@ export const api = {
   me: (signal?: AbortSignal) => request<Me>('/api/me', 'GET', undefined, { signal }),
   day: (date: string, signal?: AbortSignal) => request<Day>(`/api/day${q({ date })}`, 'GET', undefined, { signal }),
   week: (from: string, signal?: AbortSignal) => request<Week>(`/api/week${q({ from })}`, 'GET', undefined, { signal }),
-  practice: (date: string, signal?: AbortSignal) => request<Practice>(`/api/practice${q({ date })}`, 'GET', undefined, { signal }),
+  practice: (date: string, signal?: AbortSignal) =>
+    request<Practice>(`/api/practice${q({ date })}`, 'GET', undefined, { signal }),
   tracks: (signal?: AbortSignal) => request<Track[]>('/api/tracks', 'GET', undefined, { signal }),
   createTrack: (name: string) => request<Track>('/api/tracks', 'POST', { name }),
   renameTrack: (id: number, name: string) => request<Track>(`/api/tracks/${id}`, 'PATCH', { name }),
-  setIntention: (date: string, mission: string) => request<Ok>(`/api/intentions/${encodeURIComponent(date)}`, 'PUT', { mission }),
+  setIntention: (date: string, mission: string) =>
+    request<Ok>(`/api/intentions/${encodeURIComponent(date)}`, 'PUT', { mission }),
   createTask: (input: TaskIn) => request<Task>('/api/tasks', 'POST', input),
-  updateTask: (id: number, patch: Partial<TaskIn & { done: boolean }>) => request<TaskResult>(`/api/tasks/${id}`, 'PATCH', patch),
+  updateTask: (id: number, patch: Partial<TaskIn & { done: boolean }>) =>
+    request<TaskResult>(`/api/tasks/${id}`, 'PATCH', patch),
   deleteTask: (id: number) => request<Ok>(`/api/tasks/${id}`, 'DELETE'),
   createFocus: (input: FocusIn) => request<Focus>('/api/focus', 'POST', input),
   deleteFocus: (id: number) => request<Ok>(`/api/focus/${id}`, 'DELETE'),
-  saveCheckin: (date: string, input: Checkin) => request<Checkin>(`/api/checkins/${encodeURIComponent(date)}`, 'PUT', input),
-  patchCheckin: (date: string, patch: Partial<Checkin>) => request<Checkin>(`/api/checkins/${encodeURIComponent(date)}`, 'PATCH', patch),
-  cheers: (before?: number, signal?: AbortSignal) => request<Page<Cheer>>(`/api/cheers${q({ before })}`, 'GET', undefined, { signal }),
+  patchCheckin: (date: string, patch: Partial<Checkin>) =>
+    request<Checkin>(`/api/checkins/${encodeURIComponent(date)}`, 'PATCH', patch),
+  cheers: (before?: number, signal?: AbortSignal) =>
+    request<Page<Cheer>>(`/api/cheers${q({ before })}`, 'GET', undefined, { signal }),
   sendCheer: (message: string) => request<Cheer>('/api/cheers', 'POST', { message }),
   markCheerSeen: (id: number) => request<Ok>(`/api/cheers/${id}/seen`, 'PUT', {}),
   goals: (signal?: AbortSignal) => request<Goal[]>('/api/goals', 'GET', undefined, { signal }),
   createGoal: (input: GoalIn) => request<Goal>('/api/goals', 'POST', input),
   updateGoal: (id: number, patch: Partial<GoalIn>) => request<Goal>(`/api/goals/${id}`, 'PATCH', patch),
   deleteGoal: (id: number) => request<Ok>(`/api/goals/${id}`, 'DELETE'),
-  createMilestone: (goalId: number, title: string) => request<Step>(`/api/goals/${goalId}/milestones`, 'POST', { title }),
-  updateMilestone: (id: number, patch: { title?: string; done?: boolean }) => request<Step>(`/api/milestones/${id}`, 'PATCH', patch),
+  createMilestone: (goalId: number, title: string) =>
+    request<Step>(`/api/goals/${goalId}/milestones`, 'POST', { title }),
+  updateMilestone: (id: number, patch: { title?: string; done?: boolean }) =>
+    request<Step>(`/api/milestones/${id}`, 'PATCH', patch),
   deleteMilestone: (id: number) => request<Ok>(`/api/milestones/${id}`, 'DELETE'),
   deadlines: (signal?: AbortSignal) => request<Deadline[]>('/api/deadlines', 'GET', undefined, { signal }),
   createDeadline: (input: DeadlineIn) => request<Deadline>('/api/deadlines', 'POST', input),
@@ -106,19 +124,27 @@ export const api = {
   updateClass: (id: number, patch: Partial<ClassIn>) => request<Slot>(`/api/classes/${id}`, 'PATCH', patch),
   deleteClass: (id: number) => request<Ok>(`/api/classes/${id}`, 'DELETE'),
   createBlock: (input: BlockIn) => request<Block>('/api/blocks', 'POST', input),
-  updateBlock: (id: number, patch: Partial<BlockIn & { done: boolean }>) => request<Block>(`/api/blocks/${id}`, 'PATCH', patch),
+  updateBlock: (id: number, patch: Partial<BlockIn & { done: boolean }>) =>
+    request<Block>(`/api/blocks/${id}`, 'PATCH', patch),
   deleteBlock: (id: number) => request<Ok>(`/api/blocks/${id}`, 'DELETE'),
   notes: (signal?: AbortSignal) => request<Note[]>('/api/notes', 'GET', undefined, { signal }),
   createNote: (input: NoteIn) => request<Note>('/api/notes', 'POST', input),
-  updateNote: (id: number, version: number, patch: Partial<NoteIn>) => request<Note>(`/api/notes/${id}`, 'PATCH', { version, ...patch }),
+  updateNote: (id: number, version: number, patch: Partial<NoteIn>) =>
+    request<Note>(`/api/notes/${id}`, 'PATCH', { version, ...patch }),
   deleteNote: (id: number, version: number) => request<Ok>(`/api/notes/${id}${q({ version })}`, 'DELETE'),
-  setHandles: (patch: Partial<Record<J, string>>) => request<Stats[]>('/api/handles', 'PUT', patch),
-  setTarget: (target: number) => request<{ target: number }>('/api/target', 'PUT', { target }),
+  /**
+   * Saves changed handles and the daily target in one request. The server validates every field
+   * before writing, so either all of it is saved or none of it is.
+   */
+  saveSettings: (patch: SettingsPatch) => request<Stats[]>('/api/handles', 'PUT', patch),
   sync: (force: boolean) => request<Ok>('/api/sync', 'POST', { force }),
-  problems: (before?: number, signal?: AbortSignal) => request<Page<Problem>>(`/api/problems${q({ before })}`, 'GET', undefined, { signal }),
+  problems: (before?: number, signal?: AbortSignal) =>
+    request<Page<Problem>>(`/api/problems${q({ before })}`, 'GET', undefined, { signal }),
   createProblem: (input: ProblemIn) => request<Problem>('/api/problems', 'POST', input),
   updateProblem: (id: number, patch: Partial<ProblemIn>) => request<Problem>(`/api/problems/${id}`, 'PATCH', patch),
-  reviewProblem: (id: number, action: 'done' | 'again', stage: number) => request<Problem>(`/api/problems/${id}/review`, 'POST', { action, stage }),
+  reviewProblem: (id: number, action: 'done' | 'again', stage: number) =>
+    request<Problem>(`/api/problems/${id}/review`, 'POST', { action, stage }),
   deleteProblem: (id: number) => request<Ok>(`/api/problems/${id}`, 'DELETE'),
-  setContestPlan: (id: string, going: boolean) => request<Contest>(`/api/contests/${encodeURIComponent(id)}/plan`, 'PUT', { going }),
+  setContestPlan: (id: string, going: boolean) =>
+    request<Contest>(`/api/contests/${encodeURIComponent(id)}/plan`, 'PUT', { going }),
 }

@@ -13,7 +13,14 @@ type Track = { id: number; name: string }
 type Editable = Pick<TaskIn, 'title' | 'trackId' | 'estMinutes' | 'priority' | 'pinned' | 'date'>
 
 function editable(t: Task): Editable {
-  return { title: t.title, trackId: t.trackId, estMinutes: t.estMinutes, priority: t.priority, pinned: t.pinned, date: t.date }
+  return {
+    title: t.title,
+    trackId: t.trackId,
+    estMinutes: t.estMinutes,
+    priority: t.priority,
+    pinned: t.pinned,
+    date: t.date,
+  }
 }
 
 /** Mounted per task id. The draft is seeded once, so refreshes never replace typed values. */
@@ -29,7 +36,16 @@ export function TaskEditSheet({ task, tracks, canComplete, onClose, onSaved }: {
   if (!task) return null
   return (
     <Sheet open title="Task details" onClose={onClose} busy={busy}>
-      <TaskForm key={task.id} task={task} tracks={tracks} canComplete={canComplete} onClose={onClose} onSaved={onSaved} busy={busy} setBusy={setBusy} />
+      <TaskForm
+        key={task.id}
+        task={task}
+        tracks={tracks}
+        canComplete={canComplete}
+        onClose={onClose}
+        onSaved={onSaved}
+        busy={busy}
+        setBusy={setBusy}
+      />
     </Sheet>
   )
 }
@@ -106,7 +122,14 @@ function TaskForm({ task, tracks, canComplete, onClose, onSaved, busy, setBusy }
       <form className="space-y-3" onSubmit={submit}>
         <div>
           <label className="field-label" htmlFor="et-title">Title</label>
-          <input id="et-title" className="field" value={title} onChange={(e) => setTitle(e.target.value)} required maxLength={200} />
+          <input
+            id="et-title"
+            className="field"
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            required
+            maxLength={200}
+          />
         </div>
         <div>
           <label className="field-label" htmlFor="et-track">Track</label>
@@ -118,7 +141,15 @@ function TaskForm({ task, tracks, canComplete, onClose, onSaved, busy, setBusy }
         <div className="grid grid-cols-2 gap-3">
           <div>
             <label className="field-label" htmlFor="et-est">Estimate (minutes)</label>
-            <input id="et-est" type="number" min={1} max={1440} className="field" value={est} onChange={(e) => setEst(e.target.value)} />
+            <input
+              id="et-est"
+              type="number"
+              min={1}
+              max={1440}
+              className="field"
+              value={est}
+              onChange={(e) => setEst(e.target.value)}
+            />
           </div>
           <div>
             <label className="field-label" htmlFor="et-pri">Priority</label>
@@ -145,9 +176,18 @@ function TaskForm({ task, tracks, canComplete, onClose, onSaved, busy, setBusy }
         {!canComplete ? <p className="meta">Future tasks can be planned now and completed on that day.</p> : null}
         {err ? <p role="alert" className="error-text">{err}</p> : null}
         <div className="sheet-actions">
-          <button className="btn-primary" type="submit" disabled={busy || !title.trim()}>{busy ? 'Saving…' : 'Save changes'}</button>
+          <button className="btn-primary" type="submit" disabled={busy || !title.trim()}>
+            {busy ? 'Saving…' : 'Save changes'}
+          </button>
           <button className="btn-ghost" type="button" disabled={busy} onClick={onClose}>Cancel</button>
-          <button className="btn-ghost ml-auto !border-clay !text-clay" type="button" disabled={busy} onClick={() => setConfirm(true)}>Delete</button>
+          <button
+            className="btn-ghost ml-auto !border-clay !text-clay"
+            type="button"
+            disabled={busy}
+            onClick={() => setConfirm(true)}
+          >
+            Delete
+          </button>
         </div>
       </form>
       <ConfirmDialog

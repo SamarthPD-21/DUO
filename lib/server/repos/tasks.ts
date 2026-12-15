@@ -32,7 +32,7 @@ function map(r: Row): Task {
     createdAt: r.created_at,
   };
 }
-export function getTask(user: U, id: number): Task | null {
+function getTask(user: U, id: number): Task | null {
   const r = one<Row>(getDb(), "SELECT * FROM tasks WHERE id=? AND user_id=?", id, user);
   return r ? map(r) : null;
 }

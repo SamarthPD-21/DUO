@@ -1,11 +1,11 @@
 import { array, finite, record, requireRecord, string } from "./types";
 
-export interface CodeforcesActivity {
+interface CodeforcesActivity {
   submissions: number;
   accepted: number;
 }
 
-export interface LeetCodeActivity {
+interface LeetCodeActivity {
   submissions: number;
   accepted: number;
 }
@@ -16,7 +16,7 @@ export function isIsoDate(value: string): boolean {
   return Number.isFinite(parsed) && new Date(parsed).toISOString().slice(0, 10) === value;
 }
 
-export function dateInTimeZone(timestampSeconds: number, timeZone: string): string {
+function dateInTimeZone(timestampSeconds: number, timeZone: string): string {
   const parts = new Intl.DateTimeFormat("en-CA", {
     timeZone,
     year: "numeric",

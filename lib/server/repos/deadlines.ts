@@ -6,7 +6,7 @@ export function listDeadlines(): Deadline[] {
     "SELECT id,title,date,who,note,is_estimate AS isEstimate FROM deadlines ORDER BY date,id",
   ).map((r) => ({ ...r, isEstimate: Boolean(r.isEstimate) }));
 }
-export function getDeadline(id: number): Deadline | null {
+function getDeadline(id: number): Deadline | null {
   const r = one<{
     id: number;
     title: string;

@@ -12,6 +12,9 @@ import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { TimerDiscardDialog, TimerNotices, timerSaveAction, timerStatusLabel } from '@/components/shell/TimerParts'
 import { ManualFocusForm } from './ManualFocusForm'
 
+const FOLD_SUMMARY =
+  'flex min-h-[44px] cursor-pointer list-none items-center text-[0.875rem] font-semibold text-graphite'
+
 export function FocusSheet({ day, open, onClose }: { day: Day; open: boolean; onClose: () => void }) {
   // A manual save or a delete in flight keeps the sheet open until its answer arrives.
   const [busy, setBusy] = useState(false)
@@ -107,7 +110,16 @@ function StartForm({ day }: { day: Day }) {
       <div className="grid grid-cols-2 gap-3">
         <div>
           <label className="field-label" htmlFor="f-min">Minutes</label>
-          <input id="f-min" type="number" min={1} max={1440} step={1} className="field" value={minutes} onChange={(e) => setMinutes(e.target.value)} />
+          <input
+            id="f-min"
+            type="number"
+            min={1}
+            max={1440}
+            step={1}
+            className="field"
+            value={minutes}
+            onChange={(e) => setMinutes(e.target.value)}
+          />
         </div>
         <div>
           <label className="field-label" htmlFor="f-track">Track</label>
@@ -132,7 +144,11 @@ function StartForm({ day }: { day: Day }) {
   )
 }
 
-function FocusInner({ day, onClose, onBusy }: { day: Day; onClose: () => void; onBusy: (busy: boolean) => void }) {
+function FocusInner({ day, onClose, onBusy }: {
+  day: Day
+  onClose: () => void
+  onBusy: (busy: boolean) => void
+}) {
   const s = useFocusTimer(day.me.id)
   const [err, setErr] = useState<string | null>(null)
   const [confirmId, setConfirmId] = useState<number | null>(null)
@@ -158,12 +174,12 @@ function FocusInner({ day, onClose, onBusy }: { day: Day; onClose: () => void; o
       {s.timer ? <TimerPanel day={day} /> : <StartForm day={day} />}
 
       <details className="border-t border-rule pt-3">
-        <summary className="flex min-h-[44px] cursor-pointer list-none items-center text-[0.875rem] font-semibold text-graphite">Log manually</summary>
+        <summary className={FOLD_SUMMARY}>Log manually</summary>
         <ManualFocusForm day={day} onSaved={onClose} onBusy={onBusy} />
       </details>
 
       <details className="border-t border-rule pt-3">
-        <summary className="flex min-h-[44px] cursor-pointer list-none items-center text-[0.875rem] font-semibold text-graphite">Saved sessions</summary>
+        <summary className={FOLD_SUMMARY}>Saved sessions</summary>
         <div className="mt-3 space-y-2">
           {day.focus.length === 0 ? <p className="meta">No focus sessions.</p> : null}
           {day.focus.map((f) => (

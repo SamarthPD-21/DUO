@@ -8,7 +8,7 @@ import {
 } from "../judges/contests";
 import type { JudgeFetcher, Wait } from "../judges/types";
 
-export function contestGoing(id: string): U[] {
+function contestGoing(id: string): U[] {
   return all<{ user_id: U }>(
     getDb(),
     "SELECT user_id FROM contest_plans WHERE contest_id=? ORDER BY user_id",
@@ -39,7 +39,7 @@ export function listContests(from: number, to: number): Contest[] {
     going: contestGoing(c.id),
   }));
 }
-export function getContest(id: string): Contest | null {
+function getContest(id: string): Contest | null {
   const c = one<{
     id: string;
     platform: J;

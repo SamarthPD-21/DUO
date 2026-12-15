@@ -1,6 +1,6 @@
 import { getDb, one, run } from "../db";
 import type { U, Step } from "../../types";
-export function getMilestone(user: U, id: number): Step | null {
+function getMilestone(user: U, id: number): Step | null {
   const r = one<{ id: number; goal_id: number; title: string; done: number; sort: number }>(
     getDb(),
     "SELECT m.* FROM milestones m JOIN goals g ON g.id=m.goal_id WHERE m.id=? AND g.user_id=?",

@@ -30,7 +30,7 @@ function map(r: Row): Block {
 export function listBlocks(date: string): Block[] {
   return all<Row>(getDb(), "SELECT * FROM blocks WHERE date=? ORDER BY start_time,id", date).map(map);
 }
-export function getBlock(user: U, id: number): Block | null {
+function getBlock(user: U, id: number): Block | null {
   const r = one<Row>(getDb(), "SELECT * FROM blocks WHERE id=? AND user_id=?", id, user);
   return r ? map(r) : null;
 }

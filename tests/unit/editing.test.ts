@@ -42,7 +42,8 @@ test("Handles and target save together or not at all", async () => {
   // A second device connects CodeChef; a stale form that only changed the target must not touch it.
   await handles({ codechef: "chef" }, 200, device);
   db.exec(
-    "INSERT INTO judge_solves(user_id,platform,problem_key,title,url,difficulty,solved_at,date) VALUES('samu','codechef','k','t',NULL,NULL,1,'2026-12-15')",
+    "INSERT INTO judge_solves(user_id,platform,problem_key,title,url,difficulty,solved_at,date) " +
+      "VALUES('samu','codechef','k','t',NULL,NULL,1,'2026-12-15')",
   );
   await handles({ target: 4 });
   assert.equal(target(), 4);

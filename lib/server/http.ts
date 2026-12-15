@@ -1,11 +1,8 @@
 import { ValidationError } from "./validate";
-import { meFor } from "./auth";
-import type { UserId } from "../types";
 import { FieldConflict, FocusConflict, HttpError, NoteConflict } from "./errors";
 export { HttpError } from "./errors";
 export { requireUser } from "./auth";
 export const BODY_LIMIT = 128 * 1024;
-export const userMe = (id: UserId) => meFor(id);
 
 export function json(data: unknown, status = 200, headers?: HeadersInit): Response {
   const merged = new Headers(headers);

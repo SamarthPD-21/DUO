@@ -48,7 +48,9 @@ test.describe('v5 flows', () => {
     for (const item of await messages.all()) {
       await item.scrollIntoViewIfNeeded()
       // Let the visibility observer see this position before moving on.
-      await item.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))))
+      await item.evaluate(
+        () => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))),
+      )
     }
     await samuPage.waitForLoadState('networkidle')
     await samuDialog.getByLabel('Close').click()
@@ -144,7 +146,8 @@ test.describe('v5 flows', () => {
     await block.getByLabel('Title').fill(blockTitle)
     await block.getByRole('button', { name: 'Save' }).click()
     const agenda = page.locator('section').filter({ has: page.getByRole('button', { name: 'Add block' }) })
-    const blockRow = agenda.getByRole('listitem').filter({ has: page.getByRole('checkbox', { name: `Mark ${blockTitle} as done` }) })
+    const blockCheckbox = page.getByRole('checkbox', { name: `Mark ${blockTitle} as done` })
+    const blockRow = agenda.getByRole('listitem').filter({ has: blockCheckbox })
     await expect(blockRow).toHaveCount(1)
     await expect(blockRow.locator('p', { hasText: blockTitle })).toBeVisible()
 

@@ -159,12 +159,6 @@ export function revokeToken(token: string | undefined) {
       createHash("sha256").update(token).digest("hex"),
     );
 }
-export function revokeAllSessions() {
-  run(getDb(), "DELETE FROM sessions");
-}
-export function revokeSessionsFor(user: U) {
-  run(getDb(), "DELETE FROM sessions WHERE user_id=?", user);
-}
 
 export function cookieHeader(token: string, maxAge = SESSION_DAYS * 86400) {
   const origin = process.env.DUO_ORIGIN || "http://localhost:3000";

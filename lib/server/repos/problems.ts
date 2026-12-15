@@ -32,7 +32,7 @@ function map(r: Row): Problem {
     createdAt: r.created_at,
   };
 }
-export function getProblem(user: U, id: number): Problem | null {
+function getProblem(user: U, id: number): Problem | null {
   const r = one<Row>(getDb(), "SELECT * FROM problem_log WHERE id=? AND user_id=?", id, user);
   return r ? map(r) : null;
 }

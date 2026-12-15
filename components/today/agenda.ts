@@ -1,7 +1,7 @@
 import type { Contest, Day, Deadline } from '@/lib/types'
 import { clockMinutes, zoneClock } from '@/lib/client/dates'
 
-export type TimedEntry = {
+type TimedEntry = {
   key: string
   kind: 'Class' | 'Block' | 'Contest'
   start: string
@@ -48,7 +48,7 @@ function contestEntry(c: Contest, day: Day): TimedEntry {
 }
 
 /** My timed entries for the day in the planner timezone, overnight contests clipped to the day. */
-export function timedEntries(day: Day): TimedEntry[] {
+function timedEntries(day: Day): TimedEntry[] {
   const me = day.me.id
   const items: TimedEntry[] = []
   for (const c of day.agenda.classes) {
@@ -69,7 +69,7 @@ export function timedEntries(day: Day): TimedEntry[] {
   )
 }
 
-export type NextSlot = TimedEntry & { note: string }
+type NextSlot = TimedEntry & { note: string }
 
 function formatIn(mins: number): string {
   if (mins < 60) return `in ${mins} min`

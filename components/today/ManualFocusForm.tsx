@@ -11,7 +11,11 @@ import { notifyDataChanged, useDraftGuard } from '@/lib/client/live'
  * acknowledges it, retries resend the same request id and body, so a lost
  * response can never count the same minutes twice.
  */
-export function ManualFocusForm({ day, onSaved, onBusy }: { day: Day; onSaved: () => void; onBusy: (busy: boolean) => void }) {
+export function ManualFocusForm({ day, onSaved, onBusy }: {
+  day: Day
+  onSaved: () => void
+  onBusy: (busy: boolean) => void
+}) {
   const owner = day.me.id
   const tracks = day.tracks.filter((t) => t.userId === owner)
   const openTasks = day.members[owner].tasks.filter((t) => !t.done)
@@ -110,10 +114,16 @@ export function ManualFocusForm({ day, onSaved, onBusy }: { day: Day; onSaved: (
           {pending.minutes} min{pending.note ? ` · ${pending.note}` : ''} for {pending.date} is not saved yet.
         </p>
         <div className="sheet-actions">
-          <button className="btn-primary" type="submit" disabled={busy}>{busy ? 'Saving…' : conflict ? 'Save as new entry' : 'Try again'}</button>
+          <button className="btn-primary" type="submit" disabled={busy}>
+            {busy ? 'Saving…' : conflict ? 'Save as new entry' : 'Try again'}
+          </button>
           <button className="btn-ghost" type="button" disabled={busy} onClick={forget}>Discard entry</button>
         </div>
-        {volatile ? <p role="status" className="meta text-clay">This browser isn’t keeping this entry, so it will be lost if the page reloads.</p> : null}
+        {volatile ? (
+          <p role="status" className="meta text-clay">
+            This browser isn’t keeping this entry, so it will be lost if the page reloads.
+          </p>
+        ) : null}
         {err ? <p role="alert" className="error-text">{err}</p> : null}
       </form>
     )
@@ -124,7 +134,16 @@ export function ManualFocusForm({ day, onSaved, onBusy }: { day: Day; onSaved: (
       <div className="grid grid-cols-2 gap-3">
         <div>
           <label className="field-label" htmlFor="manual-min">Minutes</label>
-          <input id="manual-min" type="number" min={1} max={1440} step={1} className="field" value={minutes} onChange={(e) => setMinutes(e.target.value)} />
+          <input
+            id="manual-min"
+            type="number"
+            min={1}
+            max={1440}
+            step={1}
+            className="field"
+            value={minutes}
+            onChange={(e) => setMinutes(e.target.value)}
+          />
         </div>
         <div>
           <label className="field-label" htmlFor="manual-track">Track</label>
@@ -143,7 +162,13 @@ export function ManualFocusForm({ day, onSaved, onBusy }: { day: Day; onSaved: (
       </div>
       <div>
         <label className="field-label" htmlFor="manual-note">Note (optional)</label>
-        <input id="manual-note" className="field" value={note} onChange={(e) => setNote(e.target.value)} maxLength={1000} />
+        <input
+          id="manual-note"
+          className="field"
+          value={note}
+          onChange={(e) => setNote(e.target.value)}
+          maxLength={1000}
+        />
       </div>
       <div className="sheet-actions">
         <button className="btn-ghost" type="submit" disabled={busy || !canFocus}>Save manual focus</button>

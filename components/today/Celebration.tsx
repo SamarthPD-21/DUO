@@ -14,12 +14,23 @@ const SHOW_MS = 3000
  */
 function MeetingHeart({ reduced }: { reduced: boolean }) {
   const shape = 'absolute bottom-0 h-[22px] w-[14px]'
-  const final = { borderTopLeftRadius: 7, borderTopRightRadius: 7, borderBottomLeftRadius: 0, borderBottomRightRadius: 0 }
+  const final = {
+    borderTopLeftRadius: 7,
+    borderTopRightRadius: 7,
+    borderBottomLeftRadius: 0,
+    borderBottomRightRadius: 0,
+  }
   if (reduced) {
     return (
       <span aria-hidden="true" className="relative mx-auto mb-2 block h-[26px] w-[28px]">
-        <span className={`${shape} left-0 bg-samu`} style={{ ...final, transformOrigin: '100% 100%', transform: 'rotate(45deg)' }} />
-        <span className={`${shape} left-[14px] bg-sansu`} style={{ ...final, transformOrigin: '0% 100%', transform: 'rotate(-45deg)' }} />
+        <span
+          className={`${shape} left-0 bg-samu`}
+          style={{ ...final, transformOrigin: '100% 100%', transform: 'rotate(45deg)' }}
+        />
+        <span
+          className={`${shape} left-[14px] bg-sansu`}
+          style={{ ...final, transformOrigin: '0% 100%', transform: 'rotate(-45deg)' }}
+        />
       </span>
     )
   }

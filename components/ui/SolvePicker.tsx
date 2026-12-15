@@ -31,7 +31,12 @@ export function SolvePicker({ connected, onConnect, variant = 'button' }: {
   if (connected.length === 1) {
     const p = connected[0]
     return (
-      <a className={variant === 'button' ? 'btn-primary no-underline' : 'btn-link shrink-0'} href={PLATFORMS[p].href} target="_blank" rel="noopener noreferrer">
+      <a
+        className={variant === 'button' ? 'btn-primary no-underline' : 'btn-link shrink-0'}
+        href={PLATFORMS[p].href}
+        target="_blank"
+        rel="noopener noreferrer"
+      >
         Solve
       </a>
     )

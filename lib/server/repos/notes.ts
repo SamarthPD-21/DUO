@@ -28,7 +28,7 @@ function map(r: Row): Note {
 export function listNotes(): Note[] {
   return all<Row>(getDb(), "SELECT * FROM notes ORDER BY pinned DESC,updated_at DESC,id DESC").map(map);
 }
-export function getNote(id: number): Note | null {
+function getNote(id: number): Note | null {
   const r = one<Row>(getDb(), "SELECT * FROM notes WHERE id=?", id);
   return r ? map(r) : null;
 }

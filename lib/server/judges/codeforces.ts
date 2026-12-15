@@ -14,7 +14,7 @@ import {
 
 const API = "https://codeforces.com/api";
 
-export function parseCodeforces(
+function parseCodeforces(
   userInfoValue: unknown,
   ratingValue: unknown,
   statusValue: unknown,

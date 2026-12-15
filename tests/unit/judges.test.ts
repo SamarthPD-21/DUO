@@ -1,59 +1,25 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { a, b, setup, cli, call, login, dir } from "./harness";
+import { cli, call, dir } from "./harness";
+import {
+  clock,
+  db,
+  feed,
+  fetcher,
+  first,
+  fixture,
+  handles,
+  log,
+  offline,
+  partner,
+  practice,
+  prior,
+  refresh,
+  requests,
+  today,
+} from "./judges-context";
 import type { Solve, Stats } from "../../lib/types";
-setup();
-let now = Date.parse("2026-12-14T18:29:00Z");
-Date.now = () => now;
-const first = await login(a),
-  partner = await login(b);
-const { getDb } = await import("../../lib/server/db");
-const db = getDb();
-const fixture = (name: string) => readFileSync(new URL("./fixtures/" + name, import.meta.url), "utf8");
-const offline = { NODE_OPTIONS: "--import ./tests/unit/fixtures/offline.mjs" };
-const handles = (cookie: string, values: unknown, status = 200) =>
-  call("handles", "PUT", cookie, values, status);
-const refresh = (force = false, status = 200) => call("sync", "POST", first, { force }, status);
-const practice = async (date: string, cookie = first) =>
-  (await call("practice?date=" + date, "GET", cookie)).data;
-const today = "2026-12-15",
-  prior = "2026-12-14";
-const log = (title: string, url = "", platform = "other", solvedOn = today) =>
-  call(
-    "problems",
-    "POST",
-    first,
-    {
-      title,
-      url,
-      platform,
-      solvedOn,
-      difficulty: "hard",
-      notes: "private notes",
-      topics: ["private"],
-    },
-    201,
-  );
-const requests: string[] = [];
-let total = 321;
-let bad = false;
-const fetcher: typeof fetch = async (input) => {
-  const url = String(input);
-  requests.push(url);
-  if (url.includes("/users/"))
-    return new Response(fixture("codechef-profile.html").replace("321", String(total)));
-  if (url.includes("username=")) {
-    const data = JSON.parse(fixture("leetcode-profile.json"));
-    if (bad) data.data.matchedUser.submitStats.acSubmissionNum.pop();
-    return Response.json(data);
-  }
-  if (url.includes("leetcode.com")) return new Response(fixture("leetcode-contests.json"));
-  if (url.includes("contest.list")) return new Response(fixture("codeforces-contests.json"));
-  if (url.includes("/list/contests")) return new Response(fixture("codechef-contests.json"));
-  throw new Error("Unexpected host");
-};
-globalThis.fetch = fetcher;
+
 test("Automatic sync, hourly feeds and caller cooldown", async () => {
   await handles(first, { codechef: "first", leetcode: "local" });
   await handles(partner, { codechef: "partner" });
@@ -74,9 +40,9 @@ test("Automatic sync, hourly feeds and caller cooldown", async () => {
   );
   await refresh(true, 429);
   assert.equal(requests.length, 6);
-  now += 60000;
-  total = 323;
-  bad = true;
+  clock.now += 60000;
+  feed.total = 323;
+  feed.bad = true;
   await refresh(true);
   assert.equal(requests.length, 8);
   assert.ok(!requests.slice(6).some((url) => url.includes("partner")));
@@ -84,8 +50,8 @@ test("Automatic sync, hourly feeds and caller cooldown", async () => {
   const lc = stats.find((s) => s.platform === "leetcode")!;
   assert.equal(lc.solved, 142);
   assert.equal(lc.ok, false);
-  assert.equal(lc.lastGoodAt, now - 60000);
-  bad = false;
+  assert.equal(lc.lastGoodAt, clock.now - 60000);
+  feed.bad = false;
 });
 test("Baseline drop, recovery and midnight estimates", async () => {
   for (const [value, expected] of [
@@ -93,8 +59,8 @@ test("Baseline drop, recovery and midnight estimates", async () => {
     [322, 2],
     [324, 3],
   ]) {
-    now += 60000;
-    total = value;
+    clock.now += 60000;
+    feed.total = value;
     await refresh(true);
     const day = (await practice(today)).members.samu;
     assert.equal(day.estimated, expected);
@@ -120,9 +86,9 @@ test("Canonical overlap and safe partner projections", async () => {
   db.exec("UPDATE problem_log SET url='javascript:bad' WHERE title='unsafe'");
   db.prepare(
     `INSERT INTO judge_solves VALUES('samu','leetcode','new','Judge','https://user:pw@example.org',NULL,?,?)`,
-  ).run(now, today);
+  ).run(clock.now, today);
   db.prepare("INSERT INTO contests VALUES('bad','leetcode','Unsafe','data:danger',?,60,0)").run(
-    now + 1000,
+    clock.now + 1000,
   );
   const result = await practice(today, partner);
   const day = result.members.samu;
@@ -140,7 +106,7 @@ test("Handle batch rollback and stale results", async () => {
   const old = db.prepare("SELECT * FROM judge_solves ORDER BY problem_key").all();
   await handles(first, { leetcode: "changed", codechef: "invalid handle" }, 400);
   assert.deepEqual(db.prepare("SELECT * FROM judge_solves ORDER BY problem_key").all(), old);
-  now += 60000;
+  clock.now += 60000;
   globalThis.fetch = async (input) => {
     if (String(input).includes("username=")) {
       await handles(first, { leetcode: "updated" });
@@ -151,7 +117,7 @@ test("Handle batch rollback and stale results", async () => {
     }
     return fetcher(input);
   };
-  total = 330;
+  feed.total = 330;
   try {
     await refresh(true);
   } finally {
@@ -170,13 +136,13 @@ test("Spaced requests and earlier acceptance corrections", async () => {
   const { schedule } = await import("../../lib/server/judges/sync");
   await handles(first, { codeforces: "cf1", leetcode: "", codechef: "" });
   await handles(partner, { codeforces: "cf2", codechef: "" });
-  const start = now;
+  const start = clock.now;
   const starts: number[] = [];
   let early = false;
   const mock: typeof fetch = async (input, init) => {
     const url = String(input);
     if (!url.includes("codeforces.com")) return fetcher(input, init);
-    starts.push(now);
+    starts.push(clock.now);
     if (url.includes("contest.list")) return fetcher(input, init);
     if (url.includes("user.status")) {
       assert.equal(new URL(url).searchParams.get("count"), "200");
@@ -192,10 +158,10 @@ test("Spaced requests and earlier acceptance corrections", async () => {
   const options = {
     fetcher: mock,
     wait: async (ms: number) => {
-      now += ms;
+      clock.now += ms;
     },
   };
-  now += 3600000;
+  clock.now += 3600000;
   await schedule("samu", options);
   assert.equal(starts.length, 7);
   for (let i = 1; i < starts.length; i++) assert.ok(starts[i] - starts[i - 1] >= 2000);
@@ -206,7 +172,7 @@ test("Spaced requests and earlier acceptance corrections", async () => {
   await log("overlap", "https://codeforces.com/contest/2034/problem/A", "codeforces");
   assert.ok(!(await practice(today)).members.samu.solves.some((s: Solve) => s.title === "overlap"));
   early = true;
-  now += 1200000;
+  clock.now += 1200000;
   await schedule("samu", options);
   assert.equal(
     db.prepare("SELECT solved_at FROM judge_solves WHERE user_id='samu'").get()?.solved_at,
@@ -268,7 +234,7 @@ test("Remote size limit and long contests", async () => {
   const { schedule } = await import("../../lib/server/judges/sync");
   const options = {
     wait: async (ms: number) => {
-      now += ms;
+      clock.now += ms;
     },
   };
   await schedule("samu", options);
@@ -276,7 +242,7 @@ test("Remote size limit and long contests", async () => {
   assert.equal(event?.duration_s, 604800);
   assert.equal(event?.starts_at, Date.parse("2026-12-20T04:30Z"));
   size = 4 * 1024 * 1024;
-  now += 3600000;
+  clock.now += 3600000;
   await schedule("samu", options);
   assert.ok(db.prepare("SELECT error FROM feeds WHERE platform='codechef'").get()?.error);
   assert.deepEqual(db.prepare("SELECT * FROM contests WHERE id='cc:LONG'").get(), event);

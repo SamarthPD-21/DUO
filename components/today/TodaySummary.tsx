@@ -62,7 +62,11 @@ export function TodaySummary({ day, onPartner, onRefresh }: {
   return (
     <div className="divide-y divide-rule border-y border-rule">
       {slot ? (
-        <button type="button" className={`${row} w-full text-left`} onClick={() => router.push(`/week?date=${day.date}`)}>
+        <button
+          type="button"
+          className={`${row} w-full text-left`}
+          onClick={() => router.push(`/week?date=${day.date}`)}
+        >
           <span className="min-w-0 truncate text-[1rem] text-ink">
             <span className="meta mr-3 inline-block min-w-[3.25rem] tabular-nums">{slot.start}</span>
             {slot.kind === 'Contest' ? `Contest · ${slot.title}` : slot.title}
@@ -89,7 +93,11 @@ export function TodaySummary({ day, onPartner, onRefresh }: {
       ) : null}
       <PracticeRow day={day} onSaved={onRefresh} />
       <div className={row}>
-        <button type="button" className="flex min-h-[44px] min-w-0 flex-1 items-center gap-2 text-left" onClick={() => onPartner(false)}>
+        <button
+          type="button"
+          className="flex min-h-[44px] min-w-0 flex-1 items-center gap-2 text-left"
+          onClick={() => onPartner(false)}
+        >
           <PresenceDot day={day} />
           <span className="font-semibold text-ink">{day.me.partner.nickname}</span>
           <span className="meta">
@@ -98,7 +106,11 @@ export function TodaySummary({ day, onPartner, onRefresh }: {
         </button>
         <button type="button" className="btn-link shrink-0" onClick={() => onPartner(true)}>
           {day.unread > 0 ? (
-            <span className="mr-2 inline-block h-2 w-2 rounded-full bg-pine" role="img" aria-label={`${day.unread} unread messages`} />
+            <span
+              className="mr-2 inline-block h-2 w-2 rounded-full bg-pine"
+              role="img"
+              aria-label={`${day.unread} unread messages`}
+            />
           ) : null}
           Say hi
         </button>

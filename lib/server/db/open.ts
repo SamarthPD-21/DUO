@@ -5,7 +5,7 @@ import { DatabaseSync } from "node:sqlite";
 import { DB_PATH } from "../config";
 import { SCHEMA_SQL, SCHEMA_VERSION } from "./schema";
 
-export type OpenOptions = { readOnly?: boolean };
+type OpenOptions = { readOnly?: boolean };
 
 export function openDatabase(path = DB_PATH, options: OpenOptions = {}): DatabaseSync {
   if (!existsSync(path)) throw new Error("Database does not exist");

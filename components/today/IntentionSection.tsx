@@ -72,7 +72,13 @@ export function IntentionSection({ date, mission, editing, setEditing, onSaved, 
   return (
     <section aria-label="Intention">
       {editing ? (
-        <IntentionEditor date={date} saved={mission} onDone={() => setEditing(false)} onSaved={onSaved} notify={notify} />
+        <IntentionEditor
+          date={date}
+          saved={mission}
+          onDone={() => setEditing(false)}
+          onSaved={onSaved}
+          notify={notify}
+        />
       ) : (
         <button type="button" className="min-h-[44px] w-full text-left" onClick={() => setEditing(true)}>
           <span className="block text-[1.0625rem] leading-6 text-ink">{mission}</span>

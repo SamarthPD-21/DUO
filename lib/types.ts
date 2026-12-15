@@ -6,13 +6,13 @@ export type Judge = J;
 export type D = string;
 export type T = string;
 export type Pair<A> = Record<U, A>;
-export type Maybe = number | null;
-export type Ref = { id: number };
-export type Owned = Ref & { userId: U };
-export type Created = { createdAt: number };
-export type Linked = { trackId: Maybe };
-export type Tick = { done: boolean };
-export type Span = { start: T; end: T };
+type Maybe = number | null;
+type Ref = { id: number };
+type Owned = Ref & { userId: U };
+type Created = { createdAt: number };
+type Linked = { trackId: Maybe };
+type Tick = { done: boolean };
+type Span = { start: T; end: T };
 export type Ok = { ok: true };
 export type Me = {
   id: U;
@@ -147,7 +147,7 @@ export type Day = {
   yesterdayOpen: Task[];
 };
 export type Week = { me: Me; days: Agenda[]; tracks: Track[] };
-export type Feed = { platform: J; goodAt: Maybe; error: string | null };
+type Feed = { platform: J; goodAt: Maybe; error: string | null };
 export type Practice = {
   me: Me;
   date: D;
@@ -179,13 +179,3 @@ export type Failure = {
   retryAfter?: number;
 };
 
-// Compatibility aliases for older route and test imports.
-export type TaskInput = TaskIn;
-export type FocusInput = FocusIn;
-export type CheckinInput = Checkin;
-export type GoalInput = GoalIn;
-export type DeadlineInput = DeadlineIn;
-export type ClassInput = ClassIn;
-export type BlockInLegacy = BlockIn;
-export type ProblemInput = ProblemIn;
-export type ContestPlanInput = { going: boolean };

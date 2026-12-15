@@ -8,7 +8,11 @@ import { SolvePicker } from '@/components/ui/SolvePicker'
 import { SettingsSheet } from '@/components/practice/PracticeSheets'
 
 /** Loads current handles only when someone asks to connect one, then opens Practice's settings sheet. */
-function HandleSettings({ date, onClose, onSaved }: { date: string; onClose: () => void; onSaved: () => Promise<void> }) {
+function HandleSettings({ date, onClose, onSaved }: {
+  date: string
+  onClose: () => void
+  onSaved: () => Promise<void>
+}) {
   const [data, setData] = useState<Practice | null>(null)
   const [error, setError] = useState<string | null>(null)
 

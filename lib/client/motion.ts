@@ -35,7 +35,7 @@ export function calmTransition(reduced: boolean, kind: 'pop' | 'spring' | 'fade'
   return calm.spring
 }
 
-export type HeartSpec = { id: number; x: number; size: number; drift: number; delay: number }
+type HeartSpec = { id: number; x: number; size: number; drift: number; delay: number }
 
 const BURSTS = {
   tick: [

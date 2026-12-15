@@ -5,7 +5,6 @@ export class ValidationError extends Error {
     this.name = "ValidationError";
   }
 }
-export type IdParams = { params: Promise<{ id: string }> };
 export function text(value: unknown, name: string, max: number, required = true): string {
   if (value === undefined && !required) {
     return "";
@@ -53,12 +52,6 @@ export function time(value: unknown, name: string): string {
     throw new ValidationError(`Invalid ${name}`);
   }
   return value;
-}
-export function classTimes(startValue: unknown, endValue: unknown): { start: string; end: string } {
-  const start = time(startValue, "start");
-  const end = time(endValue, "end");
-  if (start >= end) throw new ValidationError("Invalid class time range");
-  return { start, end };
 }
 export function weekday(value: unknown): 1 | 2 | 3 | 4 | 5 | 6 | 7 {
   return int(value, "weekday", 1, 7) as 1 | 2 | 3 | 4 | 5 | 6 | 7;
@@ -148,9 +141,6 @@ export function exactKeys(
   for (const key of required) {
     if (value[key] === undefined) throw new ValidationError(`Invalid ${key}`);
   }
-}
-export function utf16Length(value: string): number {
-  return value.length;
 }
 export function monday(value: unknown): string {
   const parsed = date(value, "from");

@@ -11,6 +11,12 @@ function priorityLabel(t: Task) {
   return t.priority === 1 ? 'High' : t.priority === 3 ? 'Low' : 'Normal'
 }
 
+const DONE_TITLE = 'text-graphite line-through'
+
+function taskMeta(t: Task, trackName: string | null) {
+  return `${priorityLabel(t)} · ${t.estMinutes} min${trackName ? ` · ${trackName}` : ''}`
+}
+
 export function TaskRows({ tasks, tracks, busy, poppedId, canComplete, onToggle, onOpen }: {
   tasks: Task[]
   tracks: Track[]
@@ -48,11 +54,11 @@ export function TaskRows({ tasks, tracks, busy, poppedId, canComplete, onToggle,
               </motion.span>
             </label>
             <button type="button" className="min-h-[44px] min-w-0 flex-1 py-2 text-left" onClick={() => onOpen(task)}>
-              <span className={task.done ? 'block text-[1.0625rem] leading-6 text-graphite line-through' : 'block text-[1.0625rem] leading-6 text-ink'}>
+              <span className={`block text-[1.0625rem] leading-6 ${task.done ? DONE_TITLE : 'text-ink'}`}>
                 {task.title}
               </span>
               <span className="meta block">
-                {task.done ? (trackName ?? '') : `${priorityLabel(task)} · ${task.estMinutes} min${trackName ? ` · ${trackName}` : ''}`}
+                {task.done ? (trackName ?? '') : taskMeta(task, trackName)}
               </span>
             </button>
           </li>

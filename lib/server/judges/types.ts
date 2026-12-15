@@ -1,6 +1,6 @@
 import type { Judge } from "../../types";
 
-export interface JudgeSolve {
+interface JudgeSolve {
   key: string;
   title: string;
   url: string | null;

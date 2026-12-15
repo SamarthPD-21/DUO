@@ -1,5 +1,5 @@
 import { chmodSync } from "node:fs";
-import { DatabaseSync, type StatementSync } from "node:sqlite";
+import { DatabaseSync } from "node:sqlite";
 import { DB_PATH } from "../config";
 import { openDatabase, verifySchema } from "./open";
 
@@ -56,6 +56,3 @@ export function tx<T>(db: DatabaseSync, operation: () => T): T {
   }
 }
 
-export function statement(db: DatabaseSync, sql: string): StatementSync {
-  return db.prepare(sql);
-}

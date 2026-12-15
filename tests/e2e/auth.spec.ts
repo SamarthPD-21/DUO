@@ -28,7 +28,9 @@ test('signed-out login has no sideways scroll at 360px', async ({ browser }) => 
   await page.goto('/login')
   await expect(page).toHaveURL(/\/login$/)
   await expect(page.getByLabel('Password', { exact: true })).toBeVisible()
-  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  )
   expect(overflow).toBeLessThanOrEqual(1)
   await context.close()
 })

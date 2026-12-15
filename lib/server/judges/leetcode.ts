@@ -22,7 +22,7 @@ const QUERY = `query userData($username: String!, $limit: Int!) {
   userContestRanking(username: $username) { rating attendedContestsCount }
 }`;
 
-export function parseLeetCode(value: unknown): JudgeSnapshot {
+function parseLeetCode(value: unknown): JudgeSnapshot {
   const root = requireRecord(value, "LeetCode");
   if (array(root.errors).length > 0) throw new Error("LeetCode GraphQL returned errors");
   const data = record(root.data);

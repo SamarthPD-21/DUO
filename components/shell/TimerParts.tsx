@@ -18,7 +18,10 @@ export function timerStatusLabel(s: FocusTimerSnapshot, remaining: number): stri
 }
 
 /** What the save button does for the timer's current state, and what it says. */
-export function timerSaveAction(s: FocusTimerSnapshot, idleLabel: string): { label: string; run: () => Promise<boolean> } {
+export function timerSaveAction(
+  s: FocusTimerSnapshot,
+  idleLabel: string,
+): { label: string; run: () => Promise<boolean> } {
   if (s.conflict) return { label: 'Save as new entry', run: saveTimerAsNew }
   if (s.missingLink) return { label: 'Save without task', run: saveTimerWithoutTask }
   return { label: s.pending && !s.savingId ? 'Try again' : idleLabel, run: saveTimerFocus }

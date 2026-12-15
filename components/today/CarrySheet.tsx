@@ -18,7 +18,11 @@ export function CarrySheet({ open, tasks, onClose, onMove }: {
   )
 }
 
-function CarryForm({ tasks, onClose, onMove }: { tasks: Task[]; onClose: () => void; onMove: (ids: number[]) => void }) {
+function CarryForm({ tasks, onClose, onMove }: {
+  tasks: Task[]
+  onClose: () => void
+  onMove: (ids: number[]) => void
+}) {
   const [ids, setIds] = useState(() => tasks.map((t) => t.id))
   const chosen = ids.filter((id) => tasks.some((t) => t.id === id))
   return (

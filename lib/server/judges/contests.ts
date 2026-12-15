@@ -43,7 +43,7 @@ function makeContest(
   };
 }
 
-export function parseCodeforcesContests(value: unknown): Contest[] {
+function parseCodeforcesContests(value: unknown): Contest[] {
   const root = requireRecord(value, "Codeforces contest.list");
   if (root.status !== "OK") throw new Error("Codeforces contest.list returned a failure status");
   if (!Array.isArray(root.result)) throw new Error("Codeforces contest.list response shape was invalid");
@@ -66,7 +66,7 @@ export function parseCodeforcesContests(value: unknown): Contest[] {
   });
 }
 
-export function parseCodeChefContests(value: unknown): Contest[] {
+function parseCodeChefContests(value: unknown): Contest[] {
   const root = requireRecord(value, "CodeChef contests");
   const future = root.future_contests ?? record(root.data)?.future_contests;
   if (!Array.isArray(future)) throw new Error("CodeChef contests response shape was invalid");
@@ -90,7 +90,7 @@ export function parseCodeChefContests(value: unknown): Contest[] {
   });
 }
 
-export function parseLeetCodeContests(value: unknown): Contest[] {
+function parseLeetCodeContests(value: unknown): Contest[] {
   const root = requireRecord(value, "LeetCode contests");
   if (array(root.errors).length > 0) throw new Error("LeetCode contests GraphQL returned errors");
   const data = record(root.data);

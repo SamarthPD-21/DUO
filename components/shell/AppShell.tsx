@@ -8,7 +8,7 @@ import { cn } from '@/lib/client/theme'
 import { isIsoDate, todayIso } from '@/lib/client/dates'
 import { api } from '@/lib/client/api'
 import { hasOpenDrafts } from '@/lib/client/live'
-import { setSignedInOwner } from '@/lib/client/identity'
+import { claimSignedInOwner, setSignedInOwner } from '@/lib/client/identity'
 import { AccountSheet } from './AccountSheet'
 import { TimerBanner } from './TimerBanner'
 
@@ -17,6 +17,29 @@ const NAV = [
   { href: '/practice', label: 'Practice', match: (p: string) => p.startsWith('/practice') },
   { href: '/week', label: 'Week', match: (p: string) => p.startsWith('/week') },
 ] as const
+
+const NAV_LINK = cn(
+  'flex min-h-[44px] items-center border-l-2 px-3 text-[1rem] font-semibold no-underline',
+  'max-[899px]:justify-center max-[899px]:border-l-0 max-[899px]:border-t-2',
+)
+const SKIP_LINK = cn(
+  'sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50',
+  'focus:rounded-[6px] focus:bg-paper focus:px-3 focus:py-2 focus:text-pine',
+)
+const SIDE_ACCOUNT =
+  'mt-auto flex min-h-[44px] items-center px-3 text-left text-[1rem] text-ink underline underline-offset-2'
+const TOP_ACCOUNT = cn(
+  'min-h-[44px] min-w-[44px] px-2 text-[1rem] font-semibold text-ink underline underline-offset-2',
+  'min-[900px]:invisible',
+)
+const MAIN = cn(
+  'mx-auto w-full max-w-[680px] px-4 pb-[calc(var(--nav-h)+var(--safe-bottom)+2rem)] pt-6',
+  'sm:px-6 min-[900px]:pb-10',
+)
+const BOTTOM_NAV = cn(
+  'fixed inset-x-0 bottom-0 z-30 border-t border-rule bg-paper pb-[var(--safe-bottom)]',
+  'min-[900px]:hidden',
+)
 
 function Mark() {
   return (
@@ -39,7 +62,7 @@ function NavLinks({ pathname, query }: { pathname: string; query: string }) {
             href={href}
             aria-current={active ? 'page' : undefined}
             className={cn(
-              'flex min-h-[44px] items-center border-l-2 px-3 text-[1rem] font-semibold no-underline max-[899px]:justify-center max-[899px]:border-l-0 max-[899px]:border-t-2',
+              NAV_LINK,
               active ? 'border-pine text-pine' : 'border-transparent text-graphite hover:text-ink',
             )}
           >
@@ -62,6 +85,9 @@ export function AppShell({ me, children }: { me: Me; children: React.ReactNode }
   const rawDate = searchParams.get('date')
   const selectedDate = rawDate && isIsoDate(rawDate) ? rawDate : me.today
   const query = selectedDate !== me.today ? `?date=${selectedDate}` : ''
+  // Children load data from their own mount effects, which run before this shell's effects,
+  // so the owner is named here, during render, for the header to be on the very first request.
+  claimSignedInOwner(me.id)
 
   if (prevPath !== pathname) {
     setPrevPath(pathname)
@@ -128,7 +154,7 @@ export function AppShell({ me, children }: { me: Me; children: React.ReactNode }
 
   return (
     <div className="min-h-dvh min-[900px]:grid min-[900px]:grid-cols-[160px_1fr]">
-      <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-[6px] focus:bg-paper focus:px-3 focus:py-2 focus:text-pine">
+      <a href="#main" className={SKIP_LINK}>
         Skip to content
       </a>
 
@@ -143,7 +169,7 @@ export function AppShell({ me, children }: { me: Me; children: React.ReactNode }
         <button
           ref={accountBtn}
           type="button"
-          className="mt-auto flex min-h-[44px] items-center px-3 text-left text-[1rem] text-ink underline underline-offset-2"
+          className={SIDE_ACCOUNT}
           onClick={() => setAccountOpen(true)}
         >
           {me.nickname}
@@ -160,7 +186,7 @@ export function AppShell({ me, children }: { me: Me; children: React.ReactNode }
             <button
               ref={mobileBtn}
               type="button"
-              className="min-h-[44px] min-w-[44px] px-2 text-[1rem] font-semibold text-ink underline underline-offset-2 min-[900px]:invisible"
+              className={TOP_ACCOUNT}
               aria-label={`Account, ${me.nickname}`}
               onClick={() => setAccountOpen(true)}
             >
@@ -169,12 +195,12 @@ export function AppShell({ me, children }: { me: Me; children: React.ReactNode }
           </div>
         </header>
 
-        <main id="main" className="mx-auto w-full max-w-[680px] px-4 pb-[calc(var(--nav-h)+var(--safe-bottom)+2rem)] pt-6 sm:px-6 min-[900px]:pb-10">
+        <main id="main" className={MAIN}>
           <TimerBanner me={me} />
           {children}
         </main>
 
-        <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-30 border-t border-rule bg-paper pb-[var(--safe-bottom)] min-[900px]:hidden">
+        <nav aria-label="Main" className={BOTTOM_NAV}>
           <div className="mx-auto grid h-[var(--nav-h)] max-w-[680px] grid-cols-3">
             <NavLinks pathname={pathname} query={query} />
           </div>

@@ -2,12 +2,24 @@ import type { U } from '@/lib/types'
 import { clearOwnedStorage, dropForeignState } from './timer'
 
 let owner: U | null = null
+let cleanedFor: U | null = null
 let switching = false
+
+/**
+ * Names who this tab was built for, so requests carry it from the very first fetch.
+ * It only records the name and touches no storage, so the shell calls it while rendering,
+ * before any child mounts and loads data.
+ */
+export function claimSignedInOwner(id: U) {
+  if (typeof window === 'undefined' || switching) return
+  owner = id
+}
 
 /** Records who this tab was built for and forgets anything stored by someone else. */
 export function setSignedInOwner(id: U) {
-  if (owner === id) return
-  owner = id
+  claimSignedInOwner(id)
+  if (cleanedFor === id) return
+  cleanedFor = id
   dropForeignState(id)
 }
 
@@ -25,6 +37,7 @@ export function ownerSwitched() {
   if (switching || typeof window === 'undefined') return
   switching = true
   owner = null
+  cleanedFor = null
   clearOwnedStorage()
   window.location.reload()
 }

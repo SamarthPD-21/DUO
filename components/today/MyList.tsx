@@ -10,6 +10,9 @@ import { CarrySheet } from './CarrySheet'
 import { useTaskActions } from './useTaskActions'
 import type { Notice } from './todayShared'
 
+const DONE_SUMMARY =
+  'flex min-h-[44px] cursor-pointer list-none items-center text-[0.875rem] font-semibold text-graphite'
+
 function sortOpen(tasks: Task[]) {
   const open = tasks.filter((t) => !t.done)
   const pinned = open.filter((t) => t.pinned).sort((a, b) => a.sort - b.sort || a.id - b.id)
@@ -38,7 +41,14 @@ function AddTask({ disabled, onAdd }: { disabled: boolean; onAdd: (title: string
     >
       <div className="min-w-0 flex-1">
         <label className="sr-only" htmlFor="new-task">Add a task</label>
-        <input id="new-task" className="field" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="+ Add a task" maxLength={200} />
+        <input
+          id="new-task"
+          className="field"
+          value={title}
+          onChange={(e) => setTitle(e.target.value)}
+          placeholder="+ Add a task"
+          maxLength={200}
+        />
       </div>
       <button className="btn-primary" type="submit" disabled={disabled || !title.trim()}>Add</button>
     </form>
@@ -87,7 +97,12 @@ export function MyList({ day, refresh, notify, onMark, onFocus }: {
       </div>
 
       {isToday && day.yesterdayOpen.length > 0 ? (
-        <button type="button" className="btn-link" disabled={actions.busy === 'carry'} onClick={() => setCarryOpen(true)}>
+        <button
+          type="button"
+          className="btn-link"
+          disabled={actions.busy === 'carry'}
+          onClick={() => setCarryOpen(true)}
+        >
           From yesterday ({day.yesterdayOpen.length})
         </button>
       ) : null}
@@ -109,7 +124,7 @@ export function MyList({ day, refresh, notify, onMark, onFocus }: {
 
       {done.length > 0 ? (
         <details className="border-t border-rule">
-          <summary className="flex min-h-[44px] cursor-pointer list-none items-center text-[0.875rem] font-semibold text-graphite">
+          <summary className={DONE_SUMMARY}>
             Done ({done.length})
           </summary>
           <TaskRows tasks={done} {...rowProps} />

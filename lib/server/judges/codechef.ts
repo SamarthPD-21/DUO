@@ -11,7 +11,7 @@ function firstNumber(source: string, patterns: readonly RegExp[]): number | null
   return null;
 }
 
-export function parseCodeChef(html: string): JudgeSnapshot {
+function parseCodeChef(html: string): JudgeSnapshot {
   const solved = firstNumber(html, [
     /Total\s+Problems\s+Solved\s*:\s*<\/?[^>]*>\s*([\d,]+)/i,
     /Total\s+Problems\s+Solved\s*:\s*([\d,]+)/i,

@@ -113,7 +113,13 @@ export function TodayHeader({ owner, date, today, marked, drawMark, hasMission, 
           ) : null}
         </div>
         {marked || drawMark ? (
-          <svg aria-hidden="true" width="72" height="10" viewBox="0 0 72 10" className={drawMark ? 'duo-mark mt-1 block' : 'mt-1 block'}>
+          <svg
+            aria-hidden="true"
+            width="72"
+            height="10"
+            viewBox="0 0 72 10"
+            className={drawMark ? 'duo-mark mt-1 block' : 'mt-1 block'}
+          >
             <line x1="0" y1="2" x2="44" y2="2" stroke="#232C28" strokeWidth="2" strokeLinecap="round" />
             <line x1="0" y1="8" x2="62" y2="8" stroke="#963F30" strokeWidth="2" strokeLinecap="round" />
           </svg>
@@ -122,7 +128,12 @@ export function TodayHeader({ owner, date, today, marked, drawMark, hasMission, 
         )}
       </div>
       <details ref={optionsRef} className="relative">
-        <summary className="flex min-h-[44px] cursor-pointer list-none items-center px-2 text-[0.875rem] text-graphite underline underline-offset-2">
+        <summary
+          className={
+            'flex min-h-[44px] cursor-pointer list-none items-center px-2 text-[0.875rem] text-graphite '
+            + 'underline underline-offset-2'
+          }
+        >
           Date options
         </summary>
         <div className="absolute right-0 z-10 mt-1 w-44 border border-rule bg-paper p-2 shadow-sm">

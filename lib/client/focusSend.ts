@@ -2,7 +2,7 @@ import type { Focus } from '@/lib/types'
 import { api, ApiError } from './api'
 import type { PendingFocusSave } from './timer'
 
-export type SendResult =
+type SendResult =
   | { kind: 'saved' }
   | { kind: 'missing' }
   | { kind: 'rejected' }
@@ -19,7 +19,7 @@ const sameLink = (stored: number | null, sent: number | null) => stored === sent
  * clears them when a task or track is deleted, and a deleted task can be
  * unlinked here after the entry was recorded. Date, minutes and note must match.
  */
-export function storedMatches(stored: Focus | undefined, sent: PendingFocusSave): boolean {
+function storedMatches(stored: Focus | undefined, sent: PendingFocusSave): boolean {
   if (!stored) return false
   return (
     stored.date === sent.date &&

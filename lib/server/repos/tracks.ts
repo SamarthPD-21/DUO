@@ -13,7 +13,7 @@ export function listBothTracks(): Track[] {
     "SELECT id,user_id,name,sort FROM tracks ORDER BY user_id,sort,id",
   ).map((r) => ({ id: r.id, userId: r.user_id, name: r.name, sort: r.sort }));
 }
-export function getTrack(user: U, id: number): Track | null {
+function getTrack(user: U, id: number): Track | null {
   const r = one<{ id: number; user_id: U; name: string; sort: number }>(
     getDb(),
     "SELECT id,user_id,name,sort FROM tracks WHERE id=? AND user_id=?",

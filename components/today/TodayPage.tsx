@@ -76,7 +76,11 @@ export function TodayPage({ initialDay }: { initialDay: Day }) {
         onCheckin={() => setCheckinOpen(true)}
       />
 
-      <TodaySummary day={day} onPartner={(focusMessage) => setPartnerOpen({ focusMessage })} onRefresh={refreshQuietly} />
+      <TodaySummary
+        day={day}
+        onPartner={(focusMessage) => setPartnerOpen({ focusMessage })}
+        onRefresh={refreshQuietly}
+      />
 
       <IntentionSection
         date={date}
@@ -104,7 +108,10 @@ export function TodayPage({ initialDay }: { initialDay: Day }) {
       ) : null}
 
       {notice ? (
-        <p role={notice.kind === 'err' ? 'alert' : 'status'} className={notice.kind === 'err' ? 'error-text' : 'meta text-pine'}>
+        <p
+          role={notice.kind === 'err' ? 'alert' : 'status'}
+          className={notice.kind === 'err' ? 'error-text' : 'meta text-pine'}
+        >
           {notice.text}
         </p>
       ) : null}

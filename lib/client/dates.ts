@@ -1,7 +1,13 @@
-export const DEFAULT_TZ = 'Asia/Kolkata'
+const DEFAULT_TZ = 'Asia/Kolkata'
 
-const dayFmt = (timeZone: string) => new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' })
-const longDateFmt = new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' })
+const dayFmt = (timeZone: string) =>
+  new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' })
+const longDateFmt = new Intl.DateTimeFormat('en-GB', {
+  weekday: 'short',
+  day: 'numeric',
+  month: 'short',
+  timeZone: 'UTC',
+})
 
 export function todayIso(now = Date.now(), timeZone = DEFAULT_TZ): string {
   return dayFmt(timeZone).format(new Date(now))

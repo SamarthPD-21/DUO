@@ -6,6 +6,8 @@ test('mobile layout has no sideways scroll and can add a task', async ({ page })
   await page.getByLabel('Add a task').fill(title)
   await page.getByRole('button', { name: 'Add', exact: true }).click()
   await expect(page.getByRole('checkbox', { name: `Mark ${title} as done` })).toBeVisible()
-  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  )
   expect(overflow).toBeLessThanOrEqual(1)
 })

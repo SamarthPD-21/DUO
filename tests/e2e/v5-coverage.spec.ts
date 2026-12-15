@@ -5,11 +5,21 @@ async function sidewaysOverflow(page: Page): Promise<number> {
   return page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
 }
 
-/** Presses Tab until the target holds focus, failing if it never does. */
-async function tabTo(page: Page, target: Locator, maxPresses = 25) {
+/**
+ * Presses Tab (or Shift+Tab when the target comes before the focused element) until the target
+ * holds focus, failing if it never does. Moving toward the target, rather than always forward,
+ * keeps the number of presses independent of how much content the page holds.
+ */
+async function tabTo(page: Page, target: Locator, maxPresses = 8) {
   for (let i = 0; i < maxPresses; i++) {
-    if (await target.evaluate((el) => el === document.activeElement)) break
-    await page.keyboard.press('Tab')
+    const direction = await target.evaluate((el) => {
+      const active = document.activeElement
+      if (el === active) return 0
+      if (!active || active === document.body) return 1
+      return active.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING ? 1 : -1
+    })
+    if (direction === 0) break
+    await page.keyboard.press(direction > 0 ? 'Tab' : 'Shift+Tab')
   }
   await expect(target).toBeFocused()
 }
@@ -73,7 +83,8 @@ test('note save conflict keeps the draft and offers the current version', async 
 
   await sansuPage.goto('/week')
   await notesOf(sansuPage).locator('summary').click()
-  await notesOf(sansuPage).getByRole('listitem').filter({ hasText: title }).getByRole('button', { name: 'Open' }).click()
+  const sansuRow = notesOf(sansuPage).getByRole('listitem').filter({ hasText: title })
+  await sansuRow.getByRole('button', { name: 'Open' }).click()
   const sansuSheet = sansuPage.getByRole('dialog', { name: 'Note', exact: true })
   await sansuSheet.getByLabel('Body').fill('Sansu version')
   await sansuSheet.getByRole('button', { name: 'Save' }).click()

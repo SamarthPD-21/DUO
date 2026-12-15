@@ -9,21 +9,21 @@ import {
   claimJudgeAttempt,
   listJudgeHandles,
   commitAttempt,
-} from "../repos/judges";
+} from "../repos/judgeAttempts";
 import { syncContestFeeds } from "../repos/contests";
 
 const STALE_AFTER_MS = 20 * 60_000;
 const FORCE_FLOOR_MS = 60_000;
 const inFlight = new Map<UserId, Promise<SyncResult>>();
 
-export interface SyncOptions {
+interface SyncOptions {
   force?: boolean;
   fetcher?: JudgeFetcher;
   now?: number;
   wait?: Wait;
 }
 
-export interface SyncResult {
+interface SyncResult {
   rateLimited: boolean;
   refreshed: Judge[];
 }
@@ -73,7 +73,7 @@ async function runSync(user: UserId, options: SyncOptions): Promise<SyncResult> 
   return { rateLimited: force && handles.length > 0 && !attempted.length, refreshed: attempted };
 }
 
-export function syncUser(user: UserId, options: SyncOptions = {}): Promise<SyncResult> {
+function syncUser(user: UserId, options: SyncOptions = {}): Promise<SyncResult> {
   const existing = inFlight.get(user);
   if (existing) return existing;
   const promise = runSync(user, options).finally(() => {

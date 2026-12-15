@@ -60,7 +60,14 @@ test("Check-in edits change only the fields sent and keep reflections as written
 
   const fresh = "2026-12-11";
   await call("checkins/" + fresh, "PATCH", samu, { tomorrow: "  plan  " });
-  assert.deepEqual((await day(fresh)).checkin, { energy: 3, mood: 3, hours: 0, wins: "", blockers: "", tomorrow: "  plan  " });
+  assert.deepEqual((await day(fresh)).checkin, {
+    energy: 3,
+    mood: 3,
+    hours: 0,
+    wins: "",
+    blockers: "",
+    tomorrow: "  plan  ",
+  });
 
   await call("checkins/" + date, "PATCH", samu, {}, 400);
   await call("checkins/" + date, "PATCH", samu, { wins: "x".repeat(2001) }, 400);

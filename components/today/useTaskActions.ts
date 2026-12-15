@@ -120,11 +120,13 @@ export function useTaskActions({ day, refresh, notify, onMark }: {
     await refresh()
     setBusy(null)
     if (!failure) {
-      notify({ kind: 'ok', text: tasks.length === 1 ? 'Moved 1 task to today.' : `Moved ${tasks.length} tasks to today.` })
+      const text = tasks.length === 1 ? 'Moved 1 task to today.' : `Moved ${tasks.length} tasks to today.`
+      notify({ kind: 'ok', text })
     } else if (stuck.length === 0) {
       notify({ kind: 'err', text: `Couldn’t move these tasks, so none were moved. ${em(failure)}` })
     } else {
-      notify({ kind: 'err', text: `Couldn’t move every task. ${stuck.length} already moved to today; check your list.` })
+      const text = `Couldn’t move every task. ${stuck.length} already moved to today; check your list.`
+      notify({ kind: 'err', text })
     }
   }
 

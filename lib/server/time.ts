@@ -1,5 +1,4 @@
 import { TZ } from "./config";
-import { DAY_MILLISECONDS } from "./constants";
 
 export function todayInTz(now = new Date(), timeZone = TZ): string {
   const parts = new Intl.DateTimeFormat("en-CA", {
@@ -18,8 +17,3 @@ export function shiftDate(date: string, days: number): string {
   return result.toISOString().slice(0, 10);
 }
 
-export function daysBetween(start: string, end: string): number {
-  return Math.round(
-    (Date.parse(`${end}T00:00:00Z`) - Date.parse(`${start}T00:00:00Z`)) / DAY_MILLISECONDS,
-  );
-}
