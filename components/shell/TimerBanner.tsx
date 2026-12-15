@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react'
 import type { Me } from '@/lib/types'
 import { api } from '@/lib/client/api'
-import { loadTimer, pause, remainingNow, resume, saveTimer, type TimerState } from '@/lib/client/timer'
+import { loadPendingSave, loadTimer, pause, remainingNow, resume, savePendingSave, saveTimer, type TimerState } from '@/lib/client/timer'
 
 function fmt(total: number) {
   const m = Math.floor(total / 60)
@@ -45,13 +45,23 @@ export function TimerBanner({ me }: { me: Me }) {
 
   async function save() {
     if (!timer) return
-    const elapsed = Math.floor((timer.durationSec - remainingNow(timer, Date.now())) / 60)
-    if (elapsed <= 0) { setError('Focus must be at least 1 minute before saving.'); return }
+    const snapshot = timer
+    const existing = loadPendingSave()
+    const payload = existing && existing.requestId === snapshot.requestId
+      ? existing
+      : { requestId: snapshot.requestId, date: snapshot.date, trackId: snapshot.trackId, taskId: snapshot.taskId, minutes: Math.floor((snapshot.durationSec - remainingNow(snapshot, Date.now())) / 60), note: '' }
+    if (payload.minutes <= 0) { setError('Focus must be at least 1 minute before saving.'); return }
+    if (payload.minutes > 1440) { setError('Focus can be saved for up to 24 hours.'); return }
+    savePendingSave(payload)
     setBusy(true); setError(null)
     try {
-      await api.createFocus({ date: timer.date, trackId: timer.trackId, taskId: timer.taskId, minutes: elapsed, note: '', requestId: timer.requestId })
-      persist(null)
-      window.dispatchEvent(new Event('duo:timer-saved'))
+      await api.createFocus(payload)
+      savePendingSave(null)
+      const current = loadTimer()
+      if (current?.requestId === snapshot.requestId) {
+        persist(null)
+        window.dispatchEvent(new Event('duo:timer-saved'))
+      }
     } catch {
       setError('Couldn’t save focus. Try again.')
     } finally {
@@ -60,18 +70,18 @@ export function TimerBanner({ me }: { me: Me }) {
   }
 
   return (
-    <div className="mb-4 border border-rule px-3 py-2" role="status" aria-live="polite">
+    <div className="mb-4 border border-rule px-3 py-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-[0.9375rem] text-ink">
           <span className="font-semibold">Focus</span>{' '}
-          <span className="tabular-nums">{fmt(rem)}</span>{' '}
-          <span className="meta">{timer.running && !done ? 'Running' : done ? 'Ready to save' : 'Paused'}</span>
+          <span className="tabular-nums" aria-label={`${Math.floor(rem / 60)} minutes ${rem % 60} seconds remaining`}>{fmt(rem)}</span>{' '}
+          <span className="meta" aria-live="polite">{timer.running && !done ? 'Running' : done ? 'Ready to save' : 'Paused'}</span>
         </p>
         <div className="flex flex-wrap gap-2">
           {timer.running && !done ? <button type="button" className="btn-link" onClick={() => persist(pause(timer, Date.now()))}>Pause</button> : null}
           {!timer.running && !done ? <button type="button" className="btn-link" onClick={() => persist(resume(timer, Date.now()))}>Resume</button> : null}
           <button type="button" className="btn-link" disabled={busy} onClick={() => void save()}>Save</button>
-          <button type="button" className="btn-link" onClick={() => { persist(null); setError(null) }}>Discard</button>
+          <button type="button" className="btn-link" disabled={busy} onClick={() => { persist(null); setError(null) }}>Discard</button>
         </div>
       </div>
       {error ? <p role="alert" className="error-text mt-1">{error}</p> : null}

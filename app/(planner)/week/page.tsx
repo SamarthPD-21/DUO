@@ -1,5 +1,5 @@
 import { redirect } from 'next/navigation'
-import { isIsoDate, mondayOf, todayIso } from '@/lib/client/dates'
+import { isIsoDate, mondayOf } from '@/lib/client/dates'
 import { requireMe } from '@/lib/server/auth'
 import { getWeek } from '@/lib/server/repos/stats'
 import { WeekPage } from '@/components/week/WeekPage'
@@ -11,8 +11,8 @@ export default async function Page({ searchParams }: Props) {
   const raw = typeof sp.date === 'string' ? sp.date : undefined
   if (raw && !isIsoDate(raw)) redirect('/week')
   const me = await requireMe()
-  const date = raw ?? todayIso()
+  const date = raw ?? me.today
   const from = mondayOf(date)
   const data = getWeek(me.id, from)
-  return <WeekPage key={`${date}-${data.days[0]?.date ?? ''}`} initial={data} selectedDate={date} />
+  return <WeekPage key={`${date}-${data.days[0]?.date ?? ''}`} initial={data} selectedDate={date} explicitDate={Boolean(raw)} />
 }

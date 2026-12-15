@@ -1,0 +1,144 @@
+import type { Page } from '@playwright/test'
+import { test, expect, uniqueTitle, todayInAppTz, plusDays } from './fixtures'
+
+test.describe('layout and motion', () => {
+  test.use({ viewport: { width: 360, height: 740 } })
+
+  test('no sideways scroll on signed-in views', async ({ page }) => {
+    for (const path of ['/', '/practice', '/week']) {
+      await page.goto(path)
+      const overflow = await page.evaluate(() => {
+        const el = document.documentElement
+        return { sw: el.scrollWidth, cw: el.clientWidth }
+      })
+      expect(overflow.sw - overflow.cw, `overflow on ${path}`).toBeLessThanOrEqual(1)
+    }
+  })
+})
+
+test.describe('reduced motion', () => {
+  test.use({ contextOptions: { reducedMotion: 'reduce' } })
+
+  test('reduced motion keeps task and cheer flows usable', async ({ samuPage, sansuPage }) => {
+    await samuPage.goto('/')
+    const title = uniqueTitle('Reduced motion task')
+    await samuPage.getByLabel('Add a task').fill(title)
+    await samuPage.getByRole('button', { name: 'Add', exact: true }).click()
+    const box = samuPage.getByRole('checkbox', { name: `Mark ${title} as done` })
+    await expect(box).toBeVisible()
+    await box.click()
+    await expect(samuPage.getByText('Task done.')).toBeVisible()
+    await expect(samuPage.getByRole('button', { name: 'Undo' })).toBeVisible()
+
+    await sansuPage.goto('/')
+    await sansuPage.getByRole('button', { name: /Samu/ }).click()
+    const dialog = sansuPage.getByRole('dialog', { name: /Samu today/ })
+    const msg = uniqueTitle('Calm hi')
+    await dialog.getByLabel('Say hi').fill(msg)
+    await dialog.getByRole('button', { name: 'Send' }).click()
+    await expect(dialog.getByText(msg)).toBeVisible()
+  })
+
+  test('both done celebration appears under reduced motion', async ({ samuPage, sansuPage }) => {
+    const today = todayInAppTz()
+    const a = uniqueTitle('Both A')
+    const b = uniqueTitle('Both B')
+
+    async function clearOpen(page: Page) {
+      for (let i = 0; i < 40; i++) {
+        const open = page.getByRole('checkbox', { name: /Mark .* as done/ })
+        const n = await open.count()
+        if (n === 0) return
+        await open.first().click()
+        await expect(open).toHaveCount(n - 1)
+      }
+    }
+
+    await samuPage.goto(`/?date=${today}`)
+    await samuPage.getByLabel('Add a task').fill(a)
+    await samuPage.getByRole('button', { name: 'Add', exact: true }).click()
+    await expect(samuPage.getByRole('checkbox', { name: `Mark ${a} as done` })).toBeVisible()
+    await clearOpen(samuPage)
+
+    await sansuPage.goto(`/?date=${today}`)
+    await sansuPage.getByLabel('Add a task').fill(b)
+    await sansuPage.getByRole('button', { name: 'Add', exact: true }).click()
+    await expect(sansuPage.getByRole('checkbox', { name: `Mark ${b} as done` })).toBeVisible()
+    await clearOpen(sansuPage)
+
+    await sansuPage.evaluate((d) => localStorage.removeItem(`duo.both.${d}`), today)
+    await sansuPage.goto(`/?date=${today}`)
+    await expect(sansuPage.getByRole('status').filter({ hasText: 'You both did it today.' })).toBeVisible()
+  })
+})
+
+test.describe('more v5 coverage', () => {
+  test('carry moves task to today and removes it from yesterday', async ({ page }) => {
+    const today = todayInAppTz()
+    const yesterday = plusDays(today, -1)
+    const title = uniqueTitle('Carry source')
+    await page.goto(`/?date=${yesterday}`)
+    await page.getByLabel('Add a task').fill(title)
+    await page.getByRole('button', { name: 'Add', exact: true }).click()
+    await expect(page.getByRole('button', { name: title }).first()).toBeVisible()
+
+    await page.goto('/')
+    await page.getByRole('button', { name: /From yesterday/ }).click()
+    const carry = page.getByRole('dialog', { name: 'From yesterday' })
+    await carry.getByLabel(title).check()
+    await carry.getByRole('button', { name: 'Move to today' }).click()
+    await expect(page.getByRole('checkbox', { name: `Mark ${title} as done` })).toBeVisible()
+
+    await page.goto(`/?date=${yesterday}`)
+    await expect(page.getByRole('button', { name: title })).toHaveCount(0)
+  })
+
+  test('future day is planning-only', async ({ page }) => {
+    const tomorrow = plusDays(todayInAppTz(), 1)
+    const title = uniqueTitle('Future')
+    await page.goto(`/?date=${tomorrow}`)
+    await page.getByLabel('Add a task').fill(title)
+    await page.getByRole('button', { name: 'Add', exact: true }).click()
+    await expect(page.getByText('Planning only for future days.')).toBeVisible()
+    await expect(page.getByRole('checkbox', { name: `Mark ${title} as done` })).toBeDisabled()
+  })
+
+  test('disconnect handle asks for confirmation', async ({ page }) => {
+    await page.goto('/practice')
+    await page.getByRole('button', { name: 'Handles and target' }).click()
+    const settings = page.getByRole('dialog', { name: 'Handles and target' })
+    await settings.getByLabel('LeetCode handle').fill('someone')
+    await settings.getByRole('button', { name: 'Save' }).click()
+    await expect(page.getByRole('dialog', { name: 'Handles and target' })).toHaveCount(0)
+    await expect(page.getByText('someone')).toBeVisible()
+
+    await page.getByRole('button', { name: 'Handles and target' }).click()
+    const settings2 = page.getByRole('dialog', { name: 'Handles and target' })
+    await expect(settings2.getByLabel('LeetCode handle')).toHaveValue('someone')
+    await settings2.getByLabel('LeetCode handle').fill('')
+    await settings2.getByRole('button', { name: 'Save' }).click()
+    await expect(settings2.getByText('Disconnect this handle?')).toBeVisible()
+    await settings2.getByRole('button', { name: 'Cancel' }).click()
+    await settings2.getByRole('button', { name: 'Save' }).click()
+    await expect(settings2.getByText('Disconnect this handle?')).toBeVisible()
+    await settings2.getByRole('button', { name: 'Disconnect', exact: true }).click()
+    await expect(page.getByRole('dialog', { name: 'Handles and target' })).toHaveCount(0)
+    await expect(page.getByText('someone')).toHaveCount(0)
+  })
+
+  test('problem log delete updates the list', async ({ page }) => {
+    const title = uniqueTitle('Delete me')
+    await page.goto('/practice')
+    await page.getByRole('button', { name: 'Log problem' }).click()
+    const log = page.getByRole('dialog', { name: 'Log problem' })
+    await log.getByLabel('Title').fill(title)
+    await log.getByRole('button', { name: 'Save problem' }).click()
+    await expect(page.getByText(title)).toBeVisible()
+
+    await page.getByRole('button', { name: 'Open problem log' }).click()
+    const sheet = page.getByRole('dialog', { name: 'Problem log' })
+    await expect(sheet.getByText(title)).toBeVisible()
+    await sheet.getByRole('button', { name: 'Delete' }).first().click()
+    await expect(sheet.getByText(title)).toHaveCount(0)
+  })
+})

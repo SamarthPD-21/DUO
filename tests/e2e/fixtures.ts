@@ -15,6 +15,13 @@ export function todayInAppTz(): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
 }
 
+/** The ISO date a number of days away from another ISO date. */
+export function plusDays(iso: string, days: number): string {
+  const d = new Date(`${iso}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+
 /** A title no other spec will produce, so assertions never match leftovers. */
 export function uniqueTitle(prefix: string): string {
   return `${prefix} ${Date.now().toString(36)}`;

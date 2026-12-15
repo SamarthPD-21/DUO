@@ -43,7 +43,7 @@ export function PartnerSheet({ day, open, focusMessage, onClose }: { day: Day; o
         if (cancelled) return
         const incoming = page.items.filter((x) => x.fromUser !== day.me.id)
         const fresh = incoming.filter((x) => !seenIds.current.has(x.id))
-        if (initialSeen.current && fresh.length > 0) {
+        if (fresh.length > 0) {
           setPopped(fresh.map((x) => x.id))
           window.setTimeout(() => setPopped([]), 900)
         }
@@ -52,10 +52,10 @@ export function PartnerSheet({ day, open, focusMessage, onClose }: { day: Day; o
         setCheers(page.items)
         setNextBefore(page.next)
         setLoaded(true)
-        const unread = incoming.filter((x) => !x.seen)
+        const unread = fresh.filter((x) => !x.seen)
         const failed: number[] = []
         for (const c of unread) {
-          try { await api.markCheerSeen(c.id) } catch { if (!isAbort) failed.push(c.id) }
+          try { await api.markCheerSeen(c.id) } catch (err) { if (!isAbort(err)) failed.push(c.id) }
         }
         if (!cancelled) setFailedSeen(failed)
         if (focusMessage) window.setTimeout(() => taRef.current?.focus(), 60)
@@ -99,9 +99,20 @@ export function PartnerSheet({ day, open, focusMessage, onClose }: { day: Day; o
     setLoadingMore(true)
     try {
       const page = await api.cheers(nextBefore)
+      const incoming = page.items.filter((c) => c.fromUser !== day.me.id && !seenIds.current.has(c.id))
       for (const c of page.items) seenIds.current.add(c.id)
       setCheers((prev) => [...prev, ...page.items.filter((c) => !prev.some((p) => p.id === c.id))])
       setNextBefore(page.next)
+      const unread = incoming.filter((x) => !x.seen)
+      if (unread.length > 0) {
+        setPopped((prev) => [...prev, ...unread.map((x) => x.id)])
+        window.setTimeout(() => setPopped([]), 900)
+        const failed: number[] = []
+        for (const c of unread) {
+          try { await api.markCheerSeen(c.id) } catch (err) { if (!isAbort(err)) failed.push(c.id) }
+        }
+        if (failed.length > 0) setFailedSeen((prev) => Array.from(new Set([...prev, ...failed])))
+      }
     } catch (err) {
       if (!isAbort(err)) setError('Couldn’t load more messages.')
     } finally { setLoadingMore(false) }

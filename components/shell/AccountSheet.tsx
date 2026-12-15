@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import type { Me, Track } from '@/lib/types'
 import { api, ApiError } from '@/lib/client/api'
+import { clearOwnedStorage } from '@/lib/client/timer'
 import { Sheet } from '@/components/ui/Sheet'
 
 export function AccountSheet({ me, open, onClose }: { me: Me; open: boolean; onClose: () => void }) {
@@ -140,8 +141,7 @@ function SignOut() {
         setBusy(true); setError(null)
         try {
           await api.logout()
-          try { window.sessionStorage.clear() } catch {}
-          try { window.localStorage.removeItem('duo.timer.v1') } catch {}
+          clearOwnedStorage()
           router.replace('/login')
           router.refresh()
         } catch {

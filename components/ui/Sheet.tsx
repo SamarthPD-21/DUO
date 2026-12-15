@@ -2,36 +2,45 @@
 
 import { useEffect, useId, useRef } from 'react'
 import { useCalmMotion } from '@/lib/client/motion'
+import { registerDialogSession } from './dialogStack'
 
 export function Sheet({ open, title, onClose, children }: { open: boolean; title: string; onClose: () => void; children: React.ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null)
   const titleId = useId()
-  const returnFocus = useRef<HTMLElement | null>(null)
+  const onCloseRef = useRef(onClose)
   const { reduced } = useCalmMotion()
 
   useEffect(() => {
+    onCloseRef.current = onClose
+  }, [onClose])
+
+  useEffect(() => {
     const dialog = ref.current
-    if (!dialog) return
-    if (open && !dialog.open) {
-      returnFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
-      dialog.showModal()
-      const first = dialog.querySelector<HTMLElement>('input:not([type=hidden]), textarea, select, button')
-      window.setTimeout(() => first?.focus(), reduced ? 0 : 30)
-    } else if (!open && dialog.open) {
-      dialog.close()
-      const target = returnFocus.current
-      if (target?.isConnected) target.focus()
-      else window.dispatchEvent(new Event('duo:restore-focus'))
+    if (!dialog || !open) return
+
+    const release = registerDialogSession(() => onCloseRef.current())
+    if (!dialog.open) dialog.showModal()
+
+    const first = dialog.querySelector<HTMLElement>('input:not([type=hidden]), textarea, select, button')
+    const focusTimer = window.setTimeout(() => first?.focus(), reduced ? 0 : 30)
+
+    return () => {
+      window.clearTimeout(focusTimer)
+      if (dialog.open) dialog.close()
+      release()
     }
   }, [open, reduced])
 
   useEffect(() => {
     const dialog = ref.current
     if (!dialog) return
-    const onCancel = (e: Event) => { e.preventDefault(); onClose() }
+    const onCancel = (e: Event) => {
+      e.preventDefault()
+      onCloseRef.current()
+    }
     dialog.addEventListener('cancel', onCancel)
     return () => dialog.removeEventListener('cancel', onCancel)
-  }, [onClose])
+  }, [])
 
   return (
     <dialog

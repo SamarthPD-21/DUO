@@ -1,11 +1,12 @@
 'use client'
 
 import Link from 'next/link'
-import { usePathname, useSearchParams } from 'next/navigation'
+import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { useEffect, useRef, useState } from 'react'
 import type { Me } from '@/lib/types'
 import { cn } from '@/lib/client/theme'
-import { isIsoDate } from '@/lib/client/dates'
+import { isIsoDate, todayIso } from '@/lib/client/dates'
+import { api } from '@/lib/client/api'
 import { AccountSheet } from './AccountSheet'
 import { TimerBanner } from './TimerBanner'
 
@@ -29,7 +30,7 @@ function NavLinks({ pathname, query }: { pathname: string; query: string }) {
     <>
       {NAV.map((item) => {
         const active = item.match(pathname)
-        const href = item.href === '/' ? '/' : `${item.href}${query}`
+        const href = item.href === '/' ? (active ? '/' : (query ? `/${query}` : '/')) : `${item.href}${query}`
         return (
           <Link
             key={item.href}
@@ -50,13 +51,15 @@ function NavLinks({ pathname, query }: { pathname: string; query: string }) {
 
 export function AppShell({ me, children }: { me: Me; children: React.ReactNode }) {
   const pathname = usePathname()
+  const router = useRouter()
   const searchParams = useSearchParams()
   const [accountOpen, setAccountOpen] = useState(false)
   const [prevPath, setPrevPath] = useState(pathname)
   const accountBtn = useRef<HTMLButtonElement>(null)
   const mobileBtn = useRef<HTMLButtonElement>(null)
   const rawDate = searchParams.get('date')
-  const query = rawDate && isIsoDate(rawDate) && rawDate !== me.today ? `?date=${rawDate}` : ''
+  const selectedDate = rawDate && isIsoDate(rawDate) ? rawDate : me.today
+  const query = selectedDate !== me.today ? `?date=${selectedDate}` : ''
 
   if (prevPath !== pathname) {
     setPrevPath(pathname)
@@ -71,6 +74,26 @@ export function AppShell({ me, children }: { me: Me; children: React.ReactNode }
     window.addEventListener('duo:restore-focus', restore)
     return () => window.removeEventListener('duo:restore-focus', restore)
   }, [])
+
+  useEffect(() => {
+    void api.sync(false).catch(() => {})
+    const onVis = () => { if (document.visibilityState === 'visible') void api.sync(false).catch(() => {}) }
+    const tick = window.setInterval(() => { if (document.visibilityState === 'visible') void api.sync(false).catch(() => {}) }, 20 * 60 * 1000)
+    document.addEventListener('visibilitychange', onVis)
+    return () => { window.clearInterval(tick); document.removeEventListener('visibilitychange', onVis) }
+  }, [])
+
+  useEffect(() => {
+    if (rawDate) return
+    const check = () => {
+      const nowDate = todayIso(Date.now(), me.timeZone)
+      if (nowDate !== me.today) router.refresh()
+    }
+    const onVis = () => { if (document.visibilityState === 'visible') check() }
+    const tick = window.setInterval(check, 60000)
+    document.addEventListener('visibilitychange', onVis)
+    return () => { window.clearInterval(tick); document.removeEventListener('visibilitychange', onVis) }
+  }, [rawDate, me.today, me.timeZone, router])
 
   return (
     <div className="min-h-dvh min-[900px]:grid min-[900px]:grid-cols-[160px_1fr]">

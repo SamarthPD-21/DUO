@@ -40,7 +40,7 @@ export function TodayPage({ initialDay }: { initialDay: Day }) {
   const [greet, setGreet] = useState(false)
   const [partnerPulse, setPartnerPulse] = useState(false)
   const [tickHearts, setTickHearts] = useState<Heart[]>([])
-  const [tickPop, setTickPop] = useState(false)
+  const [tickPopId, setTickPopId] = useState<number | null>(null)
   const [heartStyle, setHeartStyle] = useState<{ left: number; top: number } | null>(null)
   const dateRef = useRef<HTMLInputElement>(null)
   const tickSeq = useRef(0)
@@ -75,7 +75,7 @@ export function TodayPage({ initialDay }: { initialDay: Day }) {
       if (!silent) setMsg(null)
     } catch (err) {
       if (isAbort(err)) return
-      if (!silent) setMsg({ kind: 'err', text: 'Couldn’t refresh. Showing the last saved data.' })
+      setMsg((prev) => prev ?? { kind: 'err', text: 'Couldn’t refresh. Showing the last saved data.' })
     }
   }, [date, missionDirty])
 
@@ -160,34 +160,42 @@ export function TodayPage({ initialDay }: { initialDay: Day }) {
       const r = origin.getBoundingClientRect()
       setHeartStyle({ left: r.left + r.width / 2, top: r.top + r.height / 2 })
     }
-    if (reduced) {
-      setTickPop(true)
-      window.setTimeout(() => setTickPop(false), 120)
-      return
-    }
+    if (reduced) return
     tickSeq.current += 1
     const nowId = tickSeq.current * 1000 + Date.now() % 1000
-    setTickPop(true)
     setTickHearts(burst(nowId))
-    window.setTimeout(() => setTickPop(false), 220)
     window.setTimeout(() => setTickHearts((h) => h.filter((x) => x.id < nowId || x.id > nowId + 10)), 1000)
   }
 
   function toggleTask(task: Task, origin: HTMLElement | null) {
     if (!canComplete) return
-    if (!task.done) triggerTickHearts(origin)
     void run(`task-${task.id}`, async () => {
       const r = await api.updateTask(task.id, { done: !task.done })
-      await refresh(true)
+      if (!task.done) {
+        if (!r.task.done) {
+          // server did not accept completion as done (shouldn't happen); skip animation
+        } else {
+          triggerTickHearts(origin)
+          setTickPopId(task.id)
+          window.setTimeout(() => setTickPopId(null), 220)
+        }
+        if (r.task.done) {
+          setUndo(task)
+          setMsg({ kind: 'ok', text: 'Task done.' })
+        }
+      } else {
+        setUndo(null)
+        setMsg({ kind: 'ok', text: 'Task reopened.' })
+      }
       if (r.drawMark) setShowMark(true)
-      if (!task.done) { setUndo(task); setMsg({ kind: 'ok', text: 'Task done.' }) } else { setUndo(null); setMsg({ kind: 'ok', text: 'Task reopened.' }) }
+      await refresh(true)
     })
   }
 
   const partnerDone = partner.tasks.filter((t) => t.done).length
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       <div className="flex items-start justify-between gap-3">
         <div>
           <div className="flex items-center gap-3">
@@ -196,11 +204,25 @@ export function TodayPage({ initialDay }: { initialDay: Day }) {
                 {formatLongDate(date)}
               </button>
             </h1>
-            {greet ? (
-              <motion.span aria-hidden="true" className="inline-block origin-[70%_70%] text-[1.25rem]" initial={reduced ? false : { rotate: 0, opacity: 0 }}
-                animate={reduced ? { opacity: 1 } : { opacity: 1, rotate: [0, 18, -10, 14, -6, 0] }}
-                transition={reduced ? { duration: 0.01 } : { duration: 0.9, ease: 'easeInOut' }}>👋</motion.span>
-            ) : <span className="inline-block w-5" aria-hidden="true" />}
+            <span className="inline-flex h-6 w-6 items-center justify-center" aria-hidden="true">
+              {greet ? (
+                <motion.svg
+                  width="20"
+                  height="20"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  className="origin-[70%_70%]"
+                  initial={reduced ? false : { rotate: 0, opacity: 0 }}
+                  animate={reduced ? { opacity: 1 } : { opacity: 1, rotate: [0, 16, -8, 12, -4, 0] }}
+                  transition={reduced ? { duration: 0.01 } : { duration: 0.9, ease: 'easeInOut' }}
+                >
+                  <path d="M7 11V5.5a1.5 1.5 0 0 1 3 0V11" stroke="#52605A" strokeWidth="1.5" strokeLinecap="round" />
+                  <path d="M10 10.5V4.5a1.5 1.5 0 0 1 3 0V10.5" stroke="#52605A" strokeWidth="1.5" strokeLinecap="round" />
+                  <path d="M13 10.5V5.5a1.5 1.5 0 0 1 3 0v6" stroke="#52605A" strokeWidth="1.5" strokeLinecap="round" />
+                  <path d="M16 11.5V8a1.5 1.5 0 0 1 3 0v5.5c0 3-2.2 5.5-5.5 5.5h-1c-2 0-3.7-.9-4.8-2.4L5 13.5a1.6 1.6 0 0 1 2.6-1.8L9 13.6" stroke="#52605A" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+                </motion.svg>
+              ) : null}
+            </span>
             <input ref={dateRef} type="date" className="sr-only" aria-label="Pick a date" value={date} onChange={(e) => { const v = e.target.value; if (v) router.push(`/?date=${v}`) }} />
           </div>
           {!isToday ? <button type="button" className="btn-link mt-1" onClick={() => router.push('/')}>Today</button> : null}
@@ -211,11 +233,11 @@ export function TodayPage({ initialDay }: { initialDay: Day }) {
             </svg>
           ) : <div className="mt-2 h-[10px]" aria-hidden="true" />}
         </div>
-        <details className="relative">
+        <details className="relative" id="date-options">
           <summary className="list-none cursor-pointer min-h-[44px] px-2 py-2 text-[0.875rem] text-graphite underline underline-offset-2">Date options</summary>
           <div className="absolute right-0 z-10 mt-1 w-44 border border-rule bg-paper p-2 shadow-sm">
-            <button type="button" className="btn-link w-full justify-start" onClick={() => { setEditingMission(true); setMissionDirty(true); (document.activeElement as HTMLElement | null)?.blur() }}>{mine.mission ? 'Edit intention' : 'Set intention'}</button>
-            {canCheckin ? <button type="button" className="btn-link w-full justify-start" onClick={() => { setCheckinOpen(true); (document.activeElement as HTMLElement | null)?.blur() }}>Check in</button> : null}
+            <button type="button" className="btn-link w-full justify-start" onClick={() => { setEditingMission(true); setMissionDirty(true); const d = document.getElementById('date-options') as HTMLDetailsElement | null; if (d) d.open = false }}>{mine.mission ? 'Edit intention' : 'Set intention'}</button>
+            {canCheckin ? <button type="button" className="btn-link w-full justify-start" onClick={() => { setCheckinOpen(true); const d = document.getElementById('date-options') as HTMLDetailsElement | null; if (d) d.open = false }}>Check in</button> : null}
           </div>
         </details>
       </div>
@@ -246,8 +268,8 @@ export function TodayPage({ initialDay }: { initialDay: Day }) {
             <span className="text-[1rem] text-ink">
               <span className="inline-flex items-center gap-2 font-semibold">
                 <span className="relative inline-flex h-2.5 w-2.5" aria-hidden="true">
-                  {partnerPulse && !reduced ? <motion.span className="absolute inset-0 rounded-full bg-sansu/40" initial={{ scale: 1, opacity: 0.9 }} animate={{ scale: 2.4, opacity: 0 }} transition={{ duration: 0.5, ease: 'easeOut' }} /> : null}
-                  <span className="relative inline-block h-2.5 w-2.5 rounded-full bg-sansu" />
+                  {partnerPulse && !reduced ? <motion.span className={`absolute inset-0 rounded-full ${day.me.partner.id === 'sansu' ? 'bg-sansu/40' : 'bg-samu/40'}`} initial={{ scale: 1, opacity: 0.9 }} animate={{ scale: 2.4, opacity: 0 }} transition={{ duration: 0.5, ease: 'easeOut' }} /> : null}
+                  <span className={`relative inline-block h-2.5 w-2.5 rounded-full ${day.me.partner.id === 'sansu' ? 'bg-sansu' : 'bg-samu'}`} />
                 </span>
                 {day.me.partner.nickname}
               </span>
@@ -263,38 +285,39 @@ export function TodayPage({ initialDay }: { initialDay: Day }) {
 
       <hr className="rule" />
 
-      <section aria-label="Intention">
-        {editingMission ? (
-          <form className="space-y-2" onSubmit={(e) => {
-            e.preventDefault(); void run('mission', async () => {
-              await api.setIntention(date, mission)
-              setEditingMission(false); setMissionDirty(false); await refresh(true); setMsg({ kind: 'ok', text: 'Saved.' })
-            })
-          }}>
-            <label className="field-label" htmlFor="mission">Intention</label>
-            <input id="mission" className="field" value={mission} maxLength={140} onChange={(e) => { setMission(e.target.value); setMissionDirty(true) }} placeholder="What matters most today?" />
-            <div className="flex flex-wrap gap-2">
-              <button className="btn-primary" type="submit" disabled={busy === 'mission'}>Save</button>
-              <button className="btn-ghost" type="button" onClick={() => { setMission(mine.mission); setMissionDirty(false); setEditingMission(false) }}>Cancel</button>
-              {mine.mission ? <button className="btn-ghost" type="button" onClick={() => void run('mission', async () => { await api.setIntention(date, ''); setMission(''); setMissionDirty(false); setEditingMission(false); await refresh(true) })}>Clear</button> : null}
-            </div>
-          </form>
-        ) : mine.mission ? (
-          <button type="button" className="w-full text-left" onClick={() => { setMission(mine.mission); setMissionDirty(false); setEditingMission(true) }}>
-            <p className="text-[1.0625rem] leading-6 text-ink">{mine.mission}</p>
-            <span className="meta">Tap to edit</span>
-          </button>
-        ) : (
-          <button type="button" className="btn-link" onClick={() => { setMission(''); setMissionDirty(false); setEditingMission(true) }}>Set intention</button>
-        )}
-      </section>
-
-      <hr className="rule" />
+      {(editingMission || mine.mission) ? (
+        <>
+          <section aria-label="Intention">
+            {editingMission ? (
+              <form className="space-y-2" onSubmit={(e) => {
+                e.preventDefault(); void run('mission', async () => {
+                  await api.setIntention(date, mission)
+                  setEditingMission(false); setMissionDirty(false); await refresh(true); setMsg({ kind: 'ok', text: 'Saved.' })
+                })
+              }}>
+                <label className="field-label" htmlFor="mission">Intention</label>
+                <input id="mission" className="field" value={mission} maxLength={140} onChange={(e) => { setMission(e.target.value); setMissionDirty(true) }} placeholder="What matters most today?" />
+                <div className="flex flex-wrap gap-2">
+                  <button className="btn-primary" type="submit" disabled={busy === 'mission'}>Save</button>
+                  <button className="btn-ghost" type="button" onClick={() => { setMission(mine.mission); setMissionDirty(false); setEditingMission(false) }}>Cancel</button>
+                  {mine.mission ? <button className="btn-ghost" type="button" onClick={() => void run('mission', async () => { await api.setIntention(date, ''); setMission(''); setMissionDirty(false); setEditingMission(false); await refresh(true) })}>Clear</button> : null}
+                </div>
+              </form>
+            ) : (
+              <button type="button" className="w-full text-left" onClick={() => { setMission(mine.mission); setMissionDirty(false); setEditingMission(true) }}>
+                <p className="text-[1.0625rem] leading-6 text-ink">{mine.mission}</p>
+                <span className="meta">Tap to edit</span>
+              </button>
+            )}
+          </section>
+          <hr className="rule" />
+        </>
+      ) : null}
 
       <section aria-label="My list" className="space-y-3">
         <div className="flex items-baseline justify-between gap-4">
           <h2 className="text-[1.25rem] leading-[1.625rem] font-semibold text-ink">My list</h2>
-          <button type="button" className="btn-link" onClick={() => setFocusOpen(true)}>Focus</button>
+          {!isFuture ? <button type="button" className="btn-link" onClick={() => setFocusOpen(true)}>Focus</button> : <span className="meta">Planning only</span>}
         </div>
 
         {isToday && day.yesterdayOpen.length > 0 ? (
@@ -308,7 +331,7 @@ export function TodayPage({ initialDay }: { initialDay: Day }) {
           </div>
         ) : null}
 
-        <TaskRows tasks={flatOpen.slice(0, 2)} tracks={day.tracks.filter((t) => t.userId === meId)} busy={busy} popped={tickPop} canComplete={canComplete} onToggle={toggleTask} onOpen={setEditTask} />
+        <TaskRows tasks={flatOpen.slice(0, 2)} tracks={day.tracks.filter((t) => t.userId === meId)} busy={busy} poppedId={tickPopId} canComplete={canComplete} onToggle={toggleTask} onOpen={setEditTask} />
 
         {canEditTasks ? (
           <form className="flex items-end gap-2" onSubmit={(e) => { e.preventDefault(); const v = title.trim(); if (!v) return; void run('add', async () => { await api.createTask({ date, title: v, trackId: null, estMinutes: 25, priority: 2, pinned: false }); setTitle(''); await refresh(true) }) }}>
@@ -320,7 +343,7 @@ export function TodayPage({ initialDay }: { initialDay: Day }) {
           </form>
         ) : null}
 
-        <TaskRows tasks={flatOpen.slice(2)} tracks={day.tracks.filter((t) => t.userId === meId)} busy={busy} popped={tickPop} canComplete={canComplete} onToggle={toggleTask} onOpen={setEditTask} />
+        <TaskRows tasks={flatOpen.slice(2)} tracks={day.tracks.filter((t) => t.userId === meId)} busy={busy} poppedId={tickPopId} canComplete={canComplete} onToggle={toggleTask} onOpen={setEditTask} />
 
         {flatOpen.length === 0 ? <p className="meta">{isFuture ? 'No tasks planned for this day.' : 'No open tasks.'}</p> : null}
 
@@ -336,6 +359,7 @@ export function TodayPage({ initialDay }: { initialDay: Day }) {
                   </label>
                   <button type="button" className="min-w-0 flex-1 py-2 text-left" onClick={() => setEditTask(task)}>
                     <span className="block text-[1.0625rem] leading-6 text-graphite line-through">{task.title}</span>
+                    {task.trackId ? <span className="meta block">{day.tracks.find((x) => x.id === task.trackId)?.name ?? 'Track'}</span> : null}
                   </button>
                 </li>
               ))}

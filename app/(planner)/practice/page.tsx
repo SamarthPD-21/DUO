@@ -1,5 +1,5 @@
 import { redirect } from 'next/navigation'
-import { isIsoDate, todayIso } from '@/lib/client/dates'
+import { isIsoDate } from '@/lib/client/dates'
 import { requireMe } from '@/lib/server/auth'
 import { getPractice } from '@/lib/server/repos/stats'
 import { PracticePage } from '@/components/practice/PracticePage'
@@ -11,7 +11,7 @@ export default async function Page({ searchParams }: Props) {
   const raw = typeof sp.date === 'string' ? sp.date : undefined
   if (raw && !isIsoDate(raw)) redirect('/practice')
   const me = await requireMe()
-  const date = raw ?? todayIso()
+  const date = raw ?? me.today
   const data = getPractice(me.id, date)
-  return <PracticePage key={date} initial={data} />
+  return <PracticePage key={date} initial={data} explicitDate={Boolean(raw)} />
 }

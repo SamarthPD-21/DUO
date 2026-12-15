@@ -13,11 +13,11 @@ const em = (e: unknown) => {
   return 'Couldn’t save. Try again.'
 }
 
-export function TaskRows({ tasks, tracks, busy, popped, canComplete, onToggle, onOpen }: {
+export function TaskRows({ tasks, tracks, busy, poppedId, canComplete, onToggle, onOpen }: {
   tasks: Task[]
   tracks: { id: number; name: string }[]
   busy: string | null
-  popped: boolean
+  poppedId: number | null
   canComplete: boolean
   onToggle: (t: Task, origin: HTMLElement | null) => void
   onOpen: (t: Task) => void
@@ -30,13 +30,14 @@ export function TaskRows({ tasks, tracks, busy, popped, canComplete, onToggle, o
           <label className="relative mt-1 flex h-[44px] w-[44px] shrink-0 items-center justify-center">
             <span className="sr-only">{task.done ? `Mark ${task.title} as not done` : `Mark ${task.title} as done`}</span>
             <motion.span
-              animate={!reduced && popped && !task.done ? { scale: 1.15 } : { scale: 1 }}
+              animate={!reduced && poppedId === task.id && !task.done ? { scale: 1.15 } : { scale: 1 }}
               transition={reduced ? { duration: 0.01 } : { duration: 0.12, ease: 'easeOut' }}
             >
               <input
                 type="checkbox"
                 checked={task.done}
                 disabled={!canComplete || busy === `task-${task.id}`}
+                data-task-id={task.id}
                 onChange={(e) => onToggle(task, e.currentTarget as HTMLElement)}
                 className="h-5 w-5 rounded-[4px] border border-graphite accent-[#206149]"
               />

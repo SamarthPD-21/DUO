@@ -11,7 +11,9 @@ export default async function Page({ searchParams }: Props) {
   const raw = typeof sp.date === 'string' ? sp.date : undefined
   if (raw && !isIsoDate(raw)) redirect('/')
   const me = await requireMe()
-  const date = raw ?? todayIso()
+  const now = new Date().getTime()
+  const date = raw ?? todayIso(now, me.timeZone)
+  if (raw && raw === me.today) redirect('/')
   const day = getDay(me.id, date)
-  return <TodayPage initialDay={day} />
+  return <TodayPage key={date} initialDay={day} />
 }
