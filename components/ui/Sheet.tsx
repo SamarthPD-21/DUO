@@ -49,7 +49,12 @@ export function Sheet({ open, title, onClose, busy = false, children }: {
     if (!dialog.open) dialog.showModal()
 
     const first = dialog.querySelector<HTMLElement>('input:not([type=hidden]), textarea, select, button')
-    const focusTimer = window.setTimeout(() => first?.focus(), reduced ? 0 : 30)
+    const initialFocus = document.activeElement
+    // showModal usually focuses the first control. If it did not, avoid moving
+    // focus after the person has already started using the sheet.
+    const focusTimer = first && first !== initialFocus ? window.setTimeout(() => {
+      if (document.activeElement === initialFocus) first.focus()
+    }, reduced ? 0 : 30) : undefined
 
     return () => {
       window.clearTimeout(focusTimer)
