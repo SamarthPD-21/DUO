@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import type { Day } from '@/lib/types'
-import { loadPending, savePending, type PendingFocusSave } from '@/lib/client/timer'
+import { loadPending, pendingIsVolatile, savePending, type PendingFocusSave } from '@/lib/client/timer'
 import { sendFocusOnce } from '@/lib/client/focusSend'
 import { notifyDataChanged, useDraftGuard } from '@/lib/client/live'
 
@@ -11,22 +11,37 @@ import { notifyDataChanged, useDraftGuard } from '@/lib/client/live'
  * acknowledges it, retries resend the same request id and body, so a lost
  * response can never count the same minutes twice.
  */
-export function ManualFocusForm({ day, onSaved }: { day: Day; onSaved: () => void }) {
-  const tracks = day.tracks.filter((t) => t.userId === day.me.id)
-  const openTasks = day.members[day.me.id].tasks.filter((t) => !t.done)
-  const [pending, setPending] = useState<PendingFocusSave | null>(() => loadPending('manual'))
+export function ManualFocusForm({ day, onSaved, onBusy }: { day: Day; onSaved: () => void; onBusy: (busy: boolean) => void }) {
+  const owner = day.me.id
+  const tracks = day.tracks.filter((t) => t.userId === owner)
+  const openTasks = day.members[owner].tasks.filter((t) => !t.done)
+  // Only this person's unsaved entry is ever shown or resent.
+  const [pending, setPending] = useState<PendingFocusSave | null>(() => loadPending('manual', owner))
+  const [volatile, setVolatile] = useState(() => pendingIsVolatile('manual'))
+  const [conflict, setConflict] = useState(false)
   const [minutes, setMinutes] = useState('25')
   const [note, setNote] = useState('')
   const [trackId, setTrackId] = useState('')
   const [taskId, setTaskId] = useState('')
-  const [busy, setBusy] = useState(false)
+  const [busy, setBusyState] = useState(false)
   const [err, setErr] = useState<string | null>(null)
   const canFocus = day.date <= day.me.today
   useDraftGuard(note.trim().length > 0)
 
+  function setBusy(next: boolean) {
+    setBusyState(next)
+    onBusy(next)
+  }
+
+  function keep(payload: PendingFocusSave | null) {
+    const stored = savePending('manual', payload)
+    setVolatile(payload !== null && !stored)
+    setPending(payload)
+  }
+
   function forget() {
-    savePending('manual', null)
-    setPending(null)
+    keep(null)
+    setConflict(false)
   }
 
   async function send(payload: PendingFocusSave) {
@@ -39,6 +54,10 @@ export function ManualFocusForm({ day, onSaved }: { day: Day; onSaved: () => voi
       setNote('')
       notifyDataChanged()
       onSaved()
+    } else if (result.kind === 'conflict') {
+      // Something else is stored under this id: keep the entry and let the person decide.
+      setConflict(true)
+      setErr('A different focus entry was already saved under this one. Save yours as a new entry or discard it.')
     } else if (result.kind === 'missing') {
       // Never recorded: safe to edit and send as a new entry.
       forget()
@@ -56,7 +75,14 @@ export function ManualFocusForm({ day, onSaved }: { day: Day; onSaved: () => voi
     e.preventDefault()
     if (busy) return
     if (pending) {
-      void send(pending)
+      if (conflict) {
+        const fresh = { ...pending, requestId: crypto.randomUUID() }
+        setConflict(false)
+        keep(fresh)
+        void send(fresh)
+      } else {
+        void send(pending)
+      }
       return
     }
     const n = Number(minutes)
@@ -65,6 +91,7 @@ export function ManualFocusForm({ day, onSaved }: { day: Day; onSaved: () => voi
       return
     }
     const payload: PendingFocusSave = {
+      owner,
       requestId: crypto.randomUUID(),
       date: day.date,
       trackId: trackId ? Number(trackId) : null,
@@ -72,8 +99,7 @@ export function ManualFocusForm({ day, onSaved }: { day: Day; onSaved: () => voi
       minutes: n,
       note: note.trim(),
     }
-    savePending('manual', payload)
-    setPending(payload)
+    keep(payload)
     void send(payload)
   }
 
@@ -84,9 +110,10 @@ export function ManualFocusForm({ day, onSaved }: { day: Day; onSaved: () => voi
           {pending.minutes} min{pending.note ? ` · ${pending.note}` : ''} for {pending.date} is not saved yet.
         </p>
         <div className="sheet-actions">
-          <button className="btn-primary" type="submit" disabled={busy}>{busy ? 'Saving…' : 'Try again'}</button>
+          <button className="btn-primary" type="submit" disabled={busy}>{busy ? 'Saving…' : conflict ? 'Save as new entry' : 'Try again'}</button>
           <button className="btn-ghost" type="button" disabled={busy} onClick={forget}>Discard entry</button>
         </div>
+        {volatile ? <p role="status" className="meta text-clay">This browser isn’t keeping this entry, so it will be lost if the page reloads.</p> : null}
         {err ? <p role="alert" className="error-text">{err}</p> : null}
       </form>
     )

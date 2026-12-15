@@ -1,6 +1,9 @@
+import type { U } from '@/lib/types'
+import { memoryKeys, readStored, storageIsVolatile, storedKeys, writeStored } from './storage'
+
 export type TimerState = {
   requestId: string
-  owner: string
+  owner: U
   date: string
   trackId: number | null
   taskId: number | null
@@ -10,8 +13,13 @@ export type TimerState = {
   startedAt: number | null
 }
 
-/** One logical focus save. Once stored, the same id and body are resent until acknowledged. */
+/**
+ * One logical focus save. Once stored, the same id and body are resent until
+ * acknowledged. `owner` stays on this device: it is never sent, only used to
+ * keep one person's unsaved entry from being shown to or sent as another.
+ */
 export type PendingFocusSave = {
+  owner: U
   requestId: string
   date: string
   trackId: number | null
@@ -34,85 +42,124 @@ function isNullableNumber(v: unknown): v is number | null {
   return v === null || typeof v === 'number'
 }
 
-export function loadPending(kind: PendingKind): PendingFocusSave | null {
-  if (typeof window === 'undefined') return null
+function isOwner(v: unknown): v is U {
+  return v === 'samu' || v === 'sansu'
+}
+
+function parse(key: string): Record<string, unknown> | null {
   try {
-    const raw = window.sessionStorage.getItem(PENDING_KEYS[kind])
+    const raw = readStored(key)
     if (!raw) return null
-    const v = JSON.parse(raw) as Partial<PendingFocusSave>
-    if (!v || typeof v.requestId !== 'string' || typeof v.date !== 'string') return null
-    if (typeof v.minutes !== 'number' || typeof v.note !== 'string') return null
-    if (!isNullableNumber(v.trackId) || !isNullableNumber(v.taskId)) return null
-    return {
-      requestId: v.requestId,
-      date: v.date,
-      trackId: v.trackId,
-      taskId: v.taskId,
-      minutes: Math.max(1, Math.floor(v.minutes)),
-      note: v.note,
-    }
+    const v: unknown = JSON.parse(raw)
+    return v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : null
   } catch {
     return null
   }
 }
 
-export function savePending(kind: PendingKind, payload: PendingFocusSave | null) {
-  if (typeof window === 'undefined') return
-  try {
-    if (!payload) window.sessionStorage.removeItem(PENDING_KEYS[kind])
-    else window.sessionStorage.setItem(PENDING_KEYS[kind], JSON.stringify(payload))
-  } catch {}
+function changed() {
   window.dispatchEvent(new Event(TIMER_CHANGE_EVENT))
+}
+
+/** The stored entry of this kind, only when it belongs to `owner`. */
+export function loadPending(kind: PendingKind, owner: U): PendingFocusSave | null {
+  if (typeof window === 'undefined') return null
+  const v = parse(PENDING_KEYS[kind])
+  if (!v || v.owner !== owner || typeof v.requestId !== 'string' || typeof v.date !== 'string') return null
+  if (typeof v.minutes !== 'number' || typeof v.note !== 'string') return null
+  if (!isNullableNumber(v.trackId) || !isNullableNumber(v.taskId)) return null
+  return {
+    owner,
+    requestId: v.requestId,
+    date: v.date,
+    trackId: v.trackId,
+    taskId: v.taskId,
+    minutes: Math.max(1, Math.floor(v.minutes)),
+    note: v.note,
+  }
+}
+
+/** Returns false when the browser refused to keep it; it then lasts only until reload. */
+export function savePending(kind: PendingKind, payload: PendingFocusSave | null): boolean {
+  if (typeof window === 'undefined') return false
+  const ok = writeStored(PENDING_KEYS[kind], payload ? JSON.stringify(payload) : null)
+  changed()
+  return ok
 }
 
 export function loadTimer(): TimerState | null {
   if (typeof window === 'undefined') return null
-  try {
-    const raw = window.sessionStorage.getItem(KEY)
-    if (!raw) return null
-    const v = JSON.parse(raw) as Partial<TimerState>
-    if (!v || typeof v.requestId !== 'string') return null
-    if (v.owner !== 'samu' && v.owner !== 'sansu') return null
-    if (typeof v.date !== 'string' || typeof v.durationSec !== 'number' || typeof v.remainingSec !== 'number') return null
-    if (typeof v.running !== 'boolean') return null
-    if (!isNullableNumber(v.trackId) || !isNullableNumber(v.taskId) || !isNullableNumber(v.startedAt)) return null
-    return {
-      requestId: v.requestId,
-      owner: v.owner,
-      date: v.date,
-      trackId: v.trackId,
-      taskId: v.taskId,
-      durationSec: Math.max(1, Math.floor(v.durationSec)),
-      remainingSec: Math.max(0, Math.ceil(v.remainingSec)),
-      running: v.running,
-      startedAt: v.startedAt,
-    }
-  } catch {
-    return null
+  const v = parse(KEY)
+  if (!v || typeof v.requestId !== 'string' || !isOwner(v.owner)) return null
+  if (typeof v.date !== 'string' || typeof v.durationSec !== 'number' || typeof v.remainingSec !== 'number') return null
+  if (typeof v.running !== 'boolean') return null
+  if (!isNullableNumber(v.trackId) || !isNullableNumber(v.taskId) || !isNullableNumber(v.startedAt)) return null
+  return {
+    requestId: v.requestId,
+    owner: v.owner,
+    date: v.date,
+    trackId: v.trackId,
+    taskId: v.taskId,
+    durationSec: Math.max(1, Math.floor(v.durationSec)),
+    remainingSec: Math.max(0, Math.ceil(v.remainingSec)),
+    running: v.running,
+    startedAt: v.startedAt,
   }
 }
 
-export function saveTimer(state: TimerState | null) {
+/** Returns false when the browser refused to keep it; it then lasts only until reload. */
+export function saveTimer(state: TimerState | null): boolean {
+  if (typeof window === 'undefined') return false
+  const ok = writeStored(KEY, state ? JSON.stringify(state) : null)
+  changed()
+  return ok
+}
+
+/** True when the timer or its stored save would be lost on reload. */
+export function timerIsVolatile(): boolean {
+  return storageIsVolatile([KEY, PENDING_KEYS.timer])
+}
+
+export function pendingIsVolatile(kind: PendingKind): boolean {
+  return storageIsVolatile([PENDING_KEYS[kind]])
+}
+
+/** Owner-scoped key for small per-person flags kept in local storage. */
+export function flagKey(owner: U, name: string): string {
+  return `duo.flag.${owner}.${name}`
+}
+
+function removeLocal(keys: string[]) {
+  for (const k of keys) {
+    try {
+      window.localStorage.removeItem(k)
+    } catch {
+      /* storage unavailable */
+    }
+  }
+}
+
+/** Drops every stored timer, unsaved entry and flag that does not belong to `owner`. */
+export function dropForeignState(owner: U) {
   if (typeof window === 'undefined') return
-  try {
-    if (!state) window.sessionStorage.removeItem(KEY)
-    else window.sessionStorage.setItem(KEY, JSON.stringify(state))
-  } catch {}
-  window.dispatchEvent(new Event(TIMER_CHANGE_EVENT))
+  let dropped = false
+  for (const key of [KEY, PENDING_KEYS.timer, PENDING_KEYS.manual]) {
+    const v = parse(key)
+    if (readStored(key) !== null && (!v || v.owner !== owner)) {
+      writeStored(key, null)
+      dropped = true
+    }
+  }
+  removeLocal(storedKeys(window.localStorage, 'duo.').filter((k) => !k.startsWith(flagKey(owner, ''))))
+  if (dropped) changed()
 }
 
 export function clearOwnedStorage() {
   if (typeof window === 'undefined') return
-  for (const store of [window.sessionStorage, window.localStorage]) {
-    try {
-      const toRemove: string[] = []
-      for (let i = 0; i < store.length; i++) {
-        const k = store.key(i)
-        if (k && k.startsWith('duo.')) toRemove.push(k)
-      }
-      for (const k of toRemove) store.removeItem(k)
-    } catch {}
-  }
+  const keys = new Set([...storedKeys(window.sessionStorage, 'duo.'), ...memoryKeys('duo.')])
+  for (const k of keys) writeStored(k, null)
+  removeLocal(storedKeys(window.localStorage, 'duo.'))
+  changed()
 }
 
 export function remainingNow(state: TimerState, now = Date.now()): number {

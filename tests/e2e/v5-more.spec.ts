@@ -66,7 +66,7 @@ test.describe('reduced motion', () => {
     await expect(sansuPage.getByRole('checkbox', { name: `Mark ${b} as done` })).toBeVisible()
     await clearOpen(sansuPage)
 
-    await sansuPage.evaluate((d) => localStorage.removeItem(`duo.both.${d}`), today)
+    await sansuPage.evaluate((d) => localStorage.removeItem(`duo.flag.sansu.both.${d}`), today)
     await sansuPage.goto(`/?date=${today}`)
     await expect(sansuPage.getByRole('status').filter({ hasText: 'You both did it today.' })).toBeVisible()
   })

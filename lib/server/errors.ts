@@ -1,4 +1,4 @@
-import type { Note } from "../types";
+import type { Focus, Note } from "../types";
 
 export class HttpError extends Error {
   public readonly status: number;
@@ -22,5 +22,13 @@ export class FieldConflict extends HttpError {
   constructor(field: string) {
     super(409, "conflict");
     this.field = field;
+  }
+}
+/** A focus replay whose request id was already stored with a different body; carries the stored record. */
+export class FocusConflict extends HttpError {
+  readonly focus: Focus;
+  constructor(focus: Focus) {
+    super(409, "conflict");
+    this.focus = focus;
   }
 }

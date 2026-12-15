@@ -51,6 +51,9 @@ export async function requireUser(request?: Request, allowQuery = false): Promis
   if (!user && globalLockUntil()) throw new HttpError(403, "locked");
   if (!user) throw new HttpError(401, "unauthorized");
   if (request && !allowQuery && new URL(request.url).search) throw new HttpError(400, "invalid");
+  // A tab built for one person must not read or write as whoever signed in since.
+  const expected = request?.headers.get("x-duo-owner");
+  if (expected && expected !== user) throw new HttpError(409, "switched");
 
   return user;
 }

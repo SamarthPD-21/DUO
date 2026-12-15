@@ -5,6 +5,7 @@ import type { Checkin, Day } from '@/lib/types'
 import { api } from '@/lib/client/api'
 import { notifyDataChanged } from '@/lib/client/live'
 import { Sheet } from '@/components/ui/Sheet'
+import { changedFields } from '@/components/ui/changes'
 
 type Fields = { energy: string; mood: string; hours: string; wins: string; blockers: string; tomorrow: string }
 
@@ -28,21 +29,37 @@ function clampInt(v: string, lo: number, hi: number) {
   return Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : lo
 }
 
+const REFLECTIONS = ['wins', 'blockers', 'tomorrow'] as const
+const REFLECTION_MAX = 2000
+
+/** The typed patch for the fields that changed. Reflections are sent exactly as written. */
+function toPatch(changed: Partial<Fields>): Partial<Checkin> {
+  const patch: Partial<Checkin> = {}
+  if (changed.energy !== undefined) patch.energy = clampInt(changed.energy, 1, 5)
+  if (changed.mood !== undefined) patch.mood = clampInt(changed.mood, 1, 5)
+  if (changed.hours !== undefined) patch.hours = Math.max(0, Math.min(24, Number(changed.hours) || 0))
+  for (const k of REFLECTIONS) if (changed[k] !== undefined) patch[k] = changed[k]
+  return patch
+}
+
+/** The server counts characters, not UTF-16 units, so emoji count once here too. */
+const tooLong = (f: Fields) => REFLECTIONS.find((k) => [...f[k]].length > REFLECTION_MAX)
+
 /** The form mounts once per opening, so background refreshes never replace typed values. */
 export function CheckinSheet({ day, open, onClose }: { day: Day; open: boolean; onClose: () => void }) {
+  const [busy, setBusy] = useState(false)
   return (
-    <Sheet open={open} title="Check-in" onClose={onClose}>
-      {open ? <CheckinForm day={day} onClose={onClose} /> : <div />}
+    <Sheet open={open} title="Check-in" onClose={onClose} busy={busy}>
+      {open ? <CheckinForm day={day} onClose={onClose} busy={busy} setBusy={setBusy} /> : <div />}
     </Sheet>
   )
 }
 
-function CheckinForm({ day, onClose }: { day: Day; onClose: () => void }) {
+function CheckinForm({ day, onClose, busy, setBusy }: { day: Day; onClose: () => void; busy: boolean; setBusy: (b: boolean) => void }) {
   const remote = toFields(day.checkin)
   const [base, setBase] = useState(remote)
   const [fields, setFields] = useState(remote)
   const [more, setMore] = useState(Boolean(remote.wins || remote.blockers || remote.tomorrow))
-  const [busy, setBusy] = useState(false)
   const [err, setErr] = useState<string | null>(null)
   const dirty = !sameFields(fields, base)
   const remoteChanged = !sameFields(remote, base)
@@ -62,25 +79,31 @@ function CheckinForm({ day, onClose }: { day: Day; onClose: () => void }) {
 
   async function submit(e: React.FormEvent) {
     e.preventDefault()
-    if (!canEdit) return
+    if (!canEdit || busy) return
+    const long = tooLong(fields)
+    if (long) {
+      setErr(`Keep ${long} under ${REFLECTION_MAX} characters.`)
+      return
+    }
+    // Only what changed here is sent, so newer edits from another device to other fields survive.
+    let patch = toPatch(changedFields(base, fields))
+    if (Object.keys(patch).length === 0) {
+      if (day.checkin) {
+        onClose()
+        return
+      }
+      patch = toPatch({ energy: fields.energy, mood: fields.mood, hours: fields.hours })
+    }
     setBusy(true)
     setErr(null)
     try {
-      const hours = Math.max(0, Math.min(24, Number(fields.hours) || 0))
-      await api.saveCheckin(day.date, {
-        energy: clampInt(fields.energy, 1, 5),
-        mood: clampInt(fields.mood, 1, 5),
-        hours,
-        wins: fields.wins.trim(),
-        blockers: fields.blockers.trim(),
-        tomorrow: fields.tomorrow.trim(),
-      })
+      await api.patchCheckin(day.date, patch)
+      setBusy(false)
       notifyDataChanged()
       onClose()
     } catch {
-      setErr('Couldn’t save check-in. Try again.')
-    } finally {
       setBusy(false)
+      setErr('Couldn’t save check-in. Try again.')
     }
   }
 
@@ -89,7 +112,7 @@ function CheckinForm({ day, onClose }: { day: Day; onClose: () => void }) {
       {!canEdit ? <p className="meta">Future days can be planned, not checked in.</p> : null}
       {remoteChanged && dirty ? (
         <p className="meta" role="status">
-          This check-in was updated on another device. Saving keeps what you see here.
+          This check-in was updated on another device. Saving changes only the fields you edited here.
         </p>
       ) : null}
       <div className="grid grid-cols-3 gap-3 max-[420px]:grid-cols-1">
@@ -110,15 +133,15 @@ function CheckinForm({ day, onClose }: { day: Day; onClose: () => void }) {
         <div className="space-y-3">
           <div>
             <label className="field-label" htmlFor="wins">Wins</label>
-            <textarea id="wins" className="field min-h-[72px]" value={fields.wins} onChange={set('wins')} maxLength={2000} />
+            <textarea id="wins" className="field min-h-[72px]" value={fields.wins} onChange={set('wins')} />
           </div>
           <div>
             <label className="field-label" htmlFor="blockers">Blockers</label>
-            <textarea id="blockers" className="field min-h-[72px]" value={fields.blockers} onChange={set('blockers')} maxLength={2000} />
+            <textarea id="blockers" className="field min-h-[72px]" value={fields.blockers} onChange={set('blockers')} />
           </div>
           <div>
             <label className="field-label" htmlFor="tomorrow">Tomorrow</label>
-            <textarea id="tomorrow" className="field min-h-[72px]" value={fields.tomorrow} onChange={set('tomorrow')} maxLength={2000} />
+            <textarea id="tomorrow" className="field min-h-[72px]" value={fields.tomorrow} onChange={set('tomorrow')} />
           </div>
         </div>
       ) : (
@@ -129,7 +152,7 @@ function CheckinForm({ day, onClose }: { day: Day; onClose: () => void }) {
         <button type="submit" className="btn-primary" disabled={busy || !canEdit}>
           {busy ? 'Saving…' : 'Save check-in'}
         </button>
-        <button type="button" className="btn-ghost" onClick={onClose}>Close</button>
+        <button type="button" className="btn-ghost" disabled={busy} onClick={onClose}>Close</button>
       </div>
     </form>
   )

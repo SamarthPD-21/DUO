@@ -90,7 +90,7 @@ export function SettingsSheet({ open, onClose, judges, target, onSaved }: { open
   }
 
   return (
-    <Sheet open={open} title="Handles and target" onClose={onClose}>
+    <Sheet open={open} title="Handles and target" onClose={onClose} busy={busy}>
       <form className="space-y-3" onSubmit={submit}>
         <div><label className="field-label" htmlFor="target">Daily target</label><input id="target" type="number" min={1} max={20} className="field" value={t} onChange={(e) => setT(e.target.value)} /></div>
         <div><label className="field-label" htmlFor="lc">LeetCode handle</label><input id="lc" className="field" value={lc} onChange={(e) => setLc(e.target.value)} /></div>
@@ -136,7 +136,7 @@ export function LogProblemSheet({ open, onClose, date, onSaved }: { open: boolea
   const [err, setErr] = useState<string | null>(null)
 
   return (
-    <Sheet open={open} title="Log problem" onClose={onClose}>
+    <Sheet open={open} title="Log problem" onClose={onClose} busy={busy}>
       <form className="space-y-3" onSubmit={async (e) => {
         e.preventDefault()
         setBusy(true)

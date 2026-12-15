@@ -129,7 +129,7 @@ export function PartnerSheet({ day, open, focusMessage, onClose }: {
   const title = day.date === day.me.today ? `${nickname} today` : `${nickname} · ${formatLongDate(day.date)}`
 
   return (
-    <Sheet open={open} title={title} onClose={onClose}>
+    <Sheet open={open} title={title} onClose={onClose} busy={busy}>
       <div className="space-y-4">
         <PartnerSummary day={day} />
         <hr className="rule" />

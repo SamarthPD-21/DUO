@@ -24,20 +24,24 @@ export function TaskEditSheet({ task, tracks, canComplete, onClose, onSaved }: {
   onClose: () => void
   onSaved: () => Promise<unknown>
 }) {
+  // A save or delete in flight keeps the sheet open until its answer arrives.
+  const [busy, setBusy] = useState(false)
   if (!task) return null
   return (
-    <Sheet open title="Task details" onClose={onClose}>
-      <TaskForm key={task.id} task={task} tracks={tracks} canComplete={canComplete} onClose={onClose} onSaved={onSaved} />
+    <Sheet open title="Task details" onClose={onClose} busy={busy}>
+      <TaskForm key={task.id} task={task} tracks={tracks} canComplete={canComplete} onClose={onClose} onSaved={onSaved} busy={busy} setBusy={setBusy} />
     </Sheet>
   )
 }
 
-function TaskForm({ task, tracks, canComplete, onClose, onSaved }: {
+function TaskForm({ task, tracks, canComplete, onClose, onSaved, busy, setBusy }: {
   task: Task
   tracks: Track[]
   canComplete: boolean
   onClose: () => void
   onSaved: () => Promise<unknown>
+  busy: boolean
+  setBusy: (busy: boolean) => void
 }) {
   const [opened] = useState(() => editable(task))
   const [title, setTitle] = useState(task.title)
@@ -46,12 +50,12 @@ function TaskForm({ task, tracks, canComplete, onClose, onSaved }: {
   const [priority, setPriority] = useState(String(task.priority))
   const [pinned, setPinned] = useState(task.pinned)
   const [date, setDate] = useState(task.date)
-  const [busy, setBusy] = useState(false)
   const [err, setErr] = useState<string | null>(null)
   const [confirm, setConfirm] = useState(false)
 
   async function submit(e: React.FormEvent) {
     e.preventDefault()
+    if (busy) return
     const draft: Editable = {
       title: title.trim(),
       trackId: trackId ? Number(trackId) : null,
@@ -70,26 +74,29 @@ function TaskForm({ task, tracks, canComplete, onClose, onSaved }: {
     try {
       await api.updateTask(task.id, patch)
       await onSaved()
+      setBusy(false)
       onClose()
     } catch (e2) {
+      setBusy(false)
       if (e2 instanceof ApiError && e2.code === 'conflict' && e2.field === 'pinned') {
         setErr('You can pin up to three tasks for that day. Unpin one first.')
       } else {
         setErr(em(e2))
       }
-    } finally {
-      setBusy(false)
     }
   }
 
   async function remove() {
     setConfirm(false)
+    setBusy(true)
     try {
       await api.deleteTask(task.id)
       unlinkTimerTask(task.id)
       await onSaved()
+      setBusy(false)
       onClose()
     } catch (e2) {
+      setBusy(false)
       setErr(em(e2))
     }
   }
@@ -139,8 +146,8 @@ function TaskForm({ task, tracks, canComplete, onClose, onSaved }: {
         {err ? <p role="alert" className="error-text">{err}</p> : null}
         <div className="sheet-actions">
           <button className="btn-primary" type="submit" disabled={busy || !title.trim()}>{busy ? 'Saving…' : 'Save changes'}</button>
-          <button className="btn-ghost" type="button" onClick={onClose}>Cancel</button>
-          <button className="btn-ghost ml-auto !border-clay !text-clay" type="button" onClick={() => setConfirm(true)}>Delete</button>
+          <button className="btn-ghost" type="button" disabled={busy} onClick={onClose}>Cancel</button>
+          <button className="btn-ghost ml-auto !border-clay !text-clay" type="button" disabled={busy} onClick={() => setConfirm(true)}>Delete</button>
         </div>
       </form>
       <ConfirmDialog

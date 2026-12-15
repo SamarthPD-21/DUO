@@ -4,27 +4,20 @@ import { useState } from 'react'
 import type { Day } from '@/lib/types'
 import { api } from '@/lib/client/api'
 import { formatClock, remainingNow } from '@/lib/client/timer'
-import {
-  discardTimer,
-  pauseTimer,
-  resumeTimer,
-  saveTimerFocus,
-  saveTimerWithoutTask,
-  startTimer,
-  timerStatusLabel,
-  unlinkTimerTask,
-  useFocusTimer,
-} from '@/lib/client/focusTimer'
+import { pauseTimer, resumeTimer, startTimer, unlinkTimerTask, useFocusTimer } from '@/lib/client/focusTimer'
 import { notifyDataChanged } from '@/lib/client/live'
 import { useNow } from '@/lib/client/useNow'
 import { Sheet } from '@/components/ui/Sheet'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
+import { TimerDiscardDialog, TimerNotices, timerSaveAction, timerStatusLabel } from '@/components/shell/TimerParts'
 import { ManualFocusForm } from './ManualFocusForm'
 
 export function FocusSheet({ day, open, onClose }: { day: Day; open: boolean; onClose: () => void }) {
+  // A manual save or a delete in flight keeps the sheet open until its answer arrives.
+  const [busy, setBusy] = useState(false)
   return (
-    <Sheet open={open} title="Focus" onClose={onClose}>
-      {open ? <FocusInner day={day} onClose={onClose} /> : <div />}
+    <Sheet open={open} title="Focus" onClose={onClose} busy={busy}>
+      {open ? <FocusInner day={day} onClose={onClose} onBusy={setBusy} /> : <div />}
     </Sheet>
   )
 }
@@ -38,6 +31,7 @@ function TimerPanel({ day }: { day: Day }) {
   const rem = remainingNow(timer, now)
   const locked = Boolean(s.pending || s.savingId)
   const saving = Boolean(s.savingId)
+  const save = timerSaveAction(s, 'Save minutes')
   const linkedId = timer.taskId
   const linked = linkedId === null ? null : day.members[day.me.id].tasks.find((t) => t.id === linkedId)
 
@@ -69,31 +63,16 @@ function TimerPanel({ day }: { day: Day }) {
         {!locked && !timer.running && rem > 0 ? (
           <button type="button" className="btn-ghost" onClick={resumeTimer}>Resume</button>
         ) : null}
-        {s.missingLink ? (
-          <button type="button" className="btn-primary" disabled={saving} onClick={() => void saveTimerWithoutTask()}>
-            Save without task
-          </button>
-        ) : (
-          <button type="button" className="btn-primary" disabled={saving} onClick={() => void saveTimerFocus()}>
-            {s.pending && !saving ? 'Try again' : 'Save minutes'}
-          </button>
-        )}
+        <button type="button" className="btn-primary" disabled={saving} onClick={() => void save.run()}>
+          {save.label}
+        </button>
         <button type="button" className="btn-ghost" disabled={saving} onClick={() => setConfirm(true)}>
           Discard
         </button>
       </div>
       {s.pending ? <p className="meta">{s.pending.minutes} min will be saved for {s.pending.date}.</p> : null}
-      {s.error ? <p role="alert" className="error-text">{s.error}</p> : null}
-      <ConfirmDialog
-        open={confirm}
-        title="Discard this timer?"
-        description="The elapsed time will not be saved."
-        confirmLabel="Discard timer"
-        onConfirm={() => {
-          if (discardTimer()) setConfirm(false)
-        }}
-        onCancel={() => setConfirm(false)}
-      />
+      <TimerNotices s={s} />
+      <TimerDiscardDialog open={confirm} onDone={() => setConfirm(false)} />
     </div>
   )
 }
@@ -153,7 +132,7 @@ function StartForm({ day }: { day: Day }) {
   )
 }
 
-function FocusInner({ day, onClose }: { day: Day; onClose: () => void }) {
+function FocusInner({ day, onClose, onBusy }: { day: Day; onClose: () => void; onBusy: (busy: boolean) => void }) {
   const s = useFocusTimer(day.me.id)
   const [err, setErr] = useState<string | null>(null)
   const [confirmId, setConfirmId] = useState<number | null>(null)
@@ -161,11 +140,14 @@ function FocusInner({ day, onClose }: { day: Day; onClose: () => void }) {
 
   async function remove(id: number) {
     setConfirmId(null)
+    onBusy(true)
     try {
       await api.deleteFocus(id)
+      onBusy(false)
       notifyDataChanged()
       onClose()
     } catch {
+      onBusy(false)
       setErr('Couldn’t delete focus. Try again.')
     }
   }
@@ -177,7 +159,7 @@ function FocusInner({ day, onClose }: { day: Day; onClose: () => void }) {
 
       <details className="border-t border-rule pt-3">
         <summary className="flex min-h-[44px] cursor-pointer list-none items-center text-[0.875rem] font-semibold text-graphite">Log manually</summary>
-        <ManualFocusForm day={day} onSaved={onClose} />
+        <ManualFocusForm day={day} onSaved={onClose} onBusy={onBusy} />
       </details>
 
       <details className="border-t border-rule pt-3">

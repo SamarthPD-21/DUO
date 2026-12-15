@@ -8,6 +8,7 @@ import { cn } from '@/lib/client/theme'
 import { isIsoDate, todayIso } from '@/lib/client/dates'
 import { api } from '@/lib/client/api'
 import { hasOpenDrafts } from '@/lib/client/live'
+import { setSignedInOwner } from '@/lib/client/identity'
 import { AccountSheet } from './AccountSheet'
 import { TimerBanner } from './TimerBanner'
 
@@ -75,6 +76,22 @@ export function AppShell({ me, children }: { me: Me; children: React.ReactNode }
     window.addEventListener('duo:restore-focus', restore)
     return () => window.removeEventListener('duo:restore-focus', restore)
   }, [])
+
+  // Every request names who this tab is for. If someone else signed in since (in
+  // another tab, or after this session expired), the server refuses and the tab
+  // drops this person's private state and rebuilds for whoever is signed in now.
+  useEffect(() => {
+    setSignedInOwner(me.id)
+    const check = () => {
+      if (document.visibilityState === 'visible') void api.me().catch(() => {})
+    }
+    document.addEventListener('visibilitychange', check)
+    window.addEventListener('focus', check)
+    return () => {
+      document.removeEventListener('visibilitychange', check)
+      window.removeEventListener('focus', check)
+    }
+  }, [me.id])
 
   useEffect(() => {
     const sync = () => {

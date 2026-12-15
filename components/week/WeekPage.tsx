@@ -41,6 +41,9 @@ export function WeekPage({ initial, selectedDate, explicitDate = false }: { init
   const [goals, setGoals] = useState<Goal[]>([])
   const [deadlines, setDeadlines] = useState<Deadline[]>([])
   const [classes, setClasses] = useState<Slot[]>([])
+  // Each opening of an editor gets a token; a late close from an earlier editor is ignored.
+  const [editor, setEditor] = useState(0)
+  const editorRef = useRef(0)
   const req = useRef<AbortController | null>(null)
   const reqId = useRef(0)
 
@@ -92,11 +95,13 @@ export function WeekPage({ initial, selectedDate, explicitDate = false }: { init
     finally { setBusyBlock(null) }
   }
 
-  function openBlock(b: Block | null) { setEditBlock(b); setSheetDate(date); setSheet('block') }
-  function openClass(c: Slot | null) { setEditClass(c); setSheet('class') }
-  function openGoal(g: Goal | null) { setEditGoal(g); setSheet('goal') }
-  function openDeadline(d: Deadline | null) { setEditDeadline(d); setSheet('deadline') }
-  function openNote(n: Note | null) { setEditNote(n); setSheet('note') }
+  function openSheet(kind: NonNullable<typeof sheet>) { editorRef.current += 1; setEditor(editorRef.current); setSheet(kind) }
+  const closeEditor = (token: number) => () => { if (editorRef.current === token) setSheet(null) }
+  function openBlock(b: Block | null) { setEditBlock(b); setSheetDate(date); openSheet('block') }
+  function openClass(c: Slot | null) { setEditClass(c); openSheet('class') }
+  function openGoal(g: Goal | null) { setEditGoal(g); openSheet('goal') }
+  function openDeadline(d: Deadline | null) { setEditDeadline(d); openSheet('deadline') }
+  function openNote(n: Note | null) { setEditNote(n); openSheet('note') }
 
   // Live copies, looked up after each refresh. Lists are only trusted once they have loaded.
   const liveBlock = editBlock ? data.days.flatMap((d) => d.blocks).find((b) => b.id === editBlock.id) ?? null : null
@@ -208,11 +213,11 @@ export function WeekPage({ initial, selectedDate, explicitDate = false }: { init
         {notes.length === 0 ? <p className="meta">No notes.</p> : <ul className="space-y-2">{[...notes].sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.updatedAt - a.updatedAt).map((n) => <li key={n.id} className="border-b border-rule pb-2"><div className="flex items-start justify-between gap-3"><div className="min-w-0"><p className="text-[0.9375rem] text-ink break-words">{n.title || 'Untitled note'}{n.pinned ? ' (pinned)' : ''}</p><p className="meta">Updated by {n.updatedBy === data.me.id ? 'you' : data.me.partner.nickname}</p></div><button type="button" className="btn-link min-w-[44px] justify-end shrink-0" onClick={() => openNote(n)}>Open</button></div></li>)}</ul>}
       </Disclosure>
 
-      <BlockSheet key={`block-${sheet === 'block'}-${editBlock?.id ?? 'new'}`} open={sheet === 'block'} onClose={() => setSheet(null)} date={sheetDate} today={today} timeZone={tz} meId={meId} tracks={data.tracks.filter((t) => t.userId === (editBlock?.userId ?? meId))} block={editBlock} missing={blockGone} readOnly={!canEditBlock} onSaved={refresh} />
-      <ClassSheet key={`class-${sheet === 'class'}-${editClass?.id ?? 'new'}`} open={sheet === 'class'} onClose={() => setSheet(null)} initial={editClass} missing={classGone} onSaved={refresh} />
-      <DeadlineSheet key={`deadline-${sheet === 'deadline'}-${editDeadline?.id ?? 'new'}`} open={sheet === 'deadline'} onClose={() => setSheet(null)} initial={editDeadline} missing={deadlineGone} selectedDate={date} onSaved={refresh} />
-      <GoalSheet key={`goal-${sheet === 'goal'}-${editGoal?.id ?? 'new'}`} open={sheet === 'goal'} onClose={() => setSheet(null)} initial={editGoal} live={liveGoal} missing={goalGone} tracks={data.tracks.filter((t) => t.userId === (editGoal?.userId ?? meId))} readOnly={!canEditGoal} onSaved={refresh} />
-      <NoteSheet key={`note-${sheet === 'note'}-${editNote?.id ?? 'new'}`} open={sheet === 'note'} onClose={() => setSheet(null)} initial={editNote} missing={noteGone} meId={meId} partnerName={data.me.partner.nickname} onSaved={refresh} />
+      <BlockSheet key={`block-${sheet === 'block'}-${editBlock?.id ?? 'new'}-${editor}`} open={sheet === 'block'} onClose={closeEditor(editor)} date={sheetDate} today={today} timeZone={tz} meId={meId} tracks={data.tracks.filter((t) => t.userId === (editBlock?.userId ?? meId))} block={editBlock} missing={blockGone} readOnly={!canEditBlock} onSaved={refresh} />
+      <ClassSheet key={`class-${sheet === 'class'}-${editClass?.id ?? 'new'}-${editor}`} open={sheet === 'class'} onClose={closeEditor(editor)} initial={editClass} missing={classGone} onSaved={refresh} />
+      <DeadlineSheet key={`deadline-${sheet === 'deadline'}-${editDeadline?.id ?? 'new'}-${editor}`} open={sheet === 'deadline'} onClose={closeEditor(editor)} initial={editDeadline} missing={deadlineGone} selectedDate={date} onSaved={refresh} />
+      <GoalSheet key={`goal-${sheet === 'goal'}-${editGoal?.id ?? 'new'}-${editor}`} open={sheet === 'goal'} onClose={closeEditor(editor)} initial={editGoal} live={liveGoal} missing={goalGone} tracks={data.tracks.filter((t) => t.userId === (editGoal?.userId ?? meId))} readOnly={!canEditGoal} onSaved={refresh} />
+      <NoteSheet key={`note-${sheet === 'note'}-${editNote?.id ?? 'new'}-${editor}`} open={sheet === 'note'} onClose={closeEditor(editor)} initial={editNote} missing={noteGone} meId={meId} partnerName={data.me.partner.nickname} onSaved={refresh} />
     </div>
   )
 }

@@ -170,9 +170,12 @@ export type Failure = {
     | "too_large"
     | "media"
     | "unavailable"
+    | "switched"
     | "internal";
   field?: string;
   note?: Note;
+  /** On a focus replay conflict: the record already stored under that request id. */
+  focus?: Focus;
   retryAfter?: number;
 };
 

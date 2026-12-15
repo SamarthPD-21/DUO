@@ -1,5 +1,6 @@
-import { getDb, one, run } from "../db";
+import { getDb, one, run, tx } from "../db";
 import type { U, Checkin } from "../../types";
+const DEFAULTS: Checkin = { energy: 3, mood: 3, hours: 0, wins: "", blockers: "", tomorrow: "" };
 export function getCheckin(user: U, date: string): Checkin | null {
   const r = one<Checkin>(
     getDb(),
@@ -25,4 +26,9 @@ export function saveCheckin(user: U, date: string, input: Checkin): Checkin {
     input.tomorrow,
   );
   return input;
+}
+/** Changes only the given fields, so edits made elsewhere to the other fields survive. */
+export function patchCheckin(user: U, date: string, patch: Partial<Checkin>): Checkin {
+  const db = getDb();
+  return tx(db, () => saveCheckin(user, date, { ...(getCheckin(user, date) ?? DEFAULTS), ...patch }));
 }

@@ -54,10 +54,10 @@ export function NoteSheet({ open, onClose, initial, missing = false, meId, partn
   }
 
   return (
-    <Sheet open={open} title={current ? 'Note' : 'Add note'} onClose={onClose}>
+    <Sheet open={open} title={current ? 'Note' : 'Add note'} onClose={onClose} busy={busy}>
       <form className="space-y-3" onSubmit={async (e) => {
         e.preventDefault()
-        if (gone) return
+        if (gone || busy) return
         setBusy(true)
         setErr(null)
         try {
@@ -99,18 +99,21 @@ export function NoteSheet({ open, onClose, initial, missing = false, meId, partn
           <div className="sheet-actions">
             <button className="btn-primary" type="submit" disabled={busy}>{busy ? 'Saving…' : 'Save'}</button>
             {conflict ? <button type="button" className="btn-ghost" disabled={busy} onClick={() => void saveAsNew()}>Save as new note</button> : null}
-            {current ? <button type="button" className="btn-ghost !border-clay !text-clay" onClick={() => setConfirm(true)}>Delete</button> : null}
+            {current ? <button type="button" className="btn-ghost !border-clay !text-clay" disabled={busy} onClick={() => setConfirm(true)}>Delete</button> : null}
           </div>
         ) : null}
       </form>
       <ConfirmDialog open={confirm} title="Delete this note?" description="This removes the note for both people." confirmLabel="Delete note" onConfirm={async () => {
         if (!current) return
         setConfirm(false)
+        setBusy(true)
         try {
           await api.deleteNote(current.id, current.version)
           await onSaved()
+          setBusy(false)
           onClose()
         } catch (e2) {
+          setBusy(false)
           if (e2 instanceof ApiError && e2.code === 'conflict') {
             setConflict(e2.note ?? null)
             setErr('This note changed somewhere else. Reload the current version before deleting, or keep your draft.')

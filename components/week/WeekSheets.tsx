@@ -85,7 +85,7 @@ export function BlockSheet({ open, onClose, date, today, timeZone, tracks, block
   })
 
   return (
-    <Sheet open={open} title={block ? (readOnly ? 'Block' : 'Edit block') : 'Add block'} onClose={onClose}>
+    <Sheet open={open} title={block ? (readOnly ? 'Block' : 'Edit block') : 'Add block'} onClose={onClose} busy={ed.busy}>
       <form className="space-y-3" onSubmit={async (e) => {
         e.preventDefault()
         if (readOnly || gone) return
@@ -133,7 +133,7 @@ export function BlockSheet({ open, onClose, date, today, timeZone, tracks, block
         {!gone ? (
           <div className="sheet-actions">
             {!readOnly ? <button className="btn-primary" type="submit" disabled={ed.busy || !title.trim()}>{ed.busy ? 'Saving…' : 'Save'}</button> : null}
-            {block && !readOnly ? <button type="button" className="btn-ghost !border-clay !text-clay" onClick={() => setConfirm(true)}>Delete</button> : null}
+            {block && !readOnly ? <button type="button" className="btn-ghost !border-clay !text-clay" disabled={ed.busy} onClick={() => setConfirm(true)}>Delete</button> : null}
             {readOnly ? <p className="meta">You can view this block, but only the owner can change it.</p> : null}
           </div>
         ) : null}
@@ -170,7 +170,7 @@ export function ClassSheet({ open, onClose, initial, missing = false, onSaved }:
   const saveAsNew = () => ed.attempt(async () => { await api.createClass(clean(fields())); await finish() })
 
   return (
-    <Sheet open={open} title={initial ? 'Edit class' : 'Add class'} onClose={onClose}>
+    <Sheet open={open} title={initial ? 'Edit class' : 'Add class'} onClose={onClose} busy={ed.busy}>
       <form className="space-y-3" onSubmit={async (e) => {
         e.preventDefault()
         if (gone) return
@@ -212,7 +212,7 @@ export function ClassSheet({ open, onClose, initial, missing = false, onSaved }:
         {!gone ? (
           <div className="sheet-actions">
             <button className="btn-primary" type="submit" disabled={ed.busy || !title.trim()}>{ed.busy ? 'Saving…' : 'Save'}</button>
-            {initial ? <button type="button" className="btn-ghost !border-clay !text-clay" onClick={() => setConfirm(true)}>Delete</button> : null}
+            {initial ? <button type="button" className="btn-ghost !border-clay !text-clay" disabled={ed.busy} onClick={() => setConfirm(true)}>Delete</button> : null}
           </div>
         ) : null}
       </form>
@@ -244,7 +244,7 @@ export function DeadlineSheet({ open, onClose, initial, missing = false, selecte
   const saveAsNew = () => ed.attempt(async () => { await api.createDeadline(clean(fields())); await finish() })
 
   return (
-    <Sheet open={open} title={initial ? 'Edit deadline' : 'Add deadline'} onClose={onClose}>
+    <Sheet open={open} title={initial ? 'Edit deadline' : 'Add deadline'} onClose={onClose} busy={ed.busy}>
       <form className="space-y-3" onSubmit={async (e) => {
         e.preventDefault()
         if (gone) return
@@ -276,7 +276,7 @@ export function DeadlineSheet({ open, onClose, initial, missing = false, selecte
         {!gone ? (
           <div className="sheet-actions">
             <button className="btn-primary" type="submit" disabled={ed.busy || !title.trim()}>{ed.busy ? 'Saving…' : 'Save'}</button>
-            {initial ? <button type="button" className="btn-ghost !border-clay !text-clay" onClick={() => setConfirm(true)}>Delete</button> : null}
+            {initial ? <button type="button" className="btn-ghost !border-clay !text-clay" disabled={ed.busy} onClick={() => setConfirm(true)}>Delete</button> : null}
           </div>
         ) : null}
       </form>
@@ -322,7 +322,7 @@ export function GoalSheet({ open, onClose, initial, live, missing = false, track
   }, () => 'Couldn’t save. Try again.')
 
   return (
-    <Sheet open={open} title={initial ? 'Goal' : 'Add goal'} onClose={onClose}>
+    <Sheet open={open} title={initial ? 'Goal' : 'Add goal'} onClose={onClose} busy={ed.busy}>
       <div className="space-y-3">
         <form className="space-y-3" onSubmit={async (e) => {
           e.preventDefault()
@@ -362,7 +362,7 @@ export function GoalSheet({ open, onClose, initial, live, missing = false, track
           {!gone ? (
             <div className="sheet-actions">
               {!readOnly ? <button className="btn-primary" type="submit" disabled={ed.busy || !title.trim()}>{ed.busy ? 'Saving…' : 'Save'}</button> : <p className="meta">You can view this goal, but only the owner can change it.</p>}
-              {initial && !readOnly ? <button type="button" className="btn-ghost !border-clay !text-clay" onClick={() => setConfirm(true)}>Delete</button> : null}
+              {initial && !readOnly ? <button type="button" className="btn-ghost !border-clay !text-clay" disabled={ed.busy} onClick={() => setConfirm(true)}>Delete</button> : null}
             </div>
           ) : null}
         </form>

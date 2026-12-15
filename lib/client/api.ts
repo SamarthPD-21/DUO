@@ -4,12 +4,14 @@ import type {
   Slot, Stats, Step, Task, TaskIn, TaskResult, Track, Week,
 } from '@/lib/types'
 import type { J } from '@/lib/types'
+import { ownerSwitched, signedInOwner } from './identity'
 
 export class ApiError extends Error {
   status: number
   code: Failure['error']
   field?: string
   note?: Note
+  focus?: Focus
   retryAfter?: number
   constructor(status: number, body: Failure | null) {
     super(body?.error ?? `error_${status}`)
@@ -17,6 +19,7 @@ export class ApiError extends Error {
     this.code = body?.error ?? 'internal'
     this.field = body?.field
     this.note = body?.note
+    this.focus = body?.focus
     this.retryAfter = body?.retryAfter
   }
 }
@@ -27,6 +30,8 @@ type ReqOpts = { signal?: AbortSignal }
 
 async function request<T>(path: string, method: Method = 'GET', body?: unknown, opts?: ReqOpts): Promise<T> {
   const headers: Record<string, string> = { 'x-duo': '1', Accept: 'application/json' }
+  const owner = signedInOwner()
+  if (owner) headers['x-duo-owner'] = owner
   const init: RequestInit = { method, headers, credentials: 'same-origin', cache: 'no-store', signal: opts?.signal }
   if (body !== undefined) { headers['Content-Type'] = 'application/json'; init.body = JSON.stringify(body) }
   const res = await fetch(path, init)
@@ -43,6 +48,10 @@ async function request<T>(path: string, method: Method = 'GET', body?: unknown, 
   if (res.status === 403 && payload && typeof payload === 'object' && (payload as { error?: string }).error === 'locked') {
     if (typeof window !== 'undefined') window.location.reload()
     throw new ApiError(403, { error: 'locked' })
+  }
+  if (res.status === 409 && payload && typeof payload === 'object' && (payload as { error?: string }).error === 'switched') {
+    ownerSwitched()
+    throw new ApiError(409, { error: 'switched' })
   }
   if (!res.ok) throw new ApiError(res.status, (payload && typeof payload === 'object' ? payload as Failure : null))
   return payload as T
@@ -77,6 +86,7 @@ export const api = {
   createFocus: (input: FocusIn) => request<Focus>('/api/focus', 'POST', input),
   deleteFocus: (id: number) => request<Ok>(`/api/focus/${id}`, 'DELETE'),
   saveCheckin: (date: string, input: Checkin) => request<Checkin>(`/api/checkins/${encodeURIComponent(date)}`, 'PUT', input),
+  patchCheckin: (date: string, patch: Partial<Checkin>) => request<Checkin>(`/api/checkins/${encodeURIComponent(date)}`, 'PATCH', patch),
   cheers: (before?: number, signal?: AbortSignal) => request<Page<Cheer>>(`/api/cheers${q({ before })}`, 'GET', undefined, { signal }),
   sendCheer: (message: string) => request<Cheer>('/api/cheers', 'POST', { message }),
   markCheerSeen: (id: number) => request<Ok>(`/api/cheers/${id}/seen`, 'PUT', {}),

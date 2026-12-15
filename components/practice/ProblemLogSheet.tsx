@@ -73,7 +73,7 @@ export function ProblemLogSheet({ open, onClose, onChanged }: { open: boolean; o
   }, [open])
 
   return (
-    <Sheet open={open} title="Problem log" onClose={onClose}>
+    <Sheet open={open} title="Problem log" onClose={onClose} busy={busy !== null}>
       <div className="space-y-3">
         {err ? <p role="alert" className="error-text">{err}</p> : null}
         {items.length === 0 && !loading ? <p className="meta">No logged problems.</p> : items.map((p) => (
@@ -132,7 +132,7 @@ function EditProblemInner({ problem, onClose, onSaved }: { problem: Problem; onC
   }
 
   return (
-    <Sheet open={true} title="Edit problem" onClose={onClose}>
+    <Sheet open={true} title="Edit problem" onClose={onClose} busy={busy}>
       <form className="space-y-3" onSubmit={async (e) => {
         e.preventDefault()
         if (gone) return

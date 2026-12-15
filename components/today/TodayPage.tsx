@@ -5,6 +5,7 @@ import type { Day } from '@/lib/types'
 import { api } from '@/lib/client/api'
 import { useLiveResource } from '@/lib/client/live'
 import { useNow } from '@/lib/client/useNow'
+import { flagKey } from '@/lib/client/timer'
 import { zoneClock } from '@/lib/client/dates'
 import { TodayHeader } from './TodayHeader'
 import { TodaySummary } from './TodaySummary'
@@ -27,12 +28,12 @@ function useBothDone(day: Day) {
 
   useEffect(() => {
     if (!both) return
-    const key = `duo.both.${day.date}`
+    const key = flagKey(day.me.id, `both.${day.date}`)
     if (readFlag(key)) return
     writeFlag(key)
     const t = window.setTimeout(() => setShow(true), 0)
     return () => window.clearTimeout(t)
-  }, [both, day.date])
+  }, [both, day.date, day.me.id])
 
   const close = useCallback(() => setShow(false), [])
   return { show, close }
@@ -64,6 +65,7 @@ export function TodayPage({ initialDay }: { initialDay: Day }) {
   return (
     <div className="space-y-3">
       <TodayHeader
+        owner={day.me.id}
         date={date}
         today={day.me.today}
         marked={day.marked}

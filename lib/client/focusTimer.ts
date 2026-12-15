@@ -13,6 +13,7 @@ import {
   resume,
   savePending,
   saveTimer,
+  timerIsVolatile,
   type PendingFocusSave,
   type TimerState,
 } from './timer'
@@ -23,25 +24,29 @@ import {
  * unchanged. Success only clears storage that still belongs to that request.
  */
 
-type Status = { savingId: string | null; error: string | null; missingLink: boolean }
+/** `conflict`: the request id is already stored with a different entry, so this one needs a new id. */
+type Status = { savingId: string | null; error: string | null; missingLink: boolean; conflict: boolean }
 
 export type FocusTimerSnapshot = Status & {
   timer: TimerState | null
   /** The stored save for the current timer. While present, the timer is locked. */
   pending: PendingFocusSave | null
+  /** True when the browser refused to store the timer, so a reload would lose it. */
+  volatile: boolean
 }
 
-const EMPTY: FocusTimerSnapshot = { timer: null, pending: null, savingId: null, error: null, missingLink: false }
+const CLEAR: Status = { savingId: null, error: null, missingLink: false, conflict: false }
+const EMPTY: FocusTimerSnapshot = { ...CLEAR, timer: null, pending: null, volatile: false }
 
-let status: Status = { savingId: null, error: null, missingLink: false }
+let status: Status = CLEAR
 let snapshot: FocusTimerSnapshot | null = null
 const listeners = new Set<() => void>()
 
 function compute(): FocusTimerSnapshot {
   const timer = loadTimer()
-  const stored = loadPending('timer')
+  const stored = timer ? loadPending('timer', timer.owner) : null
   const pending = timer && stored && stored.requestId === timer.requestId ? stored : null
-  return { ...status, timer, pending }
+  return { ...status, timer, pending, volatile: Boolean(timer) && timerIsVolatile() }
 }
 
 function emit() {
@@ -104,7 +109,7 @@ export function startTimer(input: {
   const current = loadTimer()
   if (current && current.owner === input.owner) return false
   const dur = input.minutes * 60
-  setStatus({ error: null, missingLink: false })
+  setStatus(CLEAR)
   saveTimer({
     requestId: crypto.randomUUID(),
     owner: input.owner,
@@ -122,7 +127,7 @@ export function startTimer(input: {
 function lockedTimer(): TimerState | null {
   const timer = loadTimer()
   if (!timer) return null
-  const pending = loadPending('timer')
+  const pending = loadPending('timer', timer.owner)
   if (pending && pending.requestId === timer.requestId) return null
   return timer
 }
@@ -139,18 +144,20 @@ export function resumeTimer() {
 
 async function send(payload: PendingFocusSave): Promise<boolean> {
   const id = payload.requestId
-  setStatus({ savingId: id, error: null, missingLink: false })
+  setStatus({ ...CLEAR, savingId: id })
   const result = await sendFocusOnce(payload)
   const stillCurrent = status.savingId === id
   if (result.kind === 'saved') {
-    if (loadPending('timer')?.requestId === id) savePending('timer', null)
+    if (loadPending('timer', payload.owner)?.requestId === id) savePending('timer', null)
     if (loadTimer()?.requestId === id) saveTimer(null)
-    if (stillCurrent) setStatus({ savingId: null, error: null, missingLink: false })
+    if (stillCurrent) setStatus(CLEAR)
     notifyDataChanged()
     return true
   }
   if (!stillCurrent) return false
-  if (result.kind === 'missing') {
+  if (result.kind === 'conflict') {
+    setStatus({ ...CLEAR, conflict: true, error: 'A different focus entry was already saved under this timer. Your minutes are kept here: save them as a new entry or discard them.' })
+  } else if (result.kind === 'missing') {
     setStatus({ savingId: null, missingLink: true, error: 'The linked task was deleted. Save without it?' })
   } else if (result.kind === 'rejected') {
     setStatus({ savingId: null, error: 'This focus can’t be saved. Discard it or try again later.' })
@@ -165,7 +172,8 @@ export async function saveTimerFocus(): Promise<boolean> {
   if (status.savingId) return false
   const timer = loadTimer()
   if (!timer) return false
-  let pending = loadPending('timer')
+  if (status.conflict) return false
+  let pending = loadPending('timer', timer.owner)
   if (!pending || pending.requestId !== timer.requestId) {
     const frozen = pause(timer)
     const minutes = Math.min(1440, elapsedMinutes(frozen))
@@ -174,6 +182,7 @@ export async function saveTimerFocus(): Promise<boolean> {
       return false
     }
     pending = {
+      owner: timer.owner,
       requestId: timer.requestId,
       date: timer.date,
       trackId: timer.trackId,
@@ -195,7 +204,7 @@ export function unlinkTimerTask(taskId: number): boolean {
   if (status.savingId) return false
   const timer = loadTimer()
   if (!timer || timer.taskId !== taskId) return false
-  const pending = loadPending('timer')
+  const pending = loadPending('timer', timer.owner)
   if (pending && pending.requestId === timer.requestId && pending.taskId === taskId) {
     savePending('timer', { ...pending, taskId: null })
   }
@@ -214,16 +223,21 @@ export async function saveTimerWithoutTask(): Promise<boolean> {
 export function discardTimer(): boolean {
   if (status.savingId) return false
   const timer = loadTimer()
-  if (timer && loadPending('timer')?.requestId === timer.requestId) savePending('timer', null)
-  setStatus({ error: null, missingLink: false })
+  if (timer && loadPending('timer', timer.owner)?.requestId === timer.requestId) savePending('timer', null)
+  setStatus(CLEAR)
   saveTimer(null)
   return true
 }
 
-export function timerStatusLabel(s: FocusTimerSnapshot, remaining: number): string {
-  if (!s.timer) return ''
-  if (s.savingId) return 'Saving…'
-  if (s.pending) return 'Not saved yet'
-  if (remaining <= 0) return 'Ready to save'
-  return s.timer.running ? 'Running' : 'Paused'
+/** After a conflict: the same minutes, date, links and note under a fresh request id. */
+export async function saveTimerAsNew(): Promise<boolean> {
+  if (status.savingId) return false
+  const timer = loadTimer()
+  const pending = timer ? loadPending('timer', timer.owner) : null
+  if (!timer || !pending || pending.requestId !== timer.requestId) return false
+  const requestId = crypto.randomUUID()
+  const next = { ...pending, requestId }
+  savePending('timer', next)
+  saveTimer({ ...timer, requestId })
+  return send(next)
 }

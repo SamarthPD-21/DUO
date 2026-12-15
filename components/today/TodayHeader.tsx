@@ -5,6 +5,8 @@ import { useEffect, useRef, useState } from 'react'
 import { motion } from 'motion/react'
 import { formatLongDate } from '@/lib/client/dates'
 import { useCalmMotion } from '@/lib/client/motion'
+import type { U } from '@/lib/types'
+import { flagKey } from '@/lib/client/timer'
 import { readFlag, writeFlag } from './todayShared'
 
 const HAND = [
@@ -15,12 +17,12 @@ const HAND = [
 ]
 
 /** A short wave once per local day. The slot is always reserved so the header never shifts. */
-function Wave({ today }: { today: string }) {
+function Wave({ owner, today }: { owner: U; today: string }) {
   const { reduced } = useCalmMotion()
   const [show, setShow] = useState(false)
 
   useEffect(() => {
-    const key = `duo.greet.${today}`
+    const key = flagKey(owner, `greet.${today}`)
     if (readFlag(key)) return
     writeFlag(key)
     const on = window.setTimeout(() => setShow(true), 0)
@@ -29,7 +31,7 @@ function Wave({ today }: { today: string }) {
       window.clearTimeout(on)
       window.clearTimeout(off)
     }
-  }, [today])
+  }, [owner, today])
 
   return (
     <span className="inline-flex h-6 w-6 items-center justify-center" aria-hidden="true">
@@ -53,7 +55,8 @@ function Wave({ today }: { today: string }) {
   )
 }
 
-export function TodayHeader({ date, today, marked, drawMark, hasMission, canCheckin, onIntention, onCheckin }: {
+export function TodayHeader({ owner, date, today, marked, drawMark, hasMission, canCheckin, onIntention, onCheckin }: {
+  owner: U
   date: string
   today: string
   marked: boolean
@@ -93,7 +96,7 @@ export function TodayHeader({ date, today, marked, drawMark, hasMission, canChec
               {formatLongDate(date)}
             </button>
           </h1>
-          <Wave today={today} />
+          <Wave owner={owner} today={today} />
           <input
             ref={dateRef}
             type="date"

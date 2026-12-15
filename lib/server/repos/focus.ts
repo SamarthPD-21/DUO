@@ -1,5 +1,6 @@
 import { getDb, one, all, run, tx } from "../db";
 import type { U, Focus, FocusIn } from "../../types";
+import { FocusConflict } from "../errors";
 type Row = {
   id: number;
   user_id: U;
@@ -47,7 +48,7 @@ export function createFocus(user: U, input: FocusIn, now = Date.now()) {
         replay.date === input.date &&
         replay.minutes === input.minutes &&
         replay.note === input.note;
-      if (!same) throw new Error("conflict");
+      if (!same) throw new FocusConflict(map(replay));
       return { focus: map(replay), status: 200 };
     }
     if (
