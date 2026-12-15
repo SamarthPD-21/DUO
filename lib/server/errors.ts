@@ -16,3 +16,11 @@ export class NoteConflict extends HttpError {
     this.note = note;
   }
 }
+/** A 409 that names the field responsible, e.g. "pinned" when a day already has three pinned tasks. */
+export class FieldConflict extends HttpError {
+  readonly field: string;
+  constructor(field: string) {
+    super(409, "conflict");
+    this.field = field;
+  }
+}

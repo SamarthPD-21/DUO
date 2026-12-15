@@ -7,6 +7,7 @@ import type { Me } from '@/lib/types'
 import { cn } from '@/lib/client/theme'
 import { isIsoDate, todayIso } from '@/lib/client/dates'
 import { api } from '@/lib/client/api'
+import { hasOpenDrafts } from '@/lib/client/live'
 import { AccountSheet } from './AccountSheet'
 import { TimerBanner } from './TimerBanner'
 
@@ -76,23 +77,36 @@ export function AppShell({ me, children }: { me: Me; children: React.ReactNode }
   }, [])
 
   useEffect(() => {
-    void api.sync(false).catch(() => {})
-    const onVis = () => { if (document.visibilityState === 'visible') void api.sync(false).catch(() => {}) }
-    const tick = window.setInterval(() => { if (document.visibilityState === 'visible') void api.sync(false).catch(() => {}) }, 20 * 60 * 1000)
-    document.addEventListener('visibilitychange', onVis)
-    return () => { window.clearInterval(tick); document.removeEventListener('visibilitychange', onVis) }
+    const sync = () => {
+      if (document.visibilityState === 'visible') void api.sync(false).catch(() => {})
+    }
+    sync()
+    const tick = window.setInterval(sync, 20 * 60 * 1000)
+    document.addEventListener('visibilitychange', sync)
+    return () => {
+      window.clearInterval(tick)
+      document.removeEventListener('visibilitychange', sync)
+    }
   }, [])
 
+  // Midnight rollover remounts the date-keyed page, so it waits while a sheet
+  // is open or an inline draft is unsaved, then happens on the next check.
   useEffect(() => {
     if (rawDate) return
     const check = () => {
-      const nowDate = todayIso(Date.now(), me.timeZone)
-      if (nowDate !== me.today) router.refresh()
+      if (document.visibilityState !== 'visible') return
+      if (todayIso(Date.now(), me.timeZone) === me.today) return
+      if (hasOpenDrafts()) return
+      router.refresh()
     }
-    const onVis = () => { if (document.visibilityState === 'visible') check() }
-    const tick = window.setInterval(check, 60000)
-    document.addEventListener('visibilitychange', onVis)
-    return () => { window.clearInterval(tick); document.removeEventListener('visibilitychange', onVis) }
+    const tick = window.setInterval(check, 30_000)
+    document.addEventListener('visibilitychange', check)
+    window.addEventListener('duo:restore-focus', check)
+    return () => {
+      window.clearInterval(tick)
+      document.removeEventListener('visibilitychange', check)
+      window.removeEventListener('duo:restore-focus', check)
+    }
   }, [rawDate, me.today, me.timeZone, router])
 
   return (

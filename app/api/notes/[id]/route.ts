@@ -1,5 +1,5 @@
 import { body, guardWrites, requireUser, route, json } from "@/lib/server/http";
-import { exactKeys, idParam, text, boolean, int } from "@/lib/server/validate";
+import { exactKeys, idParam, text, plainText, boolean, int } from "@/lib/server/validate";
 import { updateNote, deleteNote } from "@/lib/server/repos/notes";
 import { HttpError } from "@/lib/server/http";
 export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -14,7 +14,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     const version = int(b.version, "version", 1, Number.MAX_SAFE_INTEGER);
     const r = updateNote(u, id, version, {
       title: b.title === undefined ? undefined : text(b.title, "title", 120),
-      body: b.body === undefined ? undefined : text(b.body, "body", 20000, false),
+      body: b.body === undefined ? undefined : plainText(b.body, "body", 20000),
       pinned: b.pinned === undefined ? undefined : boolean(b.pinned, "pinned"),
     });
     if (!r) throw new HttpError(404, "missing");

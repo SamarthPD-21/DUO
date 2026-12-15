@@ -41,9 +41,21 @@ test.describe('v5 flows', () => {
     await samuPage.getByRole('button', { name: /Sansu/ }).click()
     const samuDialog = samuPage.getByRole('dialog', { name: /Sansu today/ })
     await expect(samuDialog.getByText(msg)).toBeVisible()
+    // Messages are marked seen only once displayed: bring every message (including
+    // older unread ones left by other specs) into view before closing.
+    const messages = samuDialog.locator('[data-cheer-id]')
+    await expect(messages.first()).toContainText(msg)
+    for (const item of await messages.all()) {
+      await item.scrollIntoViewIfNeeded()
+      // Let the visibility observer see this position before moving on.
+      await item.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))))
+    }
+    await samuPage.waitForLoadState('networkidle')
     await samuDialog.getByLabel('Close').click()
-    await samuPage.reload()
-    await expect(samuPage.getByLabel(/unread messages/)).toHaveCount(0)
+    await expect(async () => {
+      await samuPage.reload()
+      await expect(samuPage.getByLabel(/unread messages/)).toHaveCount(0, { timeout: 2_000 })
+    }).toPass({ timeout: 15_000 })
   })
 
   test('task pin and move keeps destination and source clear', async ({ page }) => {

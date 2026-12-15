@@ -12,26 +12,39 @@ export function getHandle(user: U, platform: J): string | null {
   return r?.handle ?? null;
 }
 export function setHandles(user: U, changes: Map<J, string>, now = Date.now()): void {
+  tx(getDb(), () => writeHandles(user, changes, now));
+}
+/** Save handle changes and an optional daily target together: either everything is written or nothing. */
+export function saveJudgeSettings(
+  user: U,
+  changes: Map<J, string>,
+  target?: number,
+  now = Date.now(),
+): void {
   tx(getDb(), () => {
-    for (const [platform, handle] of changes) {
-      const old = getHandle(user, platform);
-      if (old === handle) continue;
-      if (!handle)
-        run(getDb(), "DELETE FROM judge_handles WHERE user_id=? AND platform=?", user, platform);
-      else
-        run(
-          getDb(),
-          `INSERT INTO judge_handles(user_id,platform,handle,updated_at) VALUES(?,?,?,?)
- ON CONFLICT(user_id,platform) DO UPDATE SET handle=excluded.handle,updated_at=excluded.updated_at`,
-          user,
-          platform,
-          handle,
-          now,
-        );
-      run(getDb(), "DELETE FROM judge_stats WHERE user_id=? AND platform=?", user, platform);
-      run(getDb(), "DELETE FROM judge_solves WHERE user_id=? AND platform=?", user, platform);
-    }
+    writeHandles(user, changes, now);
+    if (target !== undefined) run(getDb(), "UPDATE people SET target=? WHERE id=?", target, user);
   });
+}
+function writeHandles(user: U, changes: Map<J, string>, now: number): void {
+  for (const [platform, handle] of changes) {
+    const old = getHandle(user, platform);
+    if (old === handle) continue;
+    if (!handle)
+      run(getDb(), "DELETE FROM judge_handles WHERE user_id=? AND platform=?", user, platform);
+    else
+      run(
+        getDb(),
+        `INSERT INTO judge_handles(user_id,platform,handle,updated_at) VALUES(?,?,?,?)
+ ON CONFLICT(user_id,platform) DO UPDATE SET handle=excluded.handle,updated_at=excluded.updated_at`,
+        user,
+        platform,
+        handle,
+        now,
+      );
+    run(getDb(), "DELETE FROM judge_stats WHERE user_id=? AND platform=?", user, platform);
+    run(getDb(), "DELETE FROM judge_solves WHERE user_id=? AND platform=?", user, platform);
+  }
 }
 export function listJudgeStats(user: U): Stats[] {
   return all<{ platform: J; handle: string }>(

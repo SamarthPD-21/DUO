@@ -6,6 +6,43 @@ type Entry = {
   closedByPop: boolean
   close: () => void
   returnFocus: HTMLElement | null
+  trigger: TriggerMemo | null
+}
+
+/** Enough about the element that opened a dialog to find its replacement if it was re-rendered. */
+type TriggerMemo = { id: string; signature: string; index: number }
+
+const FOCUSABLE = 'button, a[href], summary, input, select, textarea, [tabindex]:not([tabindex="-1"])'
+
+function signatureOf(el: HTMLElement): string {
+  const label = el.getAttribute('aria-label') ?? el.textContent ?? ''
+  return `${el.tagName}|${label.replace(/\s+/g, ' ').trim()}`
+}
+
+/** Focusable elements outside closed dialogs, so a just-closed sheet's own buttons never match. */
+function candidates(signature: string): HTMLElement[] {
+  return [...document.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
+    (el) => !el.closest('dialog:not([open])') && !el.hasAttribute('disabled') && signatureOf(el) === signature,
+  )
+}
+
+function remember(el: HTMLElement | null): TriggerMemo | null {
+  if (!el || el === document.body) return null
+  const signature = signatureOf(el)
+  return { id: el.id, signature, index: Math.max(0, candidates(signature).indexOf(el)) }
+}
+
+/** The original trigger, or the element that replaced it after a re-render (same id, or same label and position). */
+function findTrigger(entry: Entry): HTMLElement | null {
+  if (entry.returnFocus?.isConnected) return entry.returnFocus
+  const memo = entry.trigger
+  if (!memo) return null
+  if (memo.id) {
+    const byId = document.getElementById(memo.id)
+    if (byId) return byId
+  }
+  const matches = candidates(memo.signature)
+  return matches[Math.min(memo.index, matches.length - 1)] ?? null
 }
 
 let seq = 0
@@ -89,6 +126,7 @@ export function registerDialogSession(onClose: () => void): () => void {
     closedByPop: false,
     close: onClose,
     returnFocus,
+    trigger: remember(returnFocus),
   }
   stack.push(entry)
 
@@ -136,8 +174,9 @@ export function registerDialogSession(onClose: () => void): () => void {
       window.scrollTo(savedScroll.x, savedScroll.y)
     }
 
-    if (entry.returnFocus?.isConnected) {
-      entry.returnFocus.focus({ preventScroll: true })
+    const trigger = findTrigger(entry)
+    if (trigger) {
+      trigger.focus({ preventScroll: true })
     } else {
       window.dispatchEvent(new Event('duo:restore-focus'))
     }

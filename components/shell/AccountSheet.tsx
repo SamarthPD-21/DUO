@@ -125,7 +125,9 @@ function PasswordChange() {
         <div><label className="field-label" htmlFor="pw-next">New password</label><input id="pw-next" type="password" autoComplete="new-password" className="field" value={next} onChange={e => setNext(e.target.value)} required minLength={10} /></div>
         <div><label className="field-label" htmlFor="pw-repeat">Repeat new password</label><input id="pw-repeat" type="password" autoComplete="new-password" className="field" value={repeat} onChange={e => setRepeat(e.target.value)} required minLength={10} /></div>
         {msg ? <p role={msg.kind === 'err' ? 'alert' : 'status'} className={msg.kind === 'err' ? 'error-text' : 'meta text-pine'}>{msg.text}</p> : null}
-        <button className="btn-primary" type="submit" disabled={busy}>{busy ? 'Saving…' : 'Save password'}</button>
+        <div className="sheet-actions">
+          <button className="btn-primary" type="submit" disabled={busy}>{busy ? 'Saving…' : 'Save password'}</button>
+        </div>
       </form>
     </details>
   )
@@ -135,20 +137,28 @@ function SignOut() {
   const router = useRouter()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+
+  async function signOut() {
+    setBusy(true)
+    setError(null)
+    try {
+      await api.logout()
+      clearOwnedStorage()
+      router.replace('/login')
+      router.refresh()
+    } catch {
+      setError('Couldn’t sign out. Try again.')
+      setBusy(false)
+    }
+  }
+
   return (
     <div className="space-y-2">
-      <button type="button" className="btn-ghost" disabled={busy} onClick={async () => {
-        setBusy(true); setError(null)
-        try {
-          await api.logout()
-          clearOwnedStorage()
-          router.replace('/login')
-          router.refresh()
-        } catch {
-          setError('Couldn’t sign out. Try again.')
-          setBusy(false)
-        }
-      }}>{busy ? 'Signing out…' : 'Sign out'}</button>
+      <div className="sheet-actions">
+        <button type="button" className="btn-ghost" disabled={busy} onClick={() => void signOut()}>
+          {busy ? 'Signing out…' : 'Sign out'}
+        </button>
+      </div>
       {error ? <p role="alert" className="error-text">{error}</p> : null}
     </div>
   )

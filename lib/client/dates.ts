@@ -34,3 +34,24 @@ function weekdayIndex(iso: string): number {
 export function mondayOf(iso: string): string {
   return addDays(iso, 1 - weekdayIndex(iso))
 }
+
+/** Calendar date and HH:MM wall-clock time of a timestamp in the given zone. */
+export function zoneClock(ts: number, timeZone: string): { date: string; time: string } {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(new Date(ts))
+  const get = (type: string) => parts.find((p) => p.type === type)?.value ?? '00'
+  return { date: `${get('year')}-${get('month')}-${get('day')}`, time: `${get('hour')}:${get('minute')}` }
+}
+
+/** Minutes since midnight for an HH:MM string; "24:00" maps to 1440. */
+export function clockMinutes(time: string): number {
+  const [h, m] = time.split(':').map(Number)
+  return h * 60 + m
+}

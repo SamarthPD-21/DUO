@@ -96,7 +96,15 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0s !important;
+    scroll-behavior: auto !important;
+  }
+  .btn-primary:active { transform: none; }
 }
 
 @keyframes duo-mark {
@@ -105,6 +113,9 @@
 }
 .duo-mark line { stroke-dasharray: 80; stroke-dashoffset: 80; animation: duo-mark 450ms ease-out forwards; }
 .duo-mark line:last-child { animation-delay: 60ms; }
+@media (prefers-reduced-motion: reduce) {
+  .duo-mark line, .duo-mark line:last-child { animation: none; stroke-dashoffset: 0; }
+}
 
 @keyframes sheet-in {
   from { opacity: 0; transform: translateY(8px); }

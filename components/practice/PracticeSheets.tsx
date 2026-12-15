@@ -2,32 +2,53 @@
 
 import { useState } from 'react'
 import type { J, ProblemIn, Stats } from '@/lib/types'
-import { api } from '@/lib/client/api'
+import { api, ApiError } from '@/lib/client/api'
+import { saveSettings, type SettingsPatch } from './settingsApi'
 import { Sheet } from '@/components/ui/Sheet'
 import { platformName } from '@/components/ui/SolvePicker'
+import { parseTopics } from './ProblemLogSheet'
 
 export { ProblemLogSheet } from './ProblemLogSheet'
 
+const JUDGES = ['leetcode', 'codeforces', 'codechef'] as const
+
+function settingsError(e: unknown): string {
+  const judge = e instanceof ApiError && e.code === 'invalid' ? JUDGES.find((p) => p === e.field) : undefined
+  if (judge) return `That ${platformName(judge)} handle doesn’t look right. Nothing was saved.`
+  if (e instanceof ApiError && e.code === 'invalid' && e.field === 'target') return 'Daily target must be between 1 and 20. Nothing was saved.'
+  return 'Couldn’t save settings. Nothing was changed. Try again.'
+}
+
 export function SettingsSheet({ open, onClose, judges, target, onSaved }: { open: boolean; onClose: () => void; judges: Stats[]; target: number; onSaved: () => Promise<void> }) {
+  // What the form showed when it opened: only fields that differ from this are sent.
+  const [base] = useState(() => {
+    const handle = (p: J) => judges.find((j) => j.platform === p)?.handle ?? ''
+    const handles: Record<J, string> = { leetcode: handle('leetcode'), codeforces: handle('codeforces'), codechef: handle('codechef') }
+    return { target, handles }
+  })
   const [t, setT] = useState(String(target))
-  const [lc, setLc] = useState(judges.find((j) => j.platform === 'leetcode')?.handle ?? '')
-  const [cf, setCf] = useState(judges.find((j) => j.platform === 'codeforces')?.handle ?? '')
-  const [cc, setCc] = useState(judges.find((j) => j.platform === 'codechef')?.handle ?? '')
+  const [lc, setLc] = useState(base.handles.leetcode)
+  const [cf, setCf] = useState(base.handles.codeforces)
+  const [cc, setCc] = useState(base.handles.codechef)
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState<string | null>(null)
   const [confirmQueue, setConfirmQueue] = useState<J[]>([])
-  const [pending, setPending] = useState<Record<J, string> | null>(null)
+  const [pending, setPending] = useState<SettingsPatch | null>(null)
 
-  async function save(handles: Record<J, string>) {
+  async function save(patch: SettingsPatch) {
     setBusy(true)
     setErr(null)
     try {
-      await api.setTarget(Math.max(1, Math.min(20, Number(t) || 3)))
-      await api.setHandles(handles)
+      if (Object.keys(patch).length > 0) {
+        await saveSettings(patch)
+        // New or changed handles: ask for a sync so fresh judge activity arrives without waiting for
+        // the 20-minute cycle, then refresh again once it has finished.
+        if (JUDGES.some((p) => patch[p] !== undefined)) void api.sync(false).then(onSaved).catch(() => {})
+      }
       await onSaved()
       onClose()
-    } catch {
-      setErr('Couldn’t save settings. Try again.')
+    } catch (e) {
+      setErr(settingsError(e))
     } finally {
       setBusy(false)
     }
@@ -35,21 +56,26 @@ export function SettingsSheet({ open, onClose, judges, target, onSaved }: { open
 
   function submit(e: React.FormEvent) {
     e.preventDefault()
-    const handles: Record<J, string> = { leetcode: lc.trim(), codeforces: cf.trim(), codechef: cc.trim() }
-    const changed = (['leetcode', 'codeforces', 'codechef'] as const).filter((p) => {
-      const oldHandle = judges.find((j) => j.platform === p)?.handle ?? ''
-      return Boolean(oldHandle) && oldHandle !== handles[p]
-    })
-    if (changed.length > 0) {
-      setPending(handles)
-      setConfirmQueue(changed)
+    const nextTarget = Number(t)
+    if (!Number.isInteger(nextTarget) || nextTarget < 1 || nextTarget > 20) {
+      setErr('Daily target must be a whole number from 1 to 20.')
       return
     }
-    void save(handles)
+    const draft: Record<J, string> = { leetcode: lc.trim(), codeforces: cf.trim(), codechef: cc.trim() }
+    const patch: SettingsPatch = {}
+    for (const p of JUDGES) if (draft[p] !== base.handles[p]) patch[p] = draft[p]
+    if (nextTarget !== base.target) patch.target = nextTarget
+    const replaced = JUDGES.filter((p) => Boolean(base.handles[p]) && patch[p] !== undefined)
+    if (replaced.length > 0) {
+      setPending(patch)
+      setConfirmQueue(replaced)
+      return
+    }
+    void save(patch)
   }
 
   const activeConfirm = confirmQueue[0] ?? null
-  const isDisconnect = activeConfirm !== null && pending !== null && !pending[activeConfirm]
+  const isDisconnect = activeConfirm !== null && pending !== null && pending[activeConfirm] === ''
 
   function advanceConfirm() {
     const rest = confirmQueue.slice(1)
@@ -116,7 +142,7 @@ export function LogProblemSheet({ open, onClose, date, onSaved }: { open: boolea
         setBusy(true)
         setErr(null)
         try {
-          await api.createProblem({ title: title.trim(), url: url.trim(), platform, difficulty, topics: topics.split(',').map((s) => s.trim()).filter(Boolean), notes, solvedOn })
+          await api.createProblem({ title: title.trim(), url: url.trim(), platform, difficulty, topics: parseTopics(topics), notes, solvedOn })
           await onSaved()
           onClose()
         } catch {

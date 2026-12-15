@@ -1,4 +1,5 @@
 import { todayInTz } from "../time";
+import { FieldConflict } from "../errors";
 import { getDb, one, all, run, tx } from "../db";
 import type { U, Task, TaskIn, TaskResult } from "../../types";
 type Row = {
@@ -62,7 +63,7 @@ export function createTask(user: U, input: TaskIn, now = Date.now()): Task | nul
           user,
           input.date,
         )?.n ?? 0;
-      if (count >= 3) throw new Error("conflict");
+      if (count >= 3) throw new FieldConflict("pinned");
     }
     const max = one<{ n: number }>(
       db,
@@ -119,7 +120,7 @@ export function updateTask(
           mergedDate,
           id,
         )?.n ?? 0;
-      if (count >= 3) throw new Error("conflict");
+      if (count >= 3) throw new FieldConflict("pinned");
     }
     const sets: string[] = [];
     const values: (string | number | null)[] = [];

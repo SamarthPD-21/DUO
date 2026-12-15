@@ -1,5 +1,5 @@
 import { body, guardWrites, requireUser, route, json } from "@/lib/server/http";
-import { exactKeys, text, boolean } from "@/lib/server/validate";
+import { exactKeys, text, plainText, boolean } from "@/lib/server/validate";
 import { listNotes, createNote } from "@/lib/server/repos/notes";
 export async function GET(request: Request) {
   return route(async () => {
@@ -16,7 +16,7 @@ export async function POST(request: Request) {
     return json(
       createNote(u, {
         title: text(b.title, "title", 120),
-        body: text(b.body, "body", 20000, false),
+        body: plainText(b.body, "body", 20000),
         pinned: boolean(b.pinned, "pinned"),
       }),
       201,

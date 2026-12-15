@@ -1,7 +1,7 @@
 import { ValidationError } from "./validate";
 import { meFor } from "./auth";
 import type { UserId } from "../types";
-import { HttpError, NoteConflict } from "./errors";
+import { FieldConflict, HttpError, NoteConflict } from "./errors";
 export { HttpError } from "./errors";
 export { requireUser } from "./auth";
 export const BODY_LIMIT = 128 * 1024;
@@ -74,6 +74,7 @@ export async function route<T>(fn: () => Promise<T> | T): Promise<Response> {
     if (e instanceof HttpError) {
       if (e.message === "locked") return json({ error: "locked" }, 403);
       if (e instanceof NoteConflict) return json({ error: "conflict", note: e.note }, 409);
+      if (e instanceof FieldConflict) return json({ error: "conflict", field: e.field }, 409);
       const codes: Record<number, string> = {
         401: "unauthorized",
         403: "forbidden",
