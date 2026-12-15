@@ -9,6 +9,10 @@ import { platformName } from '@/components/ui/SolvePicker'
 const JUDGES = ['leetcode', 'codeforces', 'codechef'] as const
 
 function settingsError(e: unknown): string {
+  if (e instanceof ApiError && e.code === 'conflict') {
+    const judge = JUDGES.find((p) => p === e.field)
+    if (judge) return `The ${platformName(judge)} handle changed elsewhere. Close and reopen settings to review it.`
+  }
   const judge = e instanceof ApiError && e.code === 'invalid' ? JUDGES.find((p) => p === e.field) : undefined
   if (judge) return `That ${platformName(judge)} handle doesn’t look right. Nothing was saved.`
   if (e instanceof ApiError && e.code === 'invalid' && e.field === 'target') {
@@ -36,7 +40,7 @@ export function SettingsSheet({ open, onClose, judges, target, onSaved }: {
   onClose: () => void
   judges: Stats[]
   target: number
-  onSaved: () => Promise<void>
+  onSaved: (judges?: Stats[], target?: number) => Promise<void>
 }) {
   // What the form showed when it opened: only fields that differ from this are sent.
   const [base] = useState(() => {
@@ -61,14 +65,14 @@ export function SettingsSheet({ open, onClose, judges, target, onSaved }: {
     setBusy(true)
     setErr(null)
     try {
-      if (Object.keys(patch).length > 0) {
-        await api.saveSettings(patch)
-        // New or changed handles: ask for a sync so fresh judge activity arrives without waiting for
-        // the 20-minute cycle, then refresh again once it has finished.
-        if (JUDGES.some((p) => patch[p] !== undefined)) void api.sync(false).then(onSaved).catch(() => {})
+      if (Object.keys(patch).length === 0) {
+        onClose()
+        return
       }
-      await onSaved()
+      const savedJudges = await api.saveSettings(patch)
+      await onSaved(savedJudges, patch.target)
       onClose()
+      if (JUDGES.some((p) => patch[p])) void api.sync(false).then(() => onSaved()).catch(() => {})
     } catch (e) {
       setErr(settingsError(e))
     } finally {
@@ -85,9 +89,17 @@ export function SettingsSheet({ open, onClose, judges, target, onSaved }: {
     }
     const draft: Record<J, string> = { leetcode: lc.trim(), codeforces: cf.trim(), codechef: cc.trim() }
     const patch: SettingsPatch = {}
-    for (const p of JUDGES) if (draft[p] !== base.handles[p]) patch[p] = draft[p]
+    const changed = JUDGES.filter((p) => draft[p] !== base.handles[p])
+    if (changed.length > 0) {
+      const expectedHandles: Partial<Record<J, string>> = {}
+      for (const p of changed) {
+        patch[p] = draft[p]
+        expectedHandles[p] = base.handles[p]
+      }
+      patch.expectedHandles = expectedHandles
+    }
     if (nextTarget !== base.target) patch.target = nextTarget
-    const replaced = JUDGES.filter((p) => Boolean(base.handles[p]) && patch[p] !== undefined)
+    const replaced = changed.filter((p) => Boolean(base.handles[p]))
     if (replaced.length > 0) {
       setPending(patch)
       setConfirmQueue(replaced)

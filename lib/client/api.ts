@@ -24,7 +24,7 @@ export class ApiError extends Error {
   }
 }
 
-export type SettingsPatch = Partial<Record<J, string>> & { target?: number }
+export type SettingsPatch = Partial<Record<J, string>> & { target?: number; expectedHandles?: Partial<Record<J, string>> }
 
 type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
 

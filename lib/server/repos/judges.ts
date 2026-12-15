@@ -1,4 +1,5 @@
 import { getDb, one, all, run, tx } from "../db";
+import { FieldConflict } from "../errors";
 import type { U, J, Stats } from "../../types";
 
 function getHandle(user: U, platform: J): string | null {
@@ -15,9 +16,13 @@ export function saveJudgeSettings(
   user: U,
   changes: Map<J, string>,
   target?: number,
+  expected = new Map<J, string>(),
   now = Date.now(),
 ): void {
   tx(getDb(), () => {
+    for (const [platform, handle] of expected) {
+      if ((getHandle(user, platform) ?? "") !== handle) throw new FieldConflict(platform);
+    }
     writeHandles(user, changes, now);
     if (target !== undefined) run(getDb(), "UPDATE people SET target=? WHERE id=?", target, user);
   });

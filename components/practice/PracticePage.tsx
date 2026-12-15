@@ -31,7 +31,7 @@ function countsKey(data: Practice): string {
 }
 
 export function PracticePage({ initial, explicitDate = false }: { initial: Practice; explicitDate?: boolean }) {
-  const { data, skew, error, setError, refresh } = usePracticeData(initial, explicitDate)
+  const { data, skew, error, setError, refresh, settingsSaved } = usePracticeData(initial, explicitDate)
   const [busy, setBusy] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [settingsOpen, setSettingsOpen] = useState(false)
@@ -185,7 +185,7 @@ export function PracticePage({ initial, explicitDate = false }: { initial: Pract
             onClose={() => setSettingsOpen(false)}
             judges={data.judges}
             target={mine.target}
-            onSaved={refresh}
+            onSaved={settingsSaved}
           />
           <LogProblemSheet
             key={`log-${logOpen}-${date}`}

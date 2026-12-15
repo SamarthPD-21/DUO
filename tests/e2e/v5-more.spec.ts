@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test'
+import { E2E } from '../../playwright.config'
 import { test, expect, uniqueTitle, todayInAppTz, plusDays } from './fixtures'
 
 test.describe('layout and motion', () => {
@@ -103,8 +104,10 @@ test.describe('more v5 coverage', () => {
     await expect(page.getByRole('checkbox', { name: `Mark ${title} as done` })).toBeDisabled()
   })
 
-  test('disconnect handle asks for confirmation', async ({ page }) => {
+  test('disconnect handle asks for confirmation even if refreshing after save fails', async ({ page, samuApi }) => {
+    await page.route('**/api/sync', (route) => route.fulfill({ json: { ok: true } }))
     await page.goto('/practice')
+    await page.route('**/api/practice?*', (route) => route.fulfill({ status: 503 }))
     await page.getByRole('button', { name: 'Handles and target' }).click()
     const settings = page.getByRole('dialog', { name: 'Handles and target' })
     await settings.getByLabel('LeetCode handle').fill('someone')
@@ -121,9 +124,26 @@ test.describe('more v5 coverage', () => {
     await settings2.getByRole('button', { name: 'Cancel' }).click()
     await settings2.getByRole('button', { name: 'Save' }).click()
     await expect(settings2.getByText('Disconnect this handle?')).toBeVisible()
+    // A different device changes the handle after the confirmation is shown.
+    const write = { headers: { origin: E2E.baseURL } }
+    const newer = await samuApi.put('/api/handles', { ...write, data: { leetcode: 'new-handle' } })
+    expect(newer.ok()).toBe(true)
     await settings2.getByRole('button', { name: 'Disconnect', exact: true }).click()
-    await expect(page.getByRole('dialog', { name: 'Handles and target' })).toHaveCount(0)
-    await expect(page.getByText('someone')).toHaveCount(0)
+    await expect(settings2.getByRole('alert')).toContainText('handle changed elsewhere')
+    const fresh = await samuApi.get(`/api/practice?date=${todayInAppTz()}`)
+    expect(await fresh.json()).toMatchObject({
+      judges: expect.arrayContaining([expect.objectContaining({ platform: 'leetcode', handle: 'new-handle' })]),
+    })
+
+    await page.unroute('**/api/practice?*')
+    await page.reload()
+    await page.getByRole('button', { name: 'Handles and target' }).click()
+    await expect(settings2.getByLabel('LeetCode handle')).toHaveValue('new-handle')
+    await settings2.getByLabel('LeetCode handle').fill('')
+    await settings2.getByRole('button', { name: 'Save' }).click()
+    await settings2.getByRole('button', { name: 'Disconnect', exact: true }).click()
+    await expect(settings2).toHaveCount(0)
+    await expect(page.getByText('new-handle')).toHaveCount(0)
   })
 
   test('problem log delete updates the list', async ({ page }) => {

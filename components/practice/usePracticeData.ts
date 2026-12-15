@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { Practice } from '@/lib/types'
+import type { Practice, Stats } from '@/lib/types'
 import { api, isAbort } from '@/lib/client/api'
 
 /**
@@ -53,5 +53,22 @@ export function usePracticeData(initial: Practice, explicitDate: boolean) {
     }
   }, [refresh])
 
-  return { data, skew, error, setError, refresh }
+  async function settingsSaved(judges?: Stats[], target?: number) {
+    if (judges) {
+      reqRef.current?.abort()
+      ++reqId.current
+      setData((previous) => {
+        const id = previous.me.id
+        const member = previous.members[id]
+        return {
+          ...previous,
+          judges,
+          members: { ...previous.members, [id]: { ...member, target: target ?? member.target } },
+        }
+      })
+    }
+    await refresh()
+  }
+
+  return { data, skew, error, setError, refresh, settingsSaved }
 }
