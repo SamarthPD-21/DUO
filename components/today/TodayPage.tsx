@@ -13,6 +13,7 @@ import { TodayWall } from './TodayWall'
 import { IntentionSection } from './IntentionSection'
 import { MyList } from './MyList'
 import { FocusSheet } from './FocusSheet'
+import { HomeChat } from './HomeChat'
 import { PartnerSheet } from './PartnerSheet'
 import { CheckinSheet } from './CheckinSheet'
 import { dueOn } from './agenda'
@@ -84,6 +85,7 @@ export function TodayPage({ initialDay }: { initialDay: Day }) {
           onFirst={focusEntry}
           onRefresh={refreshQuietly}
         />
+        <HomeChat me={day.me} unread={day.unread} onClose={() => void refresh()} />
       </div>
 
       <div className={`${LEFT} empty:hidden`}>

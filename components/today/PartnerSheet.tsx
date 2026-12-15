@@ -1,12 +1,13 @@
 'use client'
 
-import { useCallback, useEffect, useRef, useState } from 'react'
-import type { Cheer, Day } from '@/lib/types'
-import { api, isAbort } from '@/lib/client/api'
+import { useEffect, useRef, useState } from 'react'
+import type { Day } from '@/lib/types'
+import { isAbort } from '@/lib/client/api'
 import { formatLongDate } from '@/lib/client/dates'
 import { useCalmMotion } from '@/lib/client/motion'
 import { useDraftGuard } from '@/lib/client/live'
 import { Sheet } from '@/components/ui/Sheet'
+import { useConversation } from './useConversation'
 import { useCheerReceipts } from './useCheerReceipts'
 import { MailHeart, SendHearts, Suggestions } from './CheerParts'
 
@@ -55,45 +56,22 @@ export function PartnerSheet({ day, open, focusMessage, onClose }: {
   const { reduced } = useCalmMotion()
   const [sentSeq, setSentSeq] = useState(0)
   const [sent, setSent] = useState(false)
-  const [cheers, setCheers] = useState<Cheer[]>([])
   const [message, setMessage] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [loaded, setLoaded] = useState(false)
-  const [nextBefore, setNextBefore] = useState<number | null>(null)
-  const [loadingMore, setLoadingMore] = useState(false)
   const taRef = useRef<HTMLTextAreaElement>(null)
   useDraftGuard(open && message.trim().length > 0)
-
-  const markLocal = useCallback((id: number) => {
-    setCheers((prev) => prev.map((c) => (c.id === id ? { ...c, seen: true } : c)))
-  }, [])
-  const { listRef, popped, failed, retry } = useCheerReceipts({ open: open && loaded, meId, cheers, onSeen: markLocal })
+  const thread = useConversation(open)
+  const { cheers, loaded } = thread
+  const { listRef, popped, failed, retry } = useCheerReceipts({
+    open: open && loaded, meId, cheers, onSeen: thread.markLocal,
+  })
 
   useEffect(() => {
-    if (!open) {
-      const t = window.setTimeout(() => setLoaded(false), 0)
-      return () => window.clearTimeout(t)
-    }
-    const ac = new AbortController()
-    let focusTimer = 0
-    ;(async () => {
-      try {
-        const page = await api.cheers(undefined, ac.signal)
-        setCheers(page.items)
-        setNextBefore(page.next)
-        setError(null)
-        setLoaded(true)
-        if (focusMessage) focusTimer = window.setTimeout(() => taRef.current?.focus(), 60)
-      } catch (err) {
-        if (!isAbort(err)) setError('Couldn’t load messages.')
-      }
-    })()
-    return () => {
-      ac.abort()
-      window.clearTimeout(focusTimer)
-    }
-  }, [open, focusMessage])
+    if (!open || !focusMessage || !loaded) return
+    const timer = window.setTimeout(() => taRef.current?.focus(), 60)
+    return () => window.clearTimeout(timer)
+  }, [open, focusMessage, loaded])
 
   async function send(e: React.FormEvent) {
     e.preventDefault()
@@ -103,8 +81,7 @@ export function PartnerSheet({ day, open, focusMessage, onClose }: {
     setError(null)
     setSent(false)
     try {
-      const cheer = await api.sendCheer(text)
-      setCheers((p) => [cheer, ...p])
+      await thread.send(text)
       setMessage('')
       setSent(true)
       setSentSeq((n) => n + 1)
@@ -113,20 +90,6 @@ export function PartnerSheet({ day, open, focusMessage, onClose }: {
       if (!isAbort(err)) setError('Couldn’t send. Try again.')
     } finally {
       setBusy(false)
-    }
-  }
-
-  async function loadMore() {
-    if (nextBefore == null || loadingMore) return
-    setLoadingMore(true)
-    try {
-      const page = await api.cheers(nextBefore)
-      setCheers((prev) => [...prev, ...page.items.filter((c) => !prev.some((p) => p.id === c.id))])
-      setNextBefore(page.next)
-    } catch (err) {
-      if (!isAbort(err)) setError('Couldn’t load more messages.')
-    } finally {
-      setLoadingMore(false)
     }
   }
 
@@ -149,6 +112,7 @@ export function PartnerSheet({ day, open, focusMessage, onClose }: {
               setSent(false)
             }}
             maxLength={280}
+            readOnly={busy}
           />
           {message.trim() === '' ? (
             <Suggestions
@@ -171,6 +135,11 @@ export function PartnerSheet({ day, open, focusMessage, onClose }: {
           <p role="status" className="meta text-pine">{sent ? 'Sent.' : ''}</p>
         </form>
         {error ? <p role="alert" className="error-text">{error}</p> : null}
+        {thread.loadError ? (
+          <p role="alert" className="error-text">
+            {thread.loadError} <button type="button" className="btn-link" onClick={thread.retryLoad}>Try again</button>
+          </p>
+        ) : null}
         {failed.length > 0 ? (
           <div className="flex items-center gap-2">
             <p className="meta">Some messages were not marked seen.</p>
@@ -193,9 +162,9 @@ export function PartnerSheet({ day, open, focusMessage, onClose }: {
               </div>
             ))
           )}
-          {nextBefore != null ? (
-            <button type="button" className="btn-link" disabled={loadingMore} onClick={() => void loadMore()}>
-              {loadingMore ? 'Loading…' : 'Load more'}
+          {thread.hasOlder ? (
+            <button type="button" className="btn-link" disabled={thread.loadingMore} onClick={() => void thread.loadMore()}>
+              {thread.loadingMore ? 'Loading…' : 'Load more'}
             </button>
           ) : null}
         </div>

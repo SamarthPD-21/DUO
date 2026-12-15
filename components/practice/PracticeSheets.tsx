@@ -21,6 +21,14 @@ function settingsError(e: unknown): string {
   return 'Couldn’t save settings. Nothing was changed. Try again.'
 }
 
+/** The handles stored on the server right now, one per judge ('' when not connected). */
+async function storedHandles(): Promise<Record<J, string>> {
+  const me = await api.me()
+  const { judges } = await api.practice(me.today)
+  const handle = (p: J) => judges.find((j) => j.platform === p)?.handle ?? ''
+  return { leetcode: handle('leetcode'), codeforces: handle('codeforces'), codechef: handle('codechef') }
+}
+
 function HandleField({ id, label, value, onChange }: {
   id: string
   label: string
@@ -80,26 +88,38 @@ export function SettingsSheet({ open, onClose, judges, target, onSaved }: {
     }
   }
 
-  function submit(e: React.FormEvent) {
+  async function submit(e: React.FormEvent) {
     e.preventDefault()
+    if (busy) return
     const nextTarget = Number(t)
     if (!Number.isInteger(nextTarget) || nextTarget < 1 || nextTarget > 20) {
       setErr('Daily target must be a whole number from 1 to 20.')
       return
     }
     const draft: Record<J, string> = { leetcode: lc.trim(), codeforces: cf.trim(), codechef: cc.trim() }
+    // Decide against what is stored now, not what the page last showed: a handle saved or synced
+    // since the sheet opened must never be replaced or disconnected without a confirmation.
+    setBusy(true)
+    setErr(null)
+    // If that read fails, the handles shown at open stand in; the server still refuses a change
+    // whose expected handle no longer matches.
+    const stored = await storedHandles().catch(() => base.handles)
+    setBusy(false)
     const patch: SettingsPatch = {}
-    const changed = JUDGES.filter((p) => draft[p] !== base.handles[p])
+    const changed = JUDGES.filter((p) => {
+      const edited = draft[p] !== base.handles[p] || (draft[p] === '' && stored[p] !== '')
+      return edited && draft[p] !== stored[p]
+    })
     if (changed.length > 0) {
       const expectedHandles: Partial<Record<J, string>> = {}
       for (const p of changed) {
         patch[p] = draft[p]
-        expectedHandles[p] = base.handles[p]
+        expectedHandles[p] = stored[p]
       }
       patch.expectedHandles = expectedHandles
     }
     if (nextTarget !== base.target) patch.target = nextTarget
-    const replaced = changed.filter((p) => Boolean(base.handles[p]))
+    const replaced = changed.filter((p) => stored[p] !== '')
     if (replaced.length > 0) {
       setPending(patch)
       setConfirmQueue(replaced)
@@ -130,7 +150,7 @@ export function SettingsSheet({ open, onClose, judges, target, onSaved }: {
 
   return (
     <Sheet open={open} title="Handles and target" onClose={onClose} busy={busy}>
-      <form className="space-y-3" onSubmit={submit}>
+      <form className="space-y-3" onSubmit={(e) => void submit(e)}>
         <div>
           <label className="field-label" htmlFor="target">Daily target</label>
           <input

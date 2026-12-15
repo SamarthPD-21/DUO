@@ -146,6 +146,45 @@ test.describe('more v5 coverage', () => {
     await expect(page.getByText('new-handle')).toHaveCount(0)
   })
 
+  test('a handle saved elsewhere or a refresh while open still needs the disconnect confirmation', async ({
+    page, samuApi,
+  }) => {
+    const write = { headers: { origin: E2E.baseURL } }
+    await page.route('**/api/sync', (route) => route.fulfill({ json: { ok: true } }))
+    let stale = false
+    await page.route((url) => url.pathname === '/api/practice', (route) =>
+      stale ? route.fulfill({ status: 503 }) : route.continue())
+    await page.goto('/practice')
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+
+    // The handle is saved on another device while this page cannot refresh: the sheet opens empty.
+    stale = true
+    expect((await samuApi.put('/api/handles', { ...write, data: { leetcode: 'elsewhere' } })).ok()).toBe(true)
+    await page.getByRole('button', { name: 'Handles and target' }).click()
+    const settings = page.getByRole('dialog', { name: 'Handles and target' })
+    await expect(settings.getByLabel('LeetCode handle')).toHaveValue('')
+    stale = false
+    await settings.getByRole('button', { name: 'Save' }).click()
+    await expect(settings.getByText('Disconnect this handle?')).toBeVisible()
+    await settings.getByRole('button', { name: 'Cancel' }).click()
+    await settings.getByLabel('Close').click()
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+    await expect(page.getByText('elsewhere', { exact: true })).toBeVisible()
+
+    // A refresh lands while the sheet is open: the cleared handle still asks first.
+    await page.getByRole('button', { name: 'Handles and target' }).click()
+    await expect(settings.getByLabel('LeetCode handle')).toHaveValue('elsewhere')
+    const refreshed = page.waitForResponse((r) => new URL(r.url()).pathname === '/api/practice')
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+    await refreshed
+    await settings.getByLabel('LeetCode handle').fill('')
+    await settings.getByRole('button', { name: 'Save' }).click()
+    await expect(settings.getByText('Disconnect this handle?')).toBeVisible()
+    await settings.getByRole('button', { name: 'Disconnect', exact: true }).click()
+    await expect(settings).toHaveCount(0)
+    await expect(page.getByText('elsewhere', { exact: true })).toHaveCount(0)
+  })
+
   test('problem log delete updates the list', async ({ page }) => {
     const title = uniqueTitle('Delete me')
     await page.goto('/practice')
