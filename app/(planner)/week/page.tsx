@@ -14,5 +14,5 @@ export default async function Page({ searchParams }: Props) {
   const date = raw ?? todayIso()
   const from = mondayOf(date)
   const data = getWeek(me.id, from)
-  return <WeekPage initial={data} selectedDate={date} />
+  return <WeekPage key={`${date}-${data.days[0]?.date ?? ''}`} initial={data} selectedDate={date} />
 }

@@ -1,11 +1,13 @@
 'use client'
 
 import Link from 'next/link'
-import { usePathname } from 'next/navigation'
-import { useState } from 'react'
+import { usePathname, useSearchParams } from 'next/navigation'
+import { useEffect, useRef, useState } from 'react'
 import type { Me } from '@/lib/types'
 import { cn } from '@/lib/client/theme'
+import { isIsoDate } from '@/lib/client/dates'
 import { AccountSheet } from './AccountSheet'
+import { TimerBanner } from './TimerBanner'
 
 const NAV = [
   { href: '/', label: 'Today', match: (p: string) => p === '/' },
@@ -22,68 +24,105 @@ function Mark() {
   )
 }
 
+function NavLinks({ pathname, query }: { pathname: string; query: string }) {
+  return (
+    <>
+      {NAV.map((item) => {
+        const active = item.match(pathname)
+        const href = item.href === '/' ? '/' : `${item.href}${query}`
+        return (
+          <Link
+            key={item.href}
+            href={href}
+            aria-current={active ? 'page' : undefined}
+            className={cn(
+              'flex min-h-[44px] items-center border-l-2 px-3 text-[1rem] font-semibold no-underline max-[899px]:justify-center max-[899px]:border-l-0 max-[899px]:border-t-2',
+              active ? 'border-pine text-pine' : 'border-transparent text-graphite hover:text-ink',
+            )}
+          >
+            {item.label}
+          </Link>
+        )
+      })}
+    </>
+  )
+}
+
 export function AppShell({ me, children }: { me: Me; children: React.ReactNode }) {
   const pathname = usePathname()
+  const searchParams = useSearchParams()
   const [accountOpen, setAccountOpen] = useState(false)
   const [prevPath, setPrevPath] = useState(pathname)
-  if (prevPath !== pathname) { setPrevPath(pathname); if (accountOpen) setAccountOpen(false) }
+  const accountBtn = useRef<HTMLButtonElement>(null)
+  const mobileBtn = useRef<HTMLButtonElement>(null)
+  const rawDate = searchParams.get('date')
+  const query = rawDate && isIsoDate(rawDate) && rawDate !== me.today ? `?date=${rawDate}` : ''
+
+  if (prevPath !== pathname) {
+    setPrevPath(pathname)
+    if (accountOpen) setAccountOpen(false)
+  }
+
+  useEffect(() => {
+    const restore = () => {
+      const target = window.matchMedia('(min-width: 900px)').matches ? accountBtn.current : mobileBtn.current
+      if (target?.isConnected) target.focus()
+    }
+    window.addEventListener('duo:restore-focus', restore)
+    return () => window.removeEventListener('duo:restore-focus', restore)
+  }, [])
 
   return (
-    <div className="min-h-dvh lg:grid lg:grid-cols-[160px_1fr]">
-      <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-[6px] focus:bg-paper focus:px-3 focus:py-2 focus:text-pine">Skip to content</a>
+    <div className="min-h-dvh min-[900px]:grid min-[900px]:grid-cols-[160px_1fr]">
+      <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-[6px] focus:bg-paper focus:px-3 focus:py-2 focus:text-pine">
+        Skip to content
+      </a>
 
-      <aside className="hidden border-r border-rule px-4 py-6 lg:flex lg:flex-col">
+      <aside className="hidden border-r border-rule px-4 py-6 min-[900px]:flex min-[900px]:flex-col">
         <Link href="/" className="no-underline">
           <span className="block text-[1.25rem] leading-[1.625rem] font-semibold tracking-tight text-ink">DUO</span>
           <Mark />
         </Link>
         <nav aria-label="Main" className="mt-8 flex flex-col gap-1">
-          {NAV.map(item => {
-            const active = item.match(pathname)
-            return (
-              <Link key={item.href} href={item.href} aria-current={active ? 'page' : undefined}
-                className={cn('flex min-h-[44px] items-center border-l-2 px-3 text-[1rem] font-semibold no-underline',
-                  active ? 'border-pine text-pine' : 'border-transparent text-graphite hover:text-ink')}>
-                {item.label}
-              </Link>
-            )
-          })}
+          <NavLinks pathname={pathname} query={query} />
         </nav>
-        <button type="button" className="mt-auto flex min-h-[44px] items-center px-3 text-left text-[1rem] text-ink underline underline-offset-2" onClick={() => setAccountOpen(true)}>
+        <button
+          ref={accountBtn}
+          type="button"
+          className="mt-auto flex min-h-[44px] items-center px-3 text-left text-[1rem] text-ink underline underline-offset-2"
+          onClick={() => setAccountOpen(true)}
+        >
           {me.nickname}
         </button>
       </aside>
 
       <div className="min-w-0">
         <header className="sticky top-0 z-30 border-b border-rule bg-paper/95 backdrop-blur-[2px]">
-          <div className="mx-auto flex h-14 max-w-[680px] items-center justify-between gap-4 px-4 sm:px-6 lg:max-w-[920px]">
-            <Link href="/" className="no-underline lg:invisible" aria-label="DUO home">
+          <div className="mx-auto flex h-14 max-w-[680px] items-center justify-between gap-4 px-4 sm:px-6">
+            <Link href="/" className="no-underline min-[900px]:invisible" aria-label="DUO home">
               <span className="block text-[1.25rem] leading-[1.625rem] font-semibold tracking-tight text-ink">DUO</span>
               <Mark />
             </Link>
-            <button type="button" className="min-h-[44px] min-w-[44px] px-2 text-[1rem] font-semibold text-ink underline underline-offset-2"
-              aria-label={`Account, ${me.nickname}`} onClick={() => setAccountOpen(true)}>
+            <button
+              ref={mobileBtn}
+              type="button"
+              className="min-h-[44px] min-w-[44px] px-2 text-[1rem] font-semibold text-ink underline underline-offset-2 min-[900px]:invisible"
+              aria-label={`Account, ${me.nickname}`}
+              onClick={() => setAccountOpen(true)}
+            >
               {me.nickname}
             </button>
           </div>
         </header>
 
-        <main id="main" className="mx-auto w-full max-w-[680px] px-4 pb-[calc(var(--nav-h)+var(--safe-bottom)+2rem)] pt-6 sm:px-6 lg:max-w-[920px] lg:pb-10">
+        <main id="main" className="mx-auto w-full max-w-[680px] px-4 pb-[calc(var(--nav-h)+var(--safe-bottom)+2rem)] pt-6 sm:px-6 min-[900px]:pb-10">
+          <TimerBanner me={me} />
           {children}
         </main>
 
-        <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-30 border-t border-rule bg-paper pb-[var(--safe-bottom)] lg:hidden">
+        <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-30 border-t border-rule bg-paper pb-[var(--safe-bottom)] min-[900px]:hidden">
           <div className="mx-auto grid h-[var(--nav-h)] max-w-[680px] grid-cols-3">
-            {NAV.map(item => {
-              const active = item.match(pathname)
-              return (
-                <Link key={item.href} href={item.href} aria-current={active ? 'page' : undefined}
-                  className={cn('flex min-h-[44px] items-center justify-center border-t-2 text-[1rem] font-semibold no-underline',
-                    active ? 'border-pine text-pine' : 'border-transparent text-graphite')}>
-                  {item.label}
-                </Link>
-              )
-            })}
+            <NavLinks pathname={pathname} query={query} />
           </div>
         </nav>
       </div>

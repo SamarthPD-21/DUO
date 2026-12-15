@@ -133,15 +133,23 @@ function PasswordChange() {
 function SignOut() {
   const router = useRouter()
   const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
   return (
-    <div>
+    <div className="space-y-2">
       <button type="button" className="btn-ghost" disabled={busy} onClick={async () => {
-        setBusy(true)
-        try { await api.logout() } catch { /* still clear local state */ }
-        try { window.sessionStorage.clear() } catch {}
-        router.replace('/login')
-        router.refresh()
+        setBusy(true); setError(null)
+        try {
+          await api.logout()
+          try { window.sessionStorage.clear() } catch {}
+          try { window.localStorage.removeItem('duo.timer.v1') } catch {}
+          router.replace('/login')
+          router.refresh()
+        } catch {
+          setError('Couldn’t sign out. Try again.')
+          setBusy(false)
+        }
       }}>{busy ? 'Signing out…' : 'Sign out'}</button>
+      {error ? <p role="alert" className="error-text">{error}</p> : null}
     </div>
   )
 }

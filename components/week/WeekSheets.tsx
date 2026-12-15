@@ -7,10 +7,24 @@ import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 
 const em = (e: unknown) => e instanceof ApiError && e.code === 'conflict' ? 'This changed somewhere else. Reload and try again.' : 'Couldn’t save. Try again.'
 
-function addMin(t: string, m: number) { const [hh, mm] = t.split(':').map(Number); const total = hh * 60 + mm + m; return `${String(Math.floor((total % 1440) / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}` }
+function addMin(t: string, m: number) {
+  const [hh, mm] = t.split(':').map(Number)
+  const total = hh * 60 + mm + m
+  const clamped = Math.max(0, Math.min(23 * 60 + 59, total))
+  return `${String(Math.floor(clamped / 60)).padStart(2, '0')}:${String(clamped % 60).padStart(2, '0')}`
+}
 
-export function BlockSheet({ open, onClose, date, tracks, block, onSaved }: { open: boolean; onClose: () => void; date: string; meId: string; tracks: { id: number; name: string }[]; block: Block | null; onSaved: () => Promise<void> }) {
-  const startDefault = block?.start ?? '09:00'
+function defaultStart(date: string, today: string) {
+  if (date !== today) return '09:00'
+  const now = new Date()
+  const nextHour = (now.getHours() + 1) % 24
+  const candidate = `${String(nextHour).padStart(2, '0')}:00`
+  if (nextHour === 0 || nextHour === 23) return '09:00'
+  return candidate
+}
+
+export function BlockSheet({ open, onClose, date, tracks, block, readOnly = false, onSaved }: { open: boolean; onClose: () => void; date: string; meId: string; tracks: { id: number; name: string }[]; block: Block | null; readOnly?: boolean; onSaved: () => Promise<void> }) {
+  const startDefault = block?.start ?? defaultStart(date, new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }))
   const [title, setTitle] = useState(block?.title ?? '')
   const [start, setStart] = useState(startDefault)
   const [end, setEnd] = useState(block?.end ?? addMin(startDefault, 30))
@@ -21,14 +35,14 @@ export function BlockSheet({ open, onClose, date, tracks, block, onSaved }: { op
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState<string | null>(null)
   const [confirm, setConfirm] = useState(false)
-  return <Sheet open={open} title={block ? 'Edit block' : 'Add block'} onClose={onClose}><form className="space-y-3" onSubmit={async e => { e.preventDefault(); setBusy(true); setErr(null); try { const payload = { date: d, start, end, title: title.trim(), trackId: trackId ? Number(trackId) : null, kind }; if (block) await api.updateBlock(block.id, { ...payload, done }); else await api.createBlock(payload); await onSaved(); onClose() } catch (e2) { setErr(em(e2)) } finally { setBusy(false) } }}>
-    <div><label className="field-label" htmlFor="b-title">Title</label><input id="b-title" className="field" value={title} onChange={e => setTitle(e.target.value)} required maxLength={80} /></div>
-    <div className="grid grid-cols-2 gap-3"><div><label className="field-label" htmlFor="b-start">Start</label><input id="b-start" type="time" className="field" value={start} onChange={e => setStart(e.target.value)} /></div><div><label className="field-label" htmlFor="b-end">End</label><input id="b-end" type="time" className="field" value={end} onChange={e => setEnd(e.target.value)} /></div></div>
-    <div className="grid grid-cols-2 gap-3"><div><label className="field-label" htmlFor="b-date">Date</label><input id="b-date" type="date" className="field" value={d} onChange={e => setD(e.target.value)} /></div><div><label className="field-label" htmlFor="b-kind">Kind</label><select id="b-kind" className="field" value={kind} onChange={e => setKind(e.target.value as typeof kind)}><option value="focus">Focus</option><option value="dsa">Practice</option><option value="class">Class</option><option value="other">Other</option></select></div></div>
-    <div><label className="field-label" htmlFor="b-track">Track</label><select id="b-track" className="field" value={trackId} onChange={e => setTrackId(e.target.value)}><option value="">No track</option>{tracks.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}</select></div>
-    {block ? <label className="flex min-h-[44px] items-center gap-3"><input type="checkbox" checked={done} onChange={e => setDone(e.target.checked)} className="h-5 w-5 rounded-[4px] border-graphite accent-[#206149]" /><span>Done</span></label> : null}
+  return <Sheet open={open} title={block ? (readOnly ? 'Block' : 'Edit block') : 'Add block'} onClose={onClose}><form className="space-y-3" onSubmit={async e => { e.preventDefault(); if (readOnly) return; setBusy(true); setErr(null); try { const payload = { date: d, start, end, title: title.trim(), trackId: trackId ? Number(trackId) : null, kind }; if (block) await api.updateBlock(block.id, { ...payload, done }); else await api.createBlock(payload); await onSaved(); onClose() } catch (e2) { setErr(em(e2)) } finally { setBusy(false) } }}>
+    <div><label className="field-label" htmlFor="b-title">Title</label><input id="b-title" className="field" value={title} onChange={e => setTitle(e.target.value)} required maxLength={80} disabled={readOnly} /></div>
+    <div className="grid grid-cols-2 gap-3"><div><label className="field-label" htmlFor="b-start">Start</label><input id="b-start" type="time" className="field" value={start} onChange={e => setStart(e.target.value)} disabled={readOnly} /></div><div><label className="field-label" htmlFor="b-end">End</label><input id="b-end" type="time" className="field" value={end} onChange={e => setEnd(e.target.value)} disabled={readOnly} /></div></div>
+    <div className="grid grid-cols-2 gap-3"><div><label className="field-label" htmlFor="b-date">Date</label><input id="b-date" type="date" className="field" value={d} onChange={e => setD(e.target.value)} disabled={readOnly} /></div><div><label className="field-label" htmlFor="b-kind">Kind</label><select id="b-kind" className="field" value={kind} onChange={e => setKind(e.target.value as typeof kind)} disabled={readOnly}><option value="focus">Focus</option><option value="dsa">Practice</option><option value="class">Class</option><option value="other">Other</option></select></div></div>
+    <div><label className="field-label" htmlFor="b-track">Track</label><select id="b-track" className="field" value={trackId} onChange={e => setTrackId(e.target.value)} disabled={readOnly}><option value="">No track</option>{tracks.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}</select></div>
+    {block ? <label className="flex min-h-[44px] items-center gap-3"><input type="checkbox" checked={done} onChange={e => setDone(e.target.checked)} disabled={readOnly} className="h-5 w-5 rounded-[4px] border-graphite accent-[#206149]" /><span>Done</span></label> : null}
     {err ? <p role="alert" className="error-text">{err}</p> : null}
-    <div className="flex flex-wrap gap-2"><button className="btn-primary" type="submit" disabled={busy || !title.trim()}>{busy ? 'Saving…' : 'Save'}</button>{block ? <button type="button" className="btn-ghost !border-clay !text-clay" onClick={() => setConfirm(true)}>Delete</button> : null}</div>
+    <div className="sheet-actions">{!readOnly ? <button className="btn-primary" type="submit" disabled={busy || !title.trim()}>{busy ? 'Saving…' : 'Save'}</button> : null}{block && !readOnly ? <button type="button" className="btn-ghost !border-clay !text-clay" onClick={() => setConfirm(true)}>Delete</button> : null}{readOnly ? <p className="meta">You can view this block, but only the owner can change it.</p> : null}</div>
   </form>
   <ConfirmDialog open={confirm} title="Delete this block?" description="This removes the block from the plan." confirmLabel="Delete block" onConfirm={async () => { if (!block) return; setConfirm(false); try { await api.deleteBlock(block.id); await onSaved(); onClose() } catch (e2) { setErr(em(e2)) } }} onCancel={() => setConfirm(false)} />
   </Sheet>
@@ -53,15 +67,15 @@ export function ClassSheet({ open, onClose, initial, onSaved }: { open: boolean;
     <div><label className="field-label" htmlFor="c-loc">Location</label><input id="c-loc" className="field" value={location} onChange={e => setLocation(e.target.value)} maxLength={80} /></div>
     <div><label className="field-label" htmlFor="c-note">Note</label><textarea id="c-note" className="field min-h-[72px]" value={note} onChange={e => setNote(e.target.value)} maxLength={500} /></div>
     {err ? <p role="alert" className="error-text">{err}</p> : null}
-    <div className="flex flex-wrap gap-2"><button className="btn-primary" type="submit" disabled={busy || !title.trim()}>{busy ? 'Saving…' : 'Save'}</button>{initial ? <button type="button" className="btn-ghost !border-clay !text-clay" onClick={() => setConfirm(true)}>Delete</button> : null}</div>
+    <div className="sheet-actions"><button className="btn-primary" type="submit" disabled={busy || !title.trim()}>{busy ? 'Saving…' : 'Save'}</button>{initial ? <button type="button" className="btn-ghost !border-clay !text-clay" onClick={() => setConfirm(true)}>Delete</button> : null}</div>
   </form>
   <ConfirmDialog open={confirm} title="Delete this class?" description="This removes the whole weekly series." confirmLabel="Delete class" onConfirm={async () => { if (!initial) return; setConfirm(false); try { await api.deleteClass(initial.id); await onSaved(); onClose() } catch (e2) { setErr(em(e2)) } }} onCancel={() => setConfirm(false)} />
   </Sheet>
 }
 
-export function DeadlineSheet({ open, onClose, initial, onSaved }: { open: boolean; onClose: () => void; initial: Deadline | null; onSaved: () => Promise<void> }) {
+export function DeadlineSheet({ open, onClose, initial, selectedDate, onSaved }: { open: boolean; onClose: () => void; initial: Deadline | null; selectedDate: string; onSaved: () => Promise<void> }) {
   const [title, setTitle] = useState(initial?.title ?? '')
-  const [date, setDate] = useState(initial?.date ?? new Date().toISOString().slice(0, 10))
+  const [date, setDate] = useState(initial?.date ?? selectedDate)
   const [who, setWho] = useState<'samu' | 'sansu' | 'both'>(initial?.who ?? 'both')
   const [note, setNote] = useState(initial?.note ?? '')
   const [isEstimate, setIsEstimate] = useState(initial?.isEstimate ?? false)
@@ -74,13 +88,13 @@ export function DeadlineSheet({ open, onClose, initial, onSaved }: { open: boole
     <label className="flex min-h-[44px] items-center gap-3"><input type="checkbox" checked={isEstimate} onChange={e => setIsEstimate(e.target.checked)} className="h-5 w-5 rounded-[4px] border-graphite accent-[#206149]" /><span>Estimated date</span></label>
     <div><label className="field-label" htmlFor="d-note">Note</label><textarea id="d-note" className="field min-h-[72px]" value={note} onChange={e => setNote(e.target.value)} maxLength={2000} /></div>
     {err ? <p role="alert" className="error-text">{err}</p> : null}
-    <div className="flex flex-wrap gap-2"><button className="btn-primary" type="submit" disabled={busy || !title.trim()}>{busy ? 'Saving…' : 'Save'}</button>{initial ? <button type="button" className="btn-ghost !border-clay !text-clay" onClick={() => setConfirm(true)}>Delete</button> : null}</div>
+    <div className="sheet-actions"><button className="btn-primary" type="submit" disabled={busy || !title.trim()}>{busy ? 'Saving…' : 'Save'}</button>{initial ? <button type="button" className="btn-ghost !border-clay !text-clay" onClick={() => setConfirm(true)}>Delete</button> : null}</div>
   </form>
   <ConfirmDialog open={confirm} title="Delete this deadline?" description="This removes the deadline." confirmLabel="Delete deadline" onConfirm={async () => { if (!initial) return; setConfirm(false); try { await api.deleteDeadline(initial.id); await onSaved(); onClose() } catch (e2) { setErr(em(e2)) } }} onCancel={() => setConfirm(false)} />
   </Sheet>
 }
 
-export function GoalSheet({ open, onClose, initial, tracks, onSaved }: { open: boolean; onClose: () => void; initial: Goal | null; tracks: { id: number; name: string }[]; onSaved: () => Promise<void> }) {
+export function GoalSheet({ open, onClose, initial, tracks, readOnly = false, onSaved }: { open: boolean; onClose: () => void; initial: Goal | null; tracks: { id: number; name: string }[]; readOnly?: boolean; onSaved: () => Promise<void> }) {
   const [title, setTitle] = useState(initial?.title ?? '')
   const [description, setDescription] = useState(initial?.description ?? '')
   const [trackId, setTrackId] = useState(initial?.trackId ? String(initial.trackId) : '')
@@ -91,23 +105,24 @@ export function GoalSheet({ open, onClose, initial, tracks, onSaved }: { open: b
   const [confirm, setConfirm] = useState(false)
   const [stepTitle, setStepTitle] = useState('')
   return <Sheet open={open} title={initial ? 'Goal' : 'Add goal'} onClose={onClose}><div className="space-y-3">
-    <form className="space-y-3" onSubmit={async e => { e.preventDefault(); setBusy(true); setErr(null); try { const payload: GoalIn = { title: title.trim(), description: description.trim(), trackId: trackId ? Number(trackId) : null, targetDate: targetDate || null, status }; if (initial) await api.updateGoal(initial.id, payload); else await api.createGoal(payload); await onSaved(); if (!initial) onClose() } catch (e2) { setErr(em(e2)) } finally { setBusy(false) } }}>
-      <div><label className="field-label" htmlFor="g-title">Title</label><input id="g-title" className="field" value={title} onChange={e => setTitle(e.target.value)} required maxLength={200} /></div>
-      <div><label className="field-label" htmlFor="g-desc">Description</label><textarea id="g-desc" className="field min-h-[72px]" value={description} onChange={e => setDescription(e.target.value)} maxLength={2000} /></div>
-      <div className="grid grid-cols-2 gap-3"><div><label className="field-label" htmlFor="g-track">Track</label><select id="g-track" className="field" value={trackId} onChange={e => setTrackId(e.target.value)}><option value="">No track</option>{tracks.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}</select></div><div><label className="field-label" htmlFor="g-date">Target date</label><input id="g-date" type="date" className="field" value={targetDate} onChange={e => setTargetDate(e.target.value)} /></div></div>
-      <div><label className="field-label" htmlFor="g-status">Status</label><select id="g-status" className="field" value={status} onChange={e => setStatus(e.target.value as 'active' | 'done')}><option value="active">Active</option><option value="done">Done</option></select></div>
+    <form className="space-y-3" onSubmit={async e => { e.preventDefault(); if (readOnly) return; setBusy(true); setErr(null); try { const payload: GoalIn = { title: title.trim(), description: description.trim(), trackId: trackId ? Number(trackId) : null, targetDate: targetDate || null, status }; if (initial) await api.updateGoal(initial.id, payload); else await api.createGoal(payload); await onSaved(); if (!initial) onClose() } catch (e2) { setErr(em(e2)) } finally { setBusy(false) } }}>
+      <div><label className="field-label" htmlFor="g-title">Title</label><input id="g-title" className="field" value={title} onChange={e => setTitle(e.target.value)} required maxLength={200} disabled={readOnly} /></div>
+      <div><label className="field-label" htmlFor="g-desc">Description</label><textarea id="g-desc" className="field min-h-[72px]" value={description} onChange={e => setDescription(e.target.value)} maxLength={2000} disabled={readOnly} /></div>
+      <div className="grid grid-cols-2 gap-3"><div><label className="field-label" htmlFor="g-track">Track</label><select id="g-track" className="field" value={trackId} onChange={e => setTrackId(e.target.value)} disabled={readOnly}><option value="">No track</option>{tracks.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}</select></div><div><label className="field-label" htmlFor="g-date">Target date</label><input id="g-date" type="date" className="field" value={targetDate} onChange={e => setTargetDate(e.target.value)} disabled={readOnly} /></div></div>
+      <div><label className="field-label" htmlFor="g-status">Status</label><select id="g-status" className="field" value={status} onChange={e => setStatus(e.target.value as 'active' | 'done')} disabled={readOnly}><option value="active">Active</option><option value="done">Done</option></select></div>
       {err ? <p role="alert" className="error-text">{err}</p> : null}
-      <div className="flex flex-wrap gap-2"><button className="btn-primary" type="submit" disabled={busy || !title.trim()}>{busy ? 'Saving…' : 'Save'}</button>{initial ? <button type="button" className="btn-ghost !border-clay !text-clay" onClick={() => setConfirm(true)}>Delete</button> : null}</div>
+      <div className="sheet-actions">{!readOnly ? <button className="btn-primary" type="submit" disabled={busy || !title.trim()}>{busy ? 'Saving…' : 'Save'}</button> : <p className="meta">You can view this goal, but only the owner can change it.</p>}{initial && !readOnly ? <button type="button" className="btn-ghost !border-clay !text-clay" onClick={() => setConfirm(true)}>Delete</button> : null}</div>
     </form>
     {initial ? (
       <div className="border-t border-rule pt-3 space-y-2">
         <p className="text-[1rem] font-semibold text-ink">Milestones</p>
-        <ul className="space-y-2">{initial.milestones.map(m => <li key={m.id} className="flex items-center justify-between gap-3"><label className="flex items-center gap-2"><input type="checkbox" checked={m.done} onChange={async e => { try { await api.updateMilestone(m.id, { done: e.target.checked }); await onSaved() } catch { setErr('Couldn’t save. Try again.') } }} className="h-5 w-5 rounded-[4px] border-graphite accent-[#206149]" /><span className={m.done ? 'text-graphite line-through' : 'text-ink'}>{m.title}</span></label><button type="button" className="btn-link" onClick={async () => { try { await api.deleteMilestone(m.id); await onSaved() } catch { setErr('Couldn’t save. Try again.') } }}>Delete</button></li>)}</ul>
-        <form className="flex gap-2" onSubmit={async e => { e.preventDefault(); if (!stepTitle.trim()) return; try { await api.createMilestone(initial.id, stepTitle.trim()); setStepTitle(''); await onSaved() } catch { setErr('Couldn’t save. Try again.') } }}>
+        <p className="meta">{initial.milestones.filter(m => m.done).length}/{initial.milestones.length} done</p>
+        <ul className="space-y-2">{initial.milestones.map(m => <li key={m.id} className="flex items-center justify-between gap-3"><label className="flex items-center gap-2"><input type="checkbox" checked={m.done} disabled={readOnly} onChange={async e => { try { await api.updateMilestone(m.id, { done: e.target.checked }); await onSaved() } catch { setErr('Couldn’t save. Try again.') } }} className="h-5 w-5 rounded-[4px] border-graphite accent-[#206149]" /><span className={m.done ? 'text-graphite line-through' : 'text-ink'}>{m.title}</span></label>{!readOnly ? <button type="button" className="btn-link" onClick={async () => { try { await api.deleteMilestone(m.id); await onSaved() } catch { setErr('Couldn’t save. Try again.') } }}>Delete</button> : null}</li>)}</ul>
+        {!readOnly ? <form className="flex gap-2" onSubmit={async e => { e.preventDefault(); if (!stepTitle.trim()) return; try { await api.createMilestone(initial.id, stepTitle.trim()); setStepTitle(''); await onSaved() } catch { setErr('Couldn’t save. Try again.') } }}>
           <label className="sr-only" htmlFor="step-title">Milestone title</label>
           <input id="step-title" className="field" value={stepTitle} onChange={e => setStepTitle(e.target.value)} placeholder="Milestone" />
           <button className="btn-ghost" type="submit">Add</button>
-        </form>
+        </form> : null}
       </div>
     ) : null}
   </div>
@@ -123,14 +138,57 @@ export function NoteSheet({ open, onClose, initial, onSaved }: { open: boolean; 
   const [err, setErr] = useState<string | null>(null)
   const [confirm, setConfirm] = useState(false)
   const [conflict, setConflict] = useState<Note | null>(null)
-  return <Sheet open={open} title={initial ? 'Note' : 'Add note'} onClose={onClose}><form className="space-y-3" onSubmit={async e => { e.preventDefault(); setBusy(true); setErr(null); try { const payload: NoteIn = { title: title.trim(), body, pinned }; if (initial) { await api.updateNote(initial.id, initial.version, payload) } else { await api.createNote(payload) } await onSaved(); onClose() } catch (e2) { if (e2 instanceof ApiError && e2.code === 'conflict') { setConflict(e2.note ?? null); setErr('This note changed somewhere else. Copy your draft, reload, or save as a new note.') } else setErr(em(e2)) } finally { setBusy(false) } }}>
+  const [current, setCurrent] = useState<Note | null>(initial)
+
+  function loadCurrent(n: Note) {
+    setTitle(n.title)
+    setBody(n.body)
+    setPinned(n.pinned)
+    setConflict(null)
+    setCurrent(n)
+    setErr(null)
+  }
+
+  return <Sheet open={open} title={current ? 'Note' : 'Add note'} onClose={onClose}><form className="space-y-3" onSubmit={async e => {
+    e.preventDefault(); setBusy(true); setErr(null)
+    try {
+      const payload: NoteIn = { title: title.trim(), body, pinned }
+      if (current) await api.updateNote(current.id, current.version, payload)
+      else await api.createNote(payload)
+      await onSaved(); onClose()
+    } catch (e2) {
+      if (e2 instanceof ApiError && e2.code === 'conflict') {
+        setConflict(e2.note ?? null)
+        setErr('This note changed somewhere else. Your draft is still here. Reload the current version or save your draft as a new note.')
+      } else setErr(em(e2))
+    } finally { setBusy(false) }
+  }}>
     <div><label className="field-label" htmlFor="n-title">Title</label><input id="n-title" className="field" value={title} onChange={e => setTitle(e.target.value)} maxLength={120} /></div>
     <div><label className="field-label" htmlFor="n-body">Body</label><textarea id="n-body" className="field min-h-[180px]" value={body} onChange={e => setBody(e.target.value)} maxLength={20000} /></div>
     <label className="flex min-h-[44px] items-center gap-3"><input type="checkbox" checked={pinned} onChange={e => setPinned(e.target.checked)} className="h-5 w-5 rounded-[4px] border-graphite accent-[#206149]" /><span>Pin note</span></label>
     {err ? <p role="alert" className="error-text">{err}</p> : null}
-    {conflict ? <div className="border border-rule p-3"><p className="meta">Current version</p><p className="mt-1 text-[0.875rem] whitespace-pre-wrap">{conflict.body}</p></div> : null}
-    <div className="flex flex-wrap gap-2"><button className="btn-primary" type="submit" disabled={busy}>{busy ? 'Saving…' : 'Save'}</button>{conflict ? <button type="button" className="btn-ghost" onClick={async () => { try { await api.createNote({ title: title.trim(), body, pinned: false }); await onSaved(); onClose() } catch { setErr('Couldn’t save new note.') } }}>Save as new note</button> : null}{initial ? <button type="button" className="btn-ghost !border-clay !text-clay" onClick={() => setConfirm(true)}>Delete</button> : null}</div>
+    {conflict ? (
+      <div className="space-y-2 border border-rule p-3">
+        <p className="text-[0.9375rem] font-semibold text-ink">Current version</p>
+        <p className="meta">Updated by {conflict.updatedBy}</p>
+        <p className="whitespace-pre-wrap text-[0.875rem] text-ink">{conflict.body || '(empty)'}</p>
+        <button type="button" className="btn-link" onClick={() => loadCurrent(conflict)}>Reload current version</button>
+      </div>
+    ) : null}
+    <div className="sheet-actions">
+      <button className="btn-primary" type="submit" disabled={busy}>{busy ? 'Saving…' : 'Save'}</button>
+      {conflict ? <button type="button" className="btn-ghost" onClick={async () => { try { await api.createNote({ title: title.trim(), body, pinned: false }); await onSaved(); onClose() } catch { setErr('Couldn’t save new note.') } }}>Save as new note</button> : null}
+      {current ? <button type="button" className="btn-ghost !border-clay !text-clay" onClick={() => setConfirm(true)}>Delete</button> : null}
+    </div>
   </form>
-  <ConfirmDialog open={confirm} title="Delete this note?" description="This removes the note for both people." confirmLabel="Delete note" onConfirm={async () => { if (!initial) return; setConfirm(false); try { await api.deleteNote(initial.id, initial.version); await onSaved(); onClose() } catch (e2) { if (e2 instanceof ApiError && e2.code === 'conflict') setErr('This note changed somewhere else. Reload and try again.'); else setErr(em(e2)) } }} onCancel={() => setConfirm(false)} />
+  <ConfirmDialog open={confirm} title="Delete this note?" description="This removes the note for both people." confirmLabel="Delete note" onConfirm={async () => {
+    if (!current) return
+    setConfirm(false)
+    try { await api.deleteNote(current.id, current.version); await onSaved(); onClose() }
+    catch (e2) {
+      if (e2 instanceof ApiError && e2.code === 'conflict') { setConflict(e2.note ?? null); setErr('This note changed somewhere else. Reload the current version before deleting, or keep your draft.') }
+      else setErr(em(e2))
+    }
+  }} onCancel={() => setConfirm(false)} />
   </Sheet>
 }

@@ -9,6 +9,9 @@
   --color-rule: #DADDD4;
   --color-pine: #206149;
   --color-clay: #963F30;
+  --color-rose: #D9787A;
+  --color-samu: #206149;
+  --color-sansu: #963F30;
 
   --radius-input: 6px;
   --radius-check: 4px;
@@ -89,6 +92,7 @@
   .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
   .skeleton { background: #eceae3; border-radius: 4px; min-height: 1em; }
   .error-text { color: var(--color-clay); font-size: 0.875rem; line-height: 1.25rem; }
+  .sheet-actions { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; gap: 0.5rem; background: var(--color-paper); padding-top: 0.75rem; padding-bottom: calc(env(safe-area-inset-bottom) + 0.25rem); }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -101,3 +105,8 @@
 }
 .duo-mark line { stroke-dasharray: 80; stroke-dashoffset: 80; animation: duo-mark 450ms ease-out forwards; }
 .duo-mark line:last-child { animation-delay: 60ms; }
+
+@keyframes sheet-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}

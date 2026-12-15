@@ -257,3 +257,16 @@ test("Snapshot ignores subsequent live edits", () => {
   db.close();
   planner.close();
 });
+
+test("A database still at version 5 imports the same way", () => {
+  // Version 6 only added two indexes, so most real installs that never restarted are at version 5.
+  const folder = temp();
+  const source = legacy(folder);
+  source.exec("PRAGMA user_version=5");
+  source.close();
+  const result = run(folder);
+  assert.equal(result.status, 0, result.stderr);
+  const report = JSON.parse(result.stdout.trim().split("\n").at(-1)!);
+  assert.ok(Object.values(report.counts).every((n) => Number(n) > 0));
+  assert.ok(existsSync(join(folder, "planner.db")));
+});

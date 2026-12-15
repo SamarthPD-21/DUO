@@ -1,13 +1,16 @@
 'use client'
 
 import Link from 'next/link'
-import { useEffect, useState } from 'react'
-import type { Contest, Practice, Problem, ProblemIn, Stats } from '@/lib/types'
-import { api, ApiError } from '@/lib/client/api'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import type { Contest, Practice, Stats } from '@/lib/types'
+import { api, ApiError, isAbort } from '@/lib/client/api'
 import { formatLongDate } from '@/lib/client/dates'
-import { Sheet } from '@/components/ui/Sheet'
 
-function errMsg(e: unknown) { return e instanceof ApiError && e.code === 'conflict' ? 'This changed somewhere else. Reload and try again.' : 'Couldn’t save. Try again.' }
+function errMsg(e: unknown) {
+  if (e instanceof ApiError && e.code === 'conflict') return 'This changed somewhere else. Reload and try again.'
+  if (e instanceof ApiError && e.code === 'limited') return `Try again in ${e.retryAfter ?? 60} seconds.`
+  return 'Couldn’t save. Try again.'
+}
 
 export function PracticePage({ initial }: { initial: Practice }) {
   const [data, setData] = useState(initial)
@@ -27,14 +30,34 @@ export function PracticePage({ initial }: { initial: Practice }) {
   const isFuture = date > data.me.today
   const isPast = date < data.me.today
 
-  async function refresh() {
-    try { setData(await api.practice(date)) } catch { setError('Couldn’t refresh. Showing the last saved data.') }
-  }
+  const reqRef = useRef<AbortController | null>(null)
+  const reqId = useRef(0)
+  const refresh = useCallback(async () => {
+    reqRef.current?.abort()
+    const ac = new AbortController()
+    reqRef.current = ac
+    const id = ++reqId.current
+    try {
+      const next = await api.practice(date, ac.signal)
+      if (id !== reqId.current) return
+      setData(next)
+    } catch (e) {
+      if (isAbort(e)) return
+      setError('Couldn’t refresh. Showing the last saved data.')
+    }
+  }, [date])
   async function run(key: string, fn: () => Promise<void>) {
     setBusy(key); setError(null)
-    try { await fn() } catch (e) { setError(e instanceof ApiError ? (e.code === 'limited' ? `Try again in ${e.retryAfter ?? 60} seconds.` : errMsg(e)) : 'Something went wrong.') }
+    try { await fn() } catch (e) { if (!isAbort(e)) setError(errMsg(e)) }
     finally { setBusy(null) }
   }
+  useEffect(() => {
+    const t0 = window.setTimeout(() => { void refresh() }, 0)
+    const onVis = () => { if (document.visibilityState === 'visible') void refresh() }
+    const tick = window.setInterval(() => { if (document.visibilityState === 'visible') void refresh() }, 60000)
+    document.addEventListener('visibilitychange', onVis)
+    return () => { window.clearTimeout(t0); window.clearInterval(tick); document.removeEventListener('visibilitychange', onVis); reqRef.current?.abort() }
+  }, [refresh])
 
 
   return (
@@ -50,7 +73,7 @@ export function PracticePage({ initial }: { initial: Practice }) {
       <section className="space-y-2">
         <p className="text-[1.0625rem] leading-6 text-ink">{mine.solved} of {mine.target} solved</p>
         <div className="flex flex-wrap gap-2">
-          {!isFuture ? <SolveAction connected={data.judges.map(j => j.platform)} /> : null}
+          {!isFuture ? <SolveAction connected={data.judges.map(j => j.platform)} onConnect={() => setSettingsOpen(true)} /> : null}
           <button type="button" className="btn-ghost" onClick={() => setLogOpen(true)}>Log problem</button>
           <button type="button" className="btn-ghost" onClick={() => setSettingsOpen(true)}>Handles and target</button>
           <button type="button" className="btn-ghost" disabled={busy === 'sync'} onClick={() => void run('sync', async () => { await api.sync(true); await refresh(); setNotice('Sync requested.') })}>{busy === 'sync' ? 'Refreshing…' : 'Refresh'}</button>
@@ -143,9 +166,9 @@ export function PracticePage({ initial }: { initial: Practice }) {
   )
 }
 
-function SolveAction({ connected }: { connected: string[] }) {
+function SolveAction({ connected, onConnect }: { connected: string[]; onConnect: () => void }) {
   const hrefFor = (p: string) => p === 'leetcode' ? 'https://leetcode.com/problemset/' : p === 'codeforces' ? 'https://codeforces.com/problemset' : 'https://www.codechef.com/practice'
-  if (connected.length === 0) return <a className="btn-link" href="https://leetcode.com/problemset/" target="_blank" rel="noopener noreferrer">Open problem set</a>
+  if (connected.length === 0) return <button type="button" className="btn-primary" onClick={onConnect}>Connect a handle</button>
   if (connected.length === 1) return <a className="btn-primary no-underline" href={hrefFor(connected[0])} target="_blank" rel="noopener noreferrer">Solve</a>
   return <details className="relative"><summary className="btn-primary list-none cursor-pointer">Solve</summary><div className="absolute left-0 z-10 mt-2 w-48 border border-rule bg-paper p-2">{connected.map(p => <a key={p} className="block min-h-[44px] px-2 py-2 text-pine underline" href={hrefFor(p)} target="_blank" rel="noopener noreferrer">{p}</a>)}</div></details>
 }
@@ -176,88 +199,24 @@ function ContestList({ contests, limit, me, onChange }: { contests: Contest[]; l
 }
 
 function JudgeRow({ judge }: { judge: Stats }) {
+  const updated = judge.lastGoodAt ?? judge.fetchedAt
   return (
-    <div>
-      <div className="flex items-baseline justify-between gap-3">
-        <p className="text-[1rem] font-semibold text-ink">{judge.platform}</p>
-        <p className="meta">{judge.handle}</p>
-      </div>
-      <p className="meta mt-1">{judge.ok === false ? `Last sync issue: ${judge.error ?? 'unknown'}` : judge.ok === true ? 'Sync ok' : 'Not synced yet'}</p>
-      <p className="mt-1 text-[0.875rem] text-graphite">Solved: {judge.solved ?? '—'}{judge.rating != null ? ` · Rating ${judge.rating}` : ''}{judge.maxRating != null ? ` (max ${judge.maxRating})` : ''}{judge.rankLabel ? ` · ${judge.rankLabel}` : ''}{judge.contests != null ? ` · ${judge.contests} contests` : ''}</p>
-    </div>
-  )
-}
-
-function SettingsSheet({ open, onClose, judges, target, onSaved }: { open: boolean; onClose: () => void; judges: Stats[]; target: number; onSaved: () => Promise<void> }) {
-  const [t, setT] = useState(String(target))
-  const [lc, setLc] = useState(judges.find(j=>j.platform==='leetcode')?.handle ?? '')
-  const [cf, setCf] = useState(judges.find(j=>j.platform==='codeforces')?.handle ?? '')
-  const [cc, setCc] = useState(judges.find(j=>j.platform==='codechef')?.handle ?? '')
-  const [busy, setBusy] = useState(false)
-  const [err, setErr] = useState<string | null>(null)
-
-  return (
-    <Sheet open={open} title="Handles and target" onClose={onClose}>
-      <form className="space-y-3" onSubmit={async (e) => { e.preventDefault(); setBusy(true); setErr(null); try { await api.setTarget(Math.max(1, Math.min(20, Number(t)||3))); await api.setHandles({ leetcode: lc.trim(), codeforces: cf.trim(), codechef: cc.trim() }); await onSaved(); onClose() } catch { setErr('Couldn’t save settings. Try again.') } finally { setBusy(false) } }}>
-        <div><label className="field-label" htmlFor="target">Daily target</label><input id="target" type="number" min={1} max={20} className="field" value={t} onChange={e=>setT(e.target.value)} /></div>
-        <div><label className="field-label" htmlFor="lc">LeetCode handle</label><input id="lc" className="field" value={lc} onChange={e=>setLc(e.target.value)} /></div>
-        <div><label className="field-label" htmlFor="cf">Codeforces handle</label><input id="cf" className="field" value={cf} onChange={e=>setCf(e.target.value)} /></div>
-        <div><label className="field-label" htmlFor="cc">CodeChef handle</label><input id="cc" className="field" value={cc} onChange={e=>setCc(e.target.value)} /></div>
-        <p className="meta">Leave a handle empty to disconnect it.</p>
-        {err ? <p role="alert" className="error-text">{err}</p> : null}
-        <button type="submit" className="btn-primary" disabled={busy}>{busy ? 'Saving…' : 'Save'}</button>
-      </form>
-    </Sheet>
-  )
-}
-
-function LogProblemSheet({ open, onClose, date, onSaved }: { open: boolean; onClose: () => void; date: string; onSaved: () => Promise<void> }) {
-  const [title, setTitle] = useState('')
-  const [url, setUrl] = useState('')
-  const [platform, setPlatform] = useState<ProblemIn['platform']>('other')
-  const [difficulty, setDifficulty] = useState<ProblemIn['difficulty']>('unknown')
-  const [topics, setTopics] = useState('')
-  const [notes, setNotes] = useState('')
-  const [solvedOn, setSolvedOn] = useState(date)
-  const [busy, setBusy] = useState(false)
-  const [err, setErr] = useState<string | null>(null)
-
-  return (
-    <Sheet open={open} title="Log problem" onClose={onClose}>
-      <form className="space-y-3" onSubmit={async (e) => { e.preventDefault(); setBusy(true); setErr(null); try { await api.createProblem({ title: title.trim(), url: url.trim(), platform, difficulty, topics: topics.split(',').map(s=>s.trim()).filter(Boolean), notes, solvedOn }); await onSaved(); onClose() } catch { setErr('Couldn’t save problem. Try again.') } finally { setBusy(false) } }}>
-        <div><label className="field-label" htmlFor="p-title">Title</label><input id="p-title" className="field" value={title} onChange={e=>setTitle(e.target.value)} required maxLength={160} /></div>
-        <div><label className="field-label" htmlFor="p-url">Link</label><input id="p-url" className="field" value={url} onChange={e=>setUrl(e.target.value)} placeholder="https://..." /></div>
-        <div className="grid grid-cols-2 gap-3">
-          <div><label className="field-label" htmlFor="p-platform">Platform</label><select id="p-platform" className="field" value={platform} onChange={e=>setPlatform(e.target.value as ProblemIn['platform'])}><option value="leetcode">LeetCode</option><option value="codeforces">Codeforces</option><option value="codechef">CodeChef</option><option value="other">Other</option></select></div>
-          <div><label className="field-label" htmlFor="p-diff">Difficulty</label><select id="p-diff" className="field" value={difficulty} onChange={e=>setDifficulty(e.target.value as ProblemIn['difficulty'])}><option value="easy">Easy</option><option value="medium">Medium</option><option value="hard">Hard</option><option value="unknown">Unknown</option></select></div>
+    <details>
+      <summary className="cursor-pointer list-none">
+        <div className="flex items-baseline justify-between gap-3">
+          <p className="text-[1rem] font-semibold text-ink">{judge.platform}</p>
+          <p className="meta">{judge.handle}</p>
         </div>
-        <div><label className="field-label" htmlFor="p-topics">Topics (comma separated)</label><input id="p-topics" className="field" value={topics} onChange={e=>setTopics(e.target.value)} /></div>
-        <div><label className="field-label" htmlFor="p-date">Solved on</label><input id="p-date" type="date" className="field" value={solvedOn} onChange={e=>setSolvedOn(e.target.value)} /></div>
-        <div><label className="field-label" htmlFor="p-notes">Notes</label><textarea id="p-notes" className="field min-h-[88px]" value={notes} onChange={e=>setNotes(e.target.value)} maxLength={4000} /></div>
-        {err ? <p role="alert" className="error-text">{err}</p> : null}
-        <button type="submit" className="btn-primary" disabled={busy || !title.trim()}>{busy ? 'Saving…' : 'Save problem'}</button>
-      </form>
-    </Sheet>
+        <p className="meta mt-1">{judge.ok === false ? `Last sync issue: ${judge.error ?? 'unknown'}` : judge.ok === true ? 'Sync ok' : 'Not synced yet'}</p>
+        <p className="mt-1 text-[0.875rem] text-graphite">Solved: {judge.solved ?? '—'}{judge.rating != null ? ` · Rating ${judge.rating}` : ''}</p>
+      </summary>
+      <div className="mt-2 space-y-1">
+        <p className="meta">Easy: {judge.easy ?? '—'} · Medium: {judge.medium ?? '—'} · Hard: {judge.hard ?? '—'}</p>
+        <p className="meta">Max rating: {judge.maxRating ?? '—'} · Rank: {judge.rankLabel ?? '—'} · Contests: {judge.contests ?? '—'}</p>
+        <p className="meta">Last successful sync: {updated ? new Date(updated).toLocaleString() : 'not yet'}</p>
+      </div>
+    </details>
   )
 }
 
-function ProblemLogSheet({ open, onClose, onChanged }: { open: boolean; onClose: () => void; onChanged: () => Promise<void> }) {
-  const [items, setItems] = useState<Problem[]>([])
-  const [err, setErr] = useState<string | null>(null)
-  const [busy, setBusy] = useState<number | null>(null)
-  useEffect(() => { if (!open) return; let alive = true; void (async () => { try { const p = await api.problems(); if (alive) setItems(p.items) } catch { if (alive) setErr('Couldn’t load problem log.') } })(); return () => { alive = false } }, [open])
-  return (
-    <Sheet open={open} title="Problem log" onClose={onClose}>
-      <div className="space-y-3">
-        {err ? <p role="alert" className="error-text">{err}</p> : null}
-        {items.length === 0 ? <p className="meta">No logged problems.</p> : items.map(p => (
-          <div key={p.id} className="border-b border-rule pb-3">
-            <p className="text-[1rem] text-ink break-words">{p.title}</p>
-            <p className="meta">{p.platform} · {p.solvedOn}{p.revisitOn ? ` · next review ${p.revisitOn}` : ''}</p>
-            <button type="button" className="btn-link" disabled={busy === p.id} onClick={async () => { setBusy(p.id); try { await api.deleteProblem(p.id); setItems(v => v.filter(x=>x.id!==p.id)); await onChanged() } finally { setBusy(null) } }}>Delete</button>
-          </div>
-        ))}
-      </div>
-    </Sheet>
-  )
-}
+import { SettingsSheet, LogProblemSheet, ProblemLogSheet } from './PracticeSheets'

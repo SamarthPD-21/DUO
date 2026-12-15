@@ -6,6 +6,7 @@ test('today flow: carry-over, add/edit/delete, intention, partner message, check
 
   // Intention
   const mission = uniqueTitle('Mission')
+  await page.getByRole('button', { name: 'Set intention' }).click()
   await page.getByRole('textbox', { name: 'Intention' }).fill(mission)
   await page.getByRole('button', { name: 'Save', exact: true }).click()
   await expect(page.getByText(mission)).toBeVisible()
@@ -31,7 +32,8 @@ test('today flow: carry-over, add/edit/delete, intention, partner message, check
   await page.getByRole('dialog').getByLabel('Close').click()
 
   // Check-in
-  await page.getByRole('main').getByRole('button', { name: 'Check in', exact: true }).click()
+  await page.getByText('Date options').click()
+  await page.locator('details').getByRole('button', { name: 'Check in', exact: true }).click()
   await page.getByLabel('Energy (1-5)').fill('4')
   await page.getByLabel('Mood (1-5)').fill('4')
   await page.getByLabel('Study hours').fill('2')

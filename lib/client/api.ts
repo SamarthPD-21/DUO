@@ -23,16 +23,21 @@ export class ApiError extends Error {
 
 type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
 
-async function request<T>(path: string, method: Method = 'GET', body?: unknown): Promise<T> {
+type ReqOpts = { signal?: AbortSignal }
+
+async function request<T>(path: string, method: Method = 'GET', body?: unknown, opts?: ReqOpts): Promise<T> {
   const headers: Record<string, string> = { 'x-duo': '1', Accept: 'application/json' }
-  const init: RequestInit = { method, headers, credentials: 'same-origin', cache: 'no-store' }
+  const init: RequestInit = { method, headers, credentials: 'same-origin', cache: 'no-store', signal: opts?.signal }
   if (body !== undefined) { headers['Content-Type'] = 'application/json'; init.body = JSON.stringify(body) }
   const res = await fetch(path, init)
   const text = await res.text()
   let payload: unknown = null
   if (text) { try { payload = JSON.parse(text) } catch { payload = null } }
   if (res.status === 401 && path !== '/api/login') {
-    if (typeof window !== 'undefined') window.location.href = `${window.location.origin}/login`
+    if (typeof window !== 'undefined') {
+    const loginUrl = `${window.location.origin}/login`
+    window.location.replace(loginUrl)
+  }
     throw new ApiError(401, { error: 'unauthorized' })
   }
   if (res.status === 403 && payload && typeof payload === 'object' && (payload as { error?: string }).error === 'locked') {
@@ -41,6 +46,10 @@ async function request<T>(path: string, method: Method = 'GET', body?: unknown):
   }
   if (!res.ok) throw new ApiError(res.status, (payload && typeof payload === 'object' ? payload as Failure : null))
   return payload as T
+}
+
+export function isAbort(err: unknown): boolean {
+  return err instanceof DOMException && err.name === 'AbortError'
 }
 
 const q = (params: Record<string, string | number | undefined>) => {
@@ -54,11 +63,11 @@ export const api = {
   login: (password: string) => request<Me>('/api/login', 'POST', { password }),
   logout: () => request<Ok>('/api/logout', 'POST', {}),
   changePassword: (current: string, next: string) => request<Ok>('/api/password', 'PUT', { current, next }),
-  me: () => request<Me>('/api/me'),
-  day: (date: string) => request<Day>(`/api/day${q({ date })}`),
-  week: (from: string) => request<Week>(`/api/week${q({ from })}`),
-  practice: (date: string) => request<Practice>(`/api/practice${q({ date })}`),
-  tracks: () => request<Track[]>('/api/tracks'),
+  me: (signal?: AbortSignal) => request<Me>('/api/me', 'GET', undefined, { signal }),
+  day: (date: string, signal?: AbortSignal) => request<Day>(`/api/day${q({ date })}`, 'GET', undefined, { signal }),
+  week: (from: string, signal?: AbortSignal) => request<Week>(`/api/week${q({ from })}`, 'GET', undefined, { signal }),
+  practice: (date: string, signal?: AbortSignal) => request<Practice>(`/api/practice${q({ date })}`, 'GET', undefined, { signal }),
+  tracks: (signal?: AbortSignal) => request<Track[]>('/api/tracks', 'GET', undefined, { signal }),
   createTrack: (name: string) => request<Track>('/api/tracks', 'POST', { name }),
   renameTrack: (id: number, name: string) => request<Track>(`/api/tracks/${id}`, 'PATCH', { name }),
   setIntention: (date: string, mission: string) => request<Ok>(`/api/intentions/${encodeURIComponent(date)}`, 'PUT', { mission }),
@@ -68,35 +77,35 @@ export const api = {
   createFocus: (input: FocusIn) => request<Focus>('/api/focus', 'POST', input),
   deleteFocus: (id: number) => request<Ok>(`/api/focus/${id}`, 'DELETE'),
   saveCheckin: (date: string, input: Checkin) => request<Checkin>(`/api/checkins/${encodeURIComponent(date)}`, 'PUT', input),
-  cheers: (before?: number) => request<Page<Cheer>>(`/api/cheers${q({ before })}`),
+  cheers: (before?: number, signal?: AbortSignal) => request<Page<Cheer>>(`/api/cheers${q({ before })}`, 'GET', undefined, { signal }),
   sendCheer: (message: string) => request<Cheer>('/api/cheers', 'POST', { message }),
   markCheerSeen: (id: number) => request<Ok>(`/api/cheers/${id}/seen`, 'PUT', {}),
-  goals: () => request<Goal[]>('/api/goals'),
+  goals: (signal?: AbortSignal) => request<Goal[]>('/api/goals', 'GET', undefined, { signal }),
   createGoal: (input: GoalIn) => request<Goal>('/api/goals', 'POST', input),
   updateGoal: (id: number, patch: Partial<GoalIn>) => request<Goal>(`/api/goals/${id}`, 'PATCH', patch),
   deleteGoal: (id: number) => request<Ok>(`/api/goals/${id}`, 'DELETE'),
   createMilestone: (goalId: number, title: string) => request<Step>(`/api/goals/${goalId}/milestones`, 'POST', { title }),
   updateMilestone: (id: number, patch: { title?: string; done?: boolean }) => request<Step>(`/api/milestones/${id}`, 'PATCH', patch),
   deleteMilestone: (id: number) => request<Ok>(`/api/milestones/${id}`, 'DELETE'),
-  deadlines: () => request<Deadline[]>('/api/deadlines'),
+  deadlines: (signal?: AbortSignal) => request<Deadline[]>('/api/deadlines', 'GET', undefined, { signal }),
   createDeadline: (input: DeadlineIn) => request<Deadline>('/api/deadlines', 'POST', input),
   updateDeadline: (id: number, patch: Partial<DeadlineIn>) => request<Deadline>(`/api/deadlines/${id}`, 'PATCH', patch),
   deleteDeadline: (id: number) => request<Ok>(`/api/deadlines/${id}`, 'DELETE'),
-  classes: () => request<Slot[]>('/api/classes'),
+  classes: (signal?: AbortSignal) => request<Slot[]>('/api/classes', 'GET', undefined, { signal }),
   createClass: (input: ClassIn) => request<Slot>('/api/classes', 'POST', input),
   updateClass: (id: number, patch: Partial<ClassIn>) => request<Slot>(`/api/classes/${id}`, 'PATCH', patch),
   deleteClass: (id: number) => request<Ok>(`/api/classes/${id}`, 'DELETE'),
   createBlock: (input: BlockIn) => request<Block>('/api/blocks', 'POST', input),
   updateBlock: (id: number, patch: Partial<BlockIn & { done: boolean }>) => request<Block>(`/api/blocks/${id}`, 'PATCH', patch),
   deleteBlock: (id: number) => request<Ok>(`/api/blocks/${id}`, 'DELETE'),
-  notes: () => request<Note[]>('/api/notes'),
+  notes: (signal?: AbortSignal) => request<Note[]>('/api/notes', 'GET', undefined, { signal }),
   createNote: (input: NoteIn) => request<Note>('/api/notes', 'POST', input),
   updateNote: (id: number, version: number, patch: Partial<NoteIn>) => request<Note>(`/api/notes/${id}`, 'PATCH', { version, ...patch }),
   deleteNote: (id: number, version: number) => request<Ok>(`/api/notes/${id}${q({ version })}`, 'DELETE'),
   setHandles: (patch: Partial<Record<J, string>>) => request<Stats[]>('/api/handles', 'PUT', patch),
   setTarget: (target: number) => request<{ target: number }>('/api/target', 'PUT', { target }),
   sync: (force: boolean) => request<Ok>('/api/sync', 'POST', { force }),
-  problems: (before?: number) => request<Page<Problem>>(`/api/problems${q({ before })}`),
+  problems: (before?: number, signal?: AbortSignal) => request<Page<Problem>>(`/api/problems${q({ before })}`, 'GET', undefined, { signal }),
   createProblem: (input: ProblemIn) => request<Problem>('/api/problems', 'POST', input),
   updateProblem: (id: number, patch: Partial<ProblemIn>) => request<Problem>(`/api/problems/${id}`, 'PATCH', patch),
   reviewProblem: (id: number, action: 'done' | 'again', stage: number) => request<Problem>(`/api/problems/${id}/review`, 'POST', { action, stage }),

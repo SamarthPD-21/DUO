@@ -101,8 +101,9 @@ function inspect(db: DatabaseSync, auth: Buffer | null, tz: string) {
     db.prepare("PRAGMA foreign_key_check").get()
   )
     throw new Error("Invalid snapshot integrity or foreign keys");
-  if (db.prepare("PRAGMA user_version").get()?.user_version !== 6)
-    throw new Error("Expected schema version 6");
+  // Version 6 only added two indexes, so a database still at version 5 has identical tables and data.
+  const version = db.prepare("PRAGMA user_version").get()?.user_version;
+  if (version !== 5 && version !== 6) throw new Error("Expected schema version 5 or 6");
   const count = db
     .prepare("SELECT count(*) n FROM sqlite_schema WHERE type='table' AND name NOT LIKE 'sqlite_%'")
     .get();
