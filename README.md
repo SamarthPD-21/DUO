@@ -2,7 +2,7 @@
 
 A private daily planner for Samarth (Samu) and Sanskriti (Sansu).
 
-## First run
+## Fresh install
 
 ```bash
 npm install
@@ -17,10 +17,27 @@ The site opens on a single password box. Samu's password logs in as Samu, Sansu'
 "This site is unavailable") for 15 minutes. If you are already logged in, you keep working.
 Locked yourselves out by a typo? Run `npm run unlock` on the server.
 
-To change your own password, use the key button at the top of the app: it asks for the current one and signs
-you out on your other devices. Forgot it? Passwords are stored only as one-way hashes, so they can't be looked
-up; on the machine running the app, `npm run reset-password samu` (or `sansu`) sets a new one for that person
-only. Running `npm run setup` again resets both and signs everyone out.
+To change your password, open your account by selecting your name, then choose **Change password**.
+This asks for your current password and signs out your other devices. For a forgotten password,
+run `npm run reset-password samu` (or `sansu`) on the machine running the app.
+To replace both passwords and sign out everyone, use `npm run setup -- --replace-credentials`.
+
+## Upgrade an existing installation
+
+Stop the old app before importing so the snapshot includes your latest changes. Use the same
+`DUO_DATA_DIR` and `DUO_TZ` as on the old installation, then run:
+
+```bash
+npm install
+npm run import-v6
+npm run build
+npm start
+```
+
+The importer accepts legacy database versions 5 and 6. It backs up `duo.db` and any legacy
+`auth.json`, then creates and verifies a separate `planner.db`. The source files stay in place.
+Existing password hashes carry over. If the legacy credentials are unavailable, the importer can
+prompt for passwords at the terminal.
 
 ## Scripts
 
@@ -44,23 +61,16 @@ only. Running `npm run setup` again resets both and signs everyone out.
 | `DUO_LOCK_MINUTES` | `15` | Lock duration |
 | `DUO_TZ` | `Asia/Kolkata` | Timezone that decides "today" |
 | `DUO_DATA_DIR` | `./data` | SQLite database, backups and password hashes |
-| `DUO_SAMU_PASSWORD` / `DUO_SANSU_PASSWORD` | unset | Alternative to `npm run setup` (e.g. on a host) |
+| `DUO_SAMU_PASSWORD` / `DUO_SANSU_PASSWORD` | unset | Supply passwords to setup or import |
 
 ## What's inside
 
-- **Today** — a one-line mission, up to 8 goals for the day and tasks per track. Every goal and task is a brick;
-  finishing them all wins the day. Also the focus timer and the evening check-in (tabs on a phone).
-- **Us** — both walls stacked into one, each other's mission and goals (read-only), team level & XP, shared streak,
-  12-week heatmap, cheers.
-- **Shared** — class timetables (with what's on now and next) and shared notes
-  (edits never silently overwrite each other). The seeded GSoC 2027 / LFX dates are *estimates* —
-  check the official timelines and edit them.
-- **DSA** — add your LeetCode, Codeforces and CodeChef handles and the day's problem target fills itself from
-  your accepted solves (refreshed every 20 minutes, or on demand). Ratings and tiers, a team DSA streak,
-  upcoming contests from all three judges with an "I'm in" toggle, a problem log with topic coverage and a
-  revision queue (each problem comes back after 3, 7 and 21 days).
-- **Plan** — one week for both of you: your time blocks, classes, contests and deadlines in a single agenda,
-  plus long-term goals per program (GSoC, LFX, courses) and the deadlines list.
+- **Today** — set an intention, plan tasks, run a focus timer and check in.
+  See both task walls and send a cheer from your partner's day.
+- **Practice** — track a daily solve target, connect LeetCode, Codeforces or CodeChef,
+  log and review problems, see four weeks of activity, and plan to enter contests together.
+- **Week** — see both schedules, find a free time to study together, and manage classes,
+  deadlines, goals and shared notes.
 
 On a phone, use the browser's "Add to Home screen" for a full-screen app. Animations follow your system's
 reduced-motion setting.
@@ -74,15 +84,11 @@ no database server and four runtime dependencies.
 proxy.ts                 lockout + session gate in front of every request
 lib/types.ts             the API contract shared by server and client
 lib/server/
-  db/                    connection, versioned migrations (PRAGMA user_version), typed rows
+  db/                    SQLite schema, connections and legacy import
   repos/                 one module per table; every query is scoped to the signed-in person
-  stats/                 dashboard: a few set-based queries + pure scoring functions
   auth.ts, http.ts       sessions, lockout, request helpers
 app/api/**               thin route handlers: authenticate → validate → repository
-app/(app)/**             pages; components/** for the UI, lib/client/** for data and timer hooks
-tests/unit/              repositories, ownership, migrations, auth, scoring
-tests/e2e/               Playwright journeys: sign-in, isolation, tasks, day goals, focus, check-in, cheers,
-                         shared space, lockout, 360px layout
+app/(planner)/**             pages; components/** for the UI, lib/client/** for data and timer hooks
+tests/unit/              repositories, ownership, import, auth and judge sync
+tests/e2e/               browser coverage for both users, planner flows, motion and mobile layouts
 ```
-
-Scoring rules (streaks, XP, levels) are documented in `PLAN.md`.
