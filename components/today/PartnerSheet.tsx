@@ -4,11 +4,11 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Cheer, Day } from '@/lib/types'
 import { api, isAbort } from '@/lib/client/api'
 import { formatLongDate } from '@/lib/client/dates'
-import { useCalmMotion, useHeartBurst } from '@/lib/client/motion'
+import { useCalmMotion } from '@/lib/client/motion'
 import { useDraftGuard } from '@/lib/client/live'
 import { Sheet } from '@/components/ui/Sheet'
-import { HeartFloat, HeartPop } from '@/components/ui/Hearts'
 import { useCheerReceipts } from './useCheerReceipts'
+import { MailHeart, SendHearts, Suggestions } from './CheerParts'
 
 function PartnerSummary({ day }: { day: Day }) {
   const partner = day.members[day.me.partner.id]
@@ -53,7 +53,8 @@ export function PartnerSheet({ day, open, focusMessage, onClose }: {
   const meId = day.me.id
   const nickname = day.me.partner.nickname
   const { reduced } = useCalmMotion()
-  const sendHearts = useHeartBurst('send')
+  const [sentSeq, setSentSeq] = useState(0)
+  const [sent, setSent] = useState(false)
   const [cheers, setCheers] = useState<Cheer[]>([])
   const [message, setMessage] = useState('')
   const [busy, setBusy] = useState(false)
@@ -100,12 +101,15 @@ export function PartnerSheet({ day, open, focusMessage, onClose }: {
     if (!text || busy) return
     setBusy(true)
     setError(null)
+    setSent(false)
     try {
       const cheer = await api.sendCheer(text)
       setCheers((p) => [cheer, ...p])
       setMessage('')
-      sendHearts.fire()
+      setSent(true)
+      setSentSeq((n) => n + 1)
     } catch (err) {
+      // The typed text stays in the field so trying again needs no retyping.
       if (!isAbort(err)) setError('Couldn’t send. Try again.')
     } finally {
       setBusy(false)
@@ -140,18 +144,31 @@ export function PartnerSheet({ day, open, focusMessage, onClose }: {
             id="cheer-msg"
             className="field min-h-[88px]"
             value={message}
-            onChange={(e) => setMessage(e.target.value)}
+            onChange={(e) => {
+              setMessage(e.target.value)
+              setSent(false)
+            }}
             maxLength={280}
           />
+          {message.trim() === '' ? (
+            <Suggestions
+              onPick={(text) => {
+                setMessage(text)
+                setSent(false)
+                taRef.current?.focus()
+              }}
+            />
+          ) : null}
           <div className="sheet-actions items-center justify-between">
             <p className="meta">{message.length}/280</p>
             <span className="relative inline-flex">
               <button className="btn-primary" type="submit" disabled={busy || !message.trim()}>
                 {busy ? 'Sending…' : 'Send'}
               </button>
-              <HeartFloat hearts={sendHearts.hearts} />
+              <SendHearts seq={sentSeq} reduced={reduced} />
             </span>
           </div>
+          <p role="status" className="meta text-pine">{sent ? 'Sent.' : ''}</p>
         </form>
         {error ? <p role="alert" className="error-text">{error}</p> : null}
         {failed.length > 0 ? (
@@ -170,7 +187,7 @@ export function PartnerSheet({ day, open, focusMessage, onClose }: {
               <div key={c.id} data-cheer-id={c.id} className="border-t border-rule pt-2">
                 <p className="meta flex items-center gap-1">
                   <span>{c.fromUser === meId ? 'You' : nickname}</span>
-                  {c.fromUser !== meId ? <HeartPop show={popped.includes(c.id)} reduced={reduced} /> : null}
+                  {c.fromUser !== meId && popped.includes(c.id) ? <MailHeart id={c.id} reduced={reduced} /> : null}
                 </p>
                 <p className="mt-1 whitespace-pre-wrap text-[0.9375rem] text-ink">{c.message}</p>
               </div>

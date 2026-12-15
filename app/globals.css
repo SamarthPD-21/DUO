@@ -10,12 +10,18 @@
   --color-pine: #206149;
   --color-clay: #963F30;
   --color-rose: #D9787A;
+  --color-mint: #E4F1E8;
+  --color-peach: #FBE7DD;
+  --color-butter: #F8E5AC;
+  --color-sheet: #FFFDF8;
+  --color-tint: #F0EEE7;
   --color-samu: #206149;
   --color-sansu: #963F30;
 
   --radius-input: 6px;
   --radius-check: 4px;
   --radius-sheet: 16px;
+  --radius-action: 10px;
 }
 
 @layer base {
@@ -42,7 +48,11 @@
   h1, h2, h3 { text-wrap: balance; }
   p, li { text-wrap: pretty; overflow-wrap: break-word; }
   ::selection { background: color-mix(in oklab, var(--color-pine) 18%, transparent); color: var(--color-ink); }
-  :focus-visible { outline: 2px solid var(--color-pine); outline-offset: 3px; }
+  :focus-visible {
+    outline: 2px solid var(--color-pine);
+    outline-offset: 3px;
+    box-shadow: 0 0 0 3px var(--color-paper);
+  }
   input, textarea, select { font-size: max(16px, 1rem); }
   @media (min-width: 768px) { input, textarea, select { font-size: inherit; } }
   button { cursor: pointer; }
@@ -62,11 +72,14 @@
   }
   .field::placeholder { color: var(--color-graphite); opacity: 0.85; }
   .field:focus { outline: 2px solid var(--color-pine); outline-offset: 2px; border-color: var(--color-pine); }
-  .field-label { display: block; margin-bottom: 0.25rem; font-size: 0.875rem; line-height: 1.25rem; color: var(--color-graphite); font-weight: 400; }
+  .field-label {
+    display: block; margin-bottom: 0.25rem; font-size: 0.875rem; line-height: 1.25rem;
+    color: var(--color-graphite); font-weight: 400;
+  }
   .btn-primary {
     display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem;
     min-height: 44px; min-width: 44px; padding: 0.625rem 1rem;
-    border-radius: var(--radius-input); border: 1px solid var(--color-pine);
+    border-radius: var(--radius-action); border: 1px solid var(--color-pine);
     background: var(--color-pine); color: var(--color-paper);
     font-size: 1rem; line-height: 1.5rem; font-weight: 600;
   }
@@ -76,22 +89,38 @@
   .btn-ghost {
     display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem;
     min-height: 44px; min-width: 44px; padding: 0.5rem 0.75rem;
-    border-radius: var(--radius-input); border: 1px solid var(--color-graphite);
-    background: transparent; color: var(--color-ink);
+    border-radius: var(--radius-action); border: 1px solid var(--color-rule);
+    background: var(--color-tint); color: var(--color-ink);
     font-size: 1rem; line-height: 1.5rem; font-weight: 600;
   }
-  .btn-ghost:hover { background: #f0eee7; }
+  .btn-ghost:hover { background: #E7E4DA; }
   .btn-ghost:disabled { opacity: 0.55; cursor: not-allowed; }
   .btn-link {
     display: inline-flex; align-items: center; min-height: 44px; padding: 0.25rem 0;
     color: var(--color-pine); text-decoration: underline; text-underline-offset: 2px;
     background: none; border: 0; font-size: 1rem; font-weight: 400;
   }
+  /* The one raised sheet a page may hold: warm white, a soft ink lip below and a faint shadow. */
+  .raised {
+    background: var(--color-sheet);
+    border: 1px solid var(--color-rule);
+    border-radius: var(--radius-sheet);
+    box-shadow: 0 3px 0 rgb(35 44 40 / 0.08), 0 6px 16px rgb(35 44 40 / 0.05);
+  }
+  .tint-samu { background: var(--color-mint); color: var(--color-ink); }
+  .tint-sansu { background: var(--color-peach); color: var(--color-ink); }
+  .tint-win { background: var(--color-butter); color: var(--color-ink); }
   .rule { border: 0; border-top: 1px solid var(--color-rule); }
   .meta { font-size: 0.875rem; line-height: 1.25rem; color: var(--color-graphite); font-variant-numeric: tabular-nums; }
-  .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
+  .sr-only {
+    position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden;
+    clip: rect(0,0,0,0); white-space: nowrap; border: 0;
+  }
   .error-text { color: var(--color-clay); font-size: 0.875rem; line-height: 1.25rem; }
-  .sheet-actions { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; gap: 0.5rem; background: var(--color-paper); padding-top: 0.75rem; padding-bottom: calc(env(safe-area-inset-bottom) + 0.25rem); }
+  .sheet-actions {
+    position: sticky; bottom: 0; display: flex; flex-wrap: wrap; gap: 0.5rem; background: var(--color-paper);
+    padding-top: 0.75rem; padding-bottom: calc(env(safe-area-inset-bottom) + 0.25rem);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

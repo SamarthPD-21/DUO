@@ -3,31 +3,48 @@
 import type { Practice, Stats } from '@/lib/types'
 import { platformName } from '@/components/ui/SolvePicker'
 import { formatZoneDateTime } from './practiceFormat'
+import { AlertIcon } from './PracticeSummary'
+
+/** “label value” pairs for the values a judge actually reported; nulls are left out. */
+function facts(pairs: [string, number | string | null][]): string {
+  return pairs.filter(([, v]) => v !== null && v !== '').map(([k, v]) => `${k} ${v}`).join(' · ')
+}
+
+function SyncLine({ judge, timeZone }: { judge: Stats; timeZone: string }) {
+  if (judge.ok === false) {
+    const since = judge.lastGoodAt ? formatZoneDateTime(judge.lastGoodAt, timeZone) : null
+    return (
+      <p className="mt-1 flex gap-2 text-[0.875rem] leading-5 text-ink">
+        <AlertIcon />
+        <span>
+          Last sync failed ({judge.error ?? 'unknown'}).{' '}
+          {since ? `Showing cached results from ${since}.` : 'No results yet.'}
+        </span>
+      </p>
+    )
+  }
+  if (judge.ok === true) return <p className="meta mt-1">Sync ok</p>
+  return <p className="meta mt-1">Not synced yet</p>
+}
 
 function JudgeRow({ judge, timeZone }: { judge: Stats; timeZone: string }) {
-  const statusText = judge.ok === false
-    ? `Last sync issue: ${judge.error ?? 'unknown'}`
-    : judge.ok === true
-      ? 'Sync ok'
-      : 'Not synced yet'
-
+  const headline = facts([['Solved', judge.solved], ['Your rating', judge.rating]])
+  const more = [
+    facts([['Peak rating', judge.maxRating], ['Rank', judge.rankLabel], ['Contests', judge.contests]]),
+    facts([['Easy', judge.easy], ['Medium', judge.medium], ['Hard', judge.hard]]),
+  ].filter(Boolean)
   return (
     <details>
       <summary className="min-h-[44px] cursor-pointer list-none py-1">
         <div className="flex items-baseline justify-between gap-3">
           <p className="text-[1rem] font-semibold text-ink">{platformName(judge.platform)}</p>
-          <p className="meta">{judge.handle}</p>
+          <p className="meta break-all">{judge.handle}</p>
         </div>
-        <p className="meta mt-1">{statusText}</p>
-        <p className="mt-1 text-[0.875rem] text-graphite">
-          Solved: {judge.solved ?? '—'}{judge.rating != null ? ` · Rating ${judge.rating}` : ''}
-        </p>
+        {headline ? <p className="mt-1 text-[0.875rem] text-graphite tabular-nums">{headline}</p> : null}
+        <SyncLine judge={judge} timeZone={timeZone} />
       </summary>
       <div className="mt-2 space-y-1">
-        <p className="meta">Easy: {judge.easy ?? '—'} · Medium: {judge.medium ?? '—'} · Hard: {judge.hard ?? '—'}</p>
-        <p className="meta">
-          Max rating: {judge.maxRating ?? '—'} · Rank: {judge.rankLabel ?? '—'} · Contests: {judge.contests ?? '—'}
-        </p>
+        {more.map((line) => <p key={line} className="meta">{line}</p>)}
         {judge.platform === 'codeforces' ? (
           <p className="meta">Observed distinct problems from latest 200 submissions.</p>
         ) : null}
@@ -60,7 +77,7 @@ export function JudgeStatus({ judges, feeds, timeZone, syncing, onSettings, onSy
   return (
     <section className="space-y-3">
       <div className="flex flex-wrap items-baseline justify-between gap-3">
-        <h2 className="text-[1.25rem] leading-[1.625rem] font-semibold text-ink">Judge status</h2>
+        <h2 className="text-[1.25rem] leading-[1.625rem] font-semibold text-ink">Judges</h2>
         <div className="flex items-center gap-4">
           <button type="button" className="btn-link" onClick={onSettings}>Handles and target</button>
           <button type="button" className="btn-link" disabled={syncing} onClick={onSync}>
@@ -71,20 +88,24 @@ export function JudgeStatus({ judges, feeds, timeZone, syncing, onSettings, onSy
       {judges.length === 0 ? <p className="meta">No handles connected.</p> : (
         <ul className="space-y-3">
           {judges.map((j) => (
-            <li key={j.platform} className="border-b border-rule pb-3">
+            <li key={j.platform}>
               <JudgeRow judge={j} timeZone={timeZone} />
             </li>
           ))}
         </ul>
       )}
-      <div className="space-y-1">
-        <p className="meta font-semibold">Contest feeds</p>
-        {feeds.map((f) => (
-          <p key={f.platform} className="meta">
-            {platformName(f.platform)}: {feedStatus(f, timeZone)}
-          </p>
-        ))}
-      </div>
+      <details>
+        <summary className="meta flex min-h-[44px] cursor-pointer list-none items-center font-semibold">
+          Contest feed times
+        </summary>
+        <div className="space-y-1">
+          {feeds.map((f) => (
+            <p key={f.platform} className="meta">
+              {platformName(f.platform)}: {feedStatus(f, timeZone)}
+            </p>
+          ))}
+        </div>
+      </details>
     </section>
   )
 }

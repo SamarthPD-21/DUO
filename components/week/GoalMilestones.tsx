@@ -3,18 +3,36 @@
 import { useState } from 'react'
 import type { Step } from '@/lib/types'
 import { api } from '@/lib/client/api'
+import { useCalmMotion } from '@/lib/client/motion'
+import { DrawnCheck } from './WeekArt'
 
 /** The milestone list inside a goal editor: tick, add and ask to delete steps. */
-export function GoalMilestones({ goalId, steps, readOnly, busy, run, onDelete }: {
+export function GoalMilestones({ goalId, steps, readOnly, busy, paired = false, run, onDelete }: {
   goalId: number
   steps: Step[]
   readOnly: boolean
   busy: boolean
+  /** The partner's featured goal is complete too, so the last step draws a tied pair of checks. */
+  paired?: boolean
   /** Runs a milestone change through the goal editor, then refreshes. */
   run: (fn: () => Promise<unknown>) => void
   onDelete: (step: Step) => void
 }) {
   const [stepTitle, setStepTitle] = useState('')
+  // Set only once the server confirms the step that completes the list; any untick clears it.
+  const [lastStep, setLastStep] = useState(false)
+  const { reduced } = useCalmMotion()
+  const doneCount = steps.filter((m) => m.done).length
+  const complete = steps.length > 0 && doneCount === steps.length
+
+  function tick(m: Step, done: boolean) {
+    const last = done && steps.every((s) => s.id === m.id || s.done)
+    if (!done) setLastStep(false)
+    run(async () => {
+      await api.updateMilestone(m.id, { done })
+      if (last) setLastStep(true)
+    })
+  }
 
   function add(e: React.FormEvent) {
     e.preventDefault()
@@ -29,7 +47,10 @@ export function GoalMilestones({ goalId, steps, readOnly, busy, run, onDelete }:
   return (
     <div className="border-t border-rule pt-3 space-y-2">
       <p className="text-[1rem] font-semibold text-ink">Milestones</p>
-      <p className="meta">{steps.filter((m) => m.done).length}/{steps.length} done</p>
+      <p className="meta flex items-center gap-2" role="status">
+        <span>{doneCount}/{steps.length} done{complete && lastStep ? ' · All steps done' : ''}</span>
+        {complete && lastStep && !reduced ? <DrawnCheck paired={paired} play /> : null}
+      </p>
       <ul className="space-y-2">
         {steps.map((m) => (
           <li key={m.id} className="flex items-center justify-between gap-3">
@@ -38,10 +59,7 @@ export function GoalMilestones({ goalId, steps, readOnly, busy, run, onDelete }:
                 type="checkbox"
                 checked={m.done}
                 disabled={readOnly || busy}
-                onChange={(e) => {
-                  const done = e.target.checked
-                  run(() => api.updateMilestone(m.id, { done }))
-                }}
+                onChange={(e) => tick(m, e.target.checked)}
                 className="h-5 w-5 rounded-[4px] border-graphite accent-[#206149]"
               />
               <span className={m.done ? 'text-graphite line-through' : 'text-ink'}>{m.title}</span>

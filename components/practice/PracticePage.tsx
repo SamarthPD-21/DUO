@@ -5,14 +5,15 @@ import { useState } from 'react'
 import type { Practice, Problem } from '@/lib/types'
 import { api, ApiError, isAbort } from '@/lib/client/api'
 import { formatLongDate } from '@/lib/client/dates'
-import { SolvePicker } from '@/components/ui/SolvePicker'
 import { ContestList } from './ContestList'
+import { HistorySheet } from './HistorySheet'
 import { JudgeStatus } from './JudgeStatus'
 import { LogProblemSheet } from './LogProblemSheet'
 import { SettingsSheet } from './PracticeSheets'
+import { PracticeSummary } from './PracticeSummary'
 import { ProblemLogSheet } from './ProblemLogSheet'
 import { ReviewList } from './ReviewList'
-import { SolvesBreakdown } from './SolvesBreakdown'
+import { TodaySolves } from './TodaySolves'
 import { usePracticeData } from './usePracticeData'
 
 function errMsg(e: unknown) {
@@ -21,36 +22,28 @@ function errMsg(e: unknown) {
   return 'Couldn’t save. Try again.'
 }
 
-function breakdownNote(estimated: number, logged: number): string {
-  const parts: string[] = []
-  if (estimated > 0) parts.push(`${estimated} estimated`)
-  if (logged > 0) parts.push(`${logged} logged`)
-  return parts.join(' · ')
-}
-
 const HEADING = 'text-[1.25rem] leading-[1.625rem] font-semibold text-ink'
-const SHOW_SOLVES =
-  'flex min-h-[44px] cursor-pointer list-none items-center text-[0.875rem] font-semibold text-graphite'
 
-function dayHint(isPast: boolean, isFuture: boolean) {
-  if (isPast) return 'Past day. Solves show this day; current target and contests stay current.'
-  if (isFuture) return 'Future day. Contests only.'
-  return 'One problem at a time.'
+/** A key that changes whenever either person's counts for the shown day change. */
+function countsKey(data: Practice): string {
+  const c = (m: Practice['members']['samu']) => `${m.solved}.${m.estimated}.${m.logged}`
+  return `${data.date}:${c(data.members.samu)}:${c(data.members.sansu)}`
 }
 
 export function PracticePage({ initial, explicitDate = false }: { initial: Practice; explicitDate?: boolean }) {
-  const { data, error, setError, refresh } = usePracticeData(initial, explicitDate)
+  const { data, skew, error, setError, refresh } = usePracticeData(initial, explicitDate)
   const [busy, setBusy] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [logOpen, setLogOpen] = useState(false)
   const [contestsOpen, setContestsOpen] = useState(false)
   const [logListOpen, setLogListOpen] = useState(false)
+  const [historyOpen, setHistoryOpen] = useState(false)
+  const [allSolves, setAllSolves] = useState(false)
 
   const me = data.me.id
   const tz = data.me.timeZone
   const mine = data.members[me]
-  const partner = data.members[data.me.partner.id]
   const date = data.date
   const isToday = date === data.me.today
   const isFuture = date > data.me.today
@@ -68,9 +61,6 @@ export function PracticePage({ initial, explicitDate = false }: { initial: Pract
     }
   }
 
-  const myBreakdown = breakdownNote(mine.estimated, mine.logged)
-  const partnerBreakdown = breakdownNote(partner.estimated, partner.logged)
-
   function review(p: Problem, action: 'done' | 'again') {
     void run(`rev-${p.id}`, async () => {
       await api.reviewProblem(p.id, action, p.revisitStage)
@@ -86,107 +76,107 @@ export function PracticePage({ initial, explicitDate = false }: { initial: Pract
     })
   }
 
+  async function logged() {
+    await refresh()
+    // Show every solve after logging one, so the new entry is in view.
+    setAllSolves(true)
+  }
+
   return (
     <div className="space-y-6">
-      <div>
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <h1 className="text-[1.75rem] leading-[2.125rem] font-semibold text-ink">
+          <h1 className="text-[1.875rem] leading-[2.25rem] font-[650] text-ink">
             {isToday ? 'Practice' : formatLongDate(date)}
           </h1>
           {!isToday ? <Link href="/practice" className="btn-link">Today</Link> : null}
         </div>
-        <p className="mt-1 text-[0.875rem] text-graphite">{dayHint(isPast, isFuture)}</p>
+        <button type="button" className="btn-link min-h-[44px]" onClick={() => setHistoryOpen(true)}>History</button>
       </div>
+      {isFuture ? <p className="meta">Future day. Contests only.</p> : null}
 
-      {!isFuture ? (
-        <>
-          <section className="space-y-3">
-            <div>
-              <p className="text-[1.0625rem] leading-6 text-ink">
-                {mine.solved} of {mine.target} solved{isPast ? ' (current target)' : ''}
-              </p>
-              {myBreakdown ? <p className="meta mt-0.5">{myBreakdown}</p> : null}
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <SolvePicker connected={data.judges.map((j) => j.platform)} onConnect={() => setSettingsOpen(true)} />
-              <button type="button" className="btn-ghost" onClick={() => setLogOpen(true)}>Log problem</button>
-            </div>
-            {error ? <p role="alert" className="error-text">{error}</p> : null}
-            {notice ? <p role="status" className="meta text-pine">{notice}</p> : null}
-          </section>
+      <div className="space-y-6 min-[1180px]:grid min-[1180px]:grid-cols-[minmax(0,560fr)_minmax(0,368fr)]
+        min-[1180px]:items-start min-[1180px]:gap-8 min-[1180px]:space-y-0">
+        <div className="space-y-6">
+          {!isFuture ? (
+            <PracticeSummary
+              data={data}
+              isToday={isToday}
+              isPast={isPast}
+              onConnect={() => setSettingsOpen(true)}
+              onLog={() => setLogOpen(true)}
+            >
+              {error ? <p role="alert" className="error-text mt-2">{error}</p> : null}
+              {notice ? <p role="status" className="meta mt-2 text-pine">{notice}</p> : null}
+            </PracticeSummary>
+          ) : error ? <p role="alert" className="error-text">{error}</p> : null}
 
+          {!isFuture && data.due.length > 0 ? (
+            <ReviewList due={data.due} busyKey={busy} onReview={review} />
+          ) : null}
+
+          {!isFuture ? (
+            <section className="space-y-2">
+              <div className="flex items-baseline justify-between gap-4">
+                <h2 className={HEADING}>{isToday ? 'Today’s solves' : `${formatLongDate(date)} solves`}</h2>
+                <button
+                  type="button"
+                  className="btn-link"
+                  aria-label="Open problem log"
+                  onClick={() => setLogListOpen(true)}
+                >
+                  Problem log
+                </button>
+              </div>
+              {mine.solves.length === 0 ? (
+                <p className="meta">{isToday ? 'Start with one problem.' : 'No solves recorded for this day.'}</p>
+              ) : (
+                <TodaySolves
+                  solves={mine.solves}
+                  judges={data.judges}
+                  timeZone={tz}
+                  withRating={isToday}
+                  expanded={allSolves}
+                  onExpand={setAllSolves}
+                />
+              )}
+            </section>
+          ) : null}
+        </div>
+
+        <div className="space-y-6">
           <section className="space-y-2">
             <div className="flex items-baseline justify-between gap-4">
-              <h2 className={HEADING}>{isToday ? 'Today’s solves' : `${formatLongDate(date)} solves`}</h2>
-              <button type="button" className="btn-link" onClick={() => setLogListOpen(true)}>Open problem log</button>
+              <h2 className={HEADING}>Contests</h2>
+              <button type="button" className="btn-link" onClick={() => setContestsOpen((v) => !v)}>
+                {contestsOpen ? 'Show fewer' : 'Show 14 days'}
+              </button>
             </div>
-            {mine.solves.length === 0 ? (
-              <p className="meta">{isToday ? 'Start with one problem.' : 'No solves recorded for this day.'}</p>
-            ) : (
-              <SolvesBreakdown solves={mine.solves} />
-            )}
+            <ContestList
+              contests={data.contests}
+              limit={contestsOpen ? 99 : 2}
+              me={me}
+              partnerNickname={data.me.partner.nickname}
+              timeZone={tz}
+              skew={skew}
+              onChange={refresh}
+            />
           </section>
 
-          <section className="space-y-2">
-            <h2 className={HEADING}>Together</h2>
-            <p className="text-[0.9375rem] text-ink">
-              {data.me.partner.nickname}: {partner.solved} solved
-              {partnerBreakdown ? <span className="meta"> · {partnerBreakdown}</span> : null}
-            </p>
-            {partner.solves.length > 0 ? (
-              <details>
-                <summary className={SHOW_SOLVES}>Show solves</summary>
-                <div className="mt-2">
-                  <SolvesBreakdown solves={partner.solves} compact />
-                </div>
-              </details>
-            ) : null}
-          </section>
-
-          <hr className="rule" />
-        </>
-      ) : (
-        error ? <p role="alert" className="error-text">{error}</p> : null
-      )}
-
-      <section className="space-y-2">
-        <div className="flex items-baseline justify-between gap-4">
-          <h2 className={HEADING}>Contests</h2>
-          <button type="button" className="btn-link" onClick={() => setContestsOpen((v) => !v)}>
-            {contestsOpen ? 'Show fewer' : 'Show 14 days'}
-          </button>
+          {!isFuture ? (
+            <JudgeStatus
+              judges={data.judges}
+              feeds={data.feeds}
+              timeZone={tz}
+              syncing={busy === 'sync'}
+              onSettings={() => setSettingsOpen(true)}
+              onSync={sync}
+            />
+          ) : null}
         </div>
-        <ContestList
-          contests={data.contests}
-          limit={contestsOpen ? 99 : 2}
-          me={me}
-          partnerNickname={data.me.partner.nickname}
-          timeZone={tz}
-          onChange={refresh}
-        />
-      </section>
+      </div>
 
-      {!isFuture && data.due.length > 0 ? (
-        <>
-          <hr className="rule" />
-          <ReviewList due={data.due} busyKey={busy} onReview={review} />
-        </>
-      ) : null}
-
-      {!isFuture ? (
-        <>
-          <hr className="rule" />
-          <JudgeStatus
-            judges={data.judges}
-            feeds={data.feeds}
-            timeZone={tz}
-            syncing={busy === 'sync'}
-            onSettings={() => setSettingsOpen(true)}
-            onSync={sync}
-          />
-        </>
-      ) : null}
-
+      <HistorySheet open={historyOpen} onClose={() => setHistoryOpen(false)} me={data.me} version={countsKey(data)} />
       {!isFuture ? (
         <>
           <SettingsSheet
@@ -202,7 +192,7 @@ export function PracticePage({ initial, explicitDate = false }: { initial: Pract
             open={logOpen}
             onClose={() => setLogOpen(false)}
             date={date}
-            onSaved={refresh}
+            onSaved={logged}
           />
           <ProblemLogSheet open={logListOpen} onClose={() => setLogListOpen(false)} onChanged={refresh} />
         </>

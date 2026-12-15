@@ -1,6 +1,6 @@
 import type {
   Block, BlockIn, Checkin, Cheer, ClassIn, Contest, Deadline, DeadlineIn, Day, Failure,
-  Focus, FocusIn, Goal, GoalIn, Me, Note, NoteIn, Ok, Page, Practice, Problem, ProblemIn,
+  Focus, FocusIn, Goal, GoalIn, Me, Note, NoteIn, Ok, Page, Practice, PracticeHistory, Problem, ProblemIn,
   Slot, Stats, Step, Task, TaskIn, TaskResult, Track, Week,
 } from '@/lib/types'
 import type { J } from '@/lib/types'
@@ -89,6 +89,8 @@ export const api = {
   week: (from: string, signal?: AbortSignal) => request<Week>(`/api/week${q({ from })}`, 'GET', undefined, { signal }),
   practice: (date: string, signal?: AbortSignal) =>
     request<Practice>(`/api/practice${q({ date })}`, 'GET', undefined, { signal }),
+  practiceHistory: (signal?: AbortSignal) =>
+    request<PracticeHistory>('/api/practice/history', 'GET', undefined, { signal }),
   tracks: (signal?: AbortSignal) => request<Track[]>('/api/tracks', 'GET', undefined, { signal }),
   createTrack: (name: string) => request<Track>('/api/tracks', 'POST', { name }),
   renameTrack: (id: number, name: string) => request<Track>(`/api/tracks/${id}`, 'PATCH', { name }),

@@ -1,5 +1,5 @@
 import { getDb, one, all } from "../db";
-import type { U, Count, Solve } from "../../types";
+import type { U, Count, DayCount, Solve } from "../../types";
 import { safeUrl } from "../validate";
 import type { J } from "../../types";
 
@@ -36,9 +36,27 @@ type Accepted = {
 };
 type Manual = { platform: Solve["platform"]; title: string; url: string; solved_on: string };
 
-export function dailySolves(user: U, date: string): Count & { solves: Solve[] } {
+type Bucket = Count & { solves: Solve[] };
+
+/**
+ * One pass over a person's accepted judge solves and manual logs up to `through`, counted into a
+ * bucket per date in `[from, through]`. URL deduplication runs across every date in order, handle
+ * cutoffs drop solves from before a handle was set, and a CodeChef estimate absorbs a manual
+ * CodeChef log on the same day. Every daily count and the history read share this scan.
+ */
+function scanSolves(user: U, from: string, through: string): Map<string, Bucket> {
   const db = getDb();
-  const solves: Solve[] = [];
+  const target = getTarget(user);
+  const buckets = new Map<string, Bucket>();
+  const bucket = (date: string) => {
+    let b = buckets.get(date);
+    if (!b) {
+      b = { target, solved: 0, estimated: 0, logged: 0, solves: [] };
+      buckets.set(date, b);
+    }
+    return b;
+  };
+  const inRange = (date: string) => date >= from && date <= through;
   const seen = new Set<string>();
   const accepted = all<Accepted>(
     db,
@@ -47,17 +65,16 @@ export function dailySolves(user: U, date: string): Count & { solves: Solve[] } 
  WHERE s.user_id=? AND s.solved_at>=h.updated_at`,
     user,
   );
-  let estimated = 0,
-    logged = 0;
   for (const row of accepted) {
     const { title, platform, difficulty } = row;
     const url = safeUrl(row.url);
     const delta = platform === "codechef" && row.problem_key.startsWith("delta:");
     seen.add(platform + ":" + row.problem_key);
     if (url) seen.add(canonical(url));
-    if (row.date !== date) continue;
-    if (delta) estimated++;
-    solves.push({
+    if (!inRange(row.date)) continue;
+    const b = bucket(row.date);
+    if (delta) b.estimated++;
+    b.solves.push({
       title,
       platform,
       difficulty,
@@ -71,9 +88,10 @@ export function dailySolves(user: U, date: string): Count & { solves: Solve[] } 
     `SELECT platform,title,url,solved_on FROM problem_log
  WHERE user_id=? AND solved_on<=? ORDER BY solved_on,id`,
     user,
-    date,
+    through,
   );
-  let skip = estimated;
+  // Manual CodeChef logs each day that an estimate already covers.
+  const skip = new Map<string, number>();
   for (const row of manual) {
     const url = safeUrl(row.url);
     if (url) {
@@ -81,13 +99,15 @@ export function dailySolves(user: U, date: string): Count & { solves: Solve[] } 
       if (seen.has(key)) continue;
       seen.add(key);
     }
-    if (row.solved_on !== date) continue;
-    if (row.platform === "codechef" && skip > 0) {
-      skip--;
-      continue;
+    if (!inRange(row.solved_on)) continue;
+    const b = bucket(row.solved_on);
+    if (row.platform === "codechef") {
+      const left = skip.get(row.solved_on) ?? b.estimated;
+      skip.set(row.solved_on, Math.max(0, left - 1));
+      if (left > 0) continue;
     }
-    logged++;
-    solves.push({
+    b.logged++;
+    b.solves.push({
       title: row.title,
       platform: row.platform,
       url,
@@ -96,12 +116,33 @@ export function dailySolves(user: U, date: string): Count & { solves: Solve[] } 
       solvedAt: null,
     });
   }
-  solves.sort(
-    (a, b) => (b.solvedAt ?? -Infinity) - (a.solvedAt ?? -Infinity) || a.title.localeCompare(b.title),
+  for (const b of buckets.values()) b.solved = b.solves.length;
+  return buckets;
+}
+
+export function dailySolves(user: U, date: string): Bucket {
+  const b = scanSolves(user, date, date).get(date) ?? {
+    target: getTarget(user),
+    solved: 0,
+    estimated: 0,
+    logged: 0,
+    solves: [],
+  };
+  b.solves.sort(
+    (x, y) => (y.solvedAt ?? -Infinity) - (x.solvedAt ?? -Infinity) || x.title.localeCompare(y.title),
   );
-  return { target: getTarget(user), solved: solves.length, estimated, logged, solves };
+  return b;
 }
 export function countSolved(user: U, date: string): Count {
   const { target, solved, estimated, logged } = dailySolves(user, date);
   return { target, solved, estimated, logged };
+}
+/** Counted solves for each of the given dates (oldest first), with no titles or links. */
+export function solveHistory(user: U, dates: string[]): DayCount[] {
+  if (dates.length === 0) return [];
+  const buckets = scanSolves(user, dates[0], dates[dates.length - 1]);
+  return dates.map((date) => {
+    const b = buckets.get(date);
+    return { solved: b?.solved ?? 0, estimated: b?.estimated ?? 0, logged: b?.logged ?? 0 };
+  });
 }

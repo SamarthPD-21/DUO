@@ -1,26 +1,27 @@
 'use client'
 
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useState } from 'react'
 import type { Day, Task } from '@/lib/types'
 import { api, isAbort } from '@/lib/client/api'
-import { useHeartBurst } from '@/lib/client/motion'
 import { em, type Notice } from './todayShared'
+import type { ConfirmedTick } from './useFlourish'
 
 const PIN_LIMIT = 3
 
-/** Task mutations for Today. Every action refreshes afterwards and reports through `notify`. */
-export function useTaskActions({ day, refresh, notify, onMark }: {
+/**
+ * Task mutations for Today. Every action refreshes afterwards and reports
+ * through `notify`. Confirmed completions are handed to `onTick` so the wall
+ * can choose one flourish; reopening a task cancels anything pending.
+ */
+export function useTaskActions({ day, refresh, notify, onTick, onReopen }: {
   day: Day
   refresh: () => Promise<unknown>
   notify: (n: Notice | null) => void
-  onMark: () => void
+  onTick: (tick: ConfirmedTick) => void
+  onReopen: () => void
 }) {
   const [busy, setBusy] = useState<string | null>(null)
   const [undo, setUndo] = useState<Task | null>(null)
-  const [poppedId, setPoppedId] = useState<number | null>(null)
-  const [heartAt, setHeartAt] = useState<{ left: number; top: number } | null>(null)
-  const hearts = useHeartBurst('tick')
-  const popTimer = useRef(0)
 
   const run = useCallback(async (key: string, fn: () => Promise<void>) => {
     setBusy(key)
@@ -34,29 +35,18 @@ export function useTaskActions({ day, refresh, notify, onMark }: {
     }
   }, [notify])
 
-  function celebrateTick(task: Task, origin: HTMLElement | null) {
-    if (origin) {
-      const r = origin.getBoundingClientRect()
-      setHeartAt({ left: r.left + r.width / 2, top: r.top + r.height / 2 })
-    }
-    hearts.fire()
-    setPoppedId(task.id)
-    window.clearTimeout(popTimer.current)
-    popTimer.current = window.setTimeout(() => setPoppedId(null), 220)
-  }
-
-  function toggle(task: Task, origin: HTMLElement | null) {
+  function toggle(task: Task) {
     void run(`task-${task.id}`, async () => {
       const r = await api.updateTask(task.id, { done: !task.done })
       if (!task.done && r.task.done) {
-        celebrateTick(task, origin)
+        onTick({ taskId: task.id, drawMark: r.drawMark })
         setUndo(task)
         notify({ kind: 'ok', text: 'Task done.' })
       } else if (task.done) {
+        onReopen()
         setUndo(null)
         notify({ kind: 'ok', text: 'Task reopened.' })
       }
-      if (r.drawMark) onMark()
       await refresh()
     })
   }
@@ -65,6 +55,7 @@ export function useTaskActions({ day, refresh, notify, onMark }: {
     const t = undo
     if (!t) return
     setUndo(null)
+    onReopen()
     void run(`task-${t.id}`, async () => {
       await api.updateTask(t.id, { done: false })
       await refresh()
@@ -130,5 +121,5 @@ export function useTaskActions({ day, refresh, notify, onMark }: {
     }
   }
 
-  return { busy, undo, poppedId, hearts: hearts.hearts, heartAt, toggle, undoLast, add, carry }
+  return { busy, undo, toggle, undoLast, add, carry }
 }

@@ -36,8 +36,10 @@ const draftOf = (b: Block): BlockDraft => ({
   done: b.done,
 })
 
+export type BlockPreset = { title: string; start: string; end: string; note: string }
+
 export function BlockSheet({
-  open, onClose, date, today, timeZone, tracks, block, missing = false, readOnly = false, onSaved,
+  open, onClose, date, today, timeZone, tracks, block, preset, missing = false, readOnly = false, onSaved,
 }: {
   open: boolean
   onClose: () => void
@@ -46,13 +48,15 @@ export function BlockSheet({
   timeZone: string
   tracks: { id: number; name: string }[]
   block: Block | null
+  /** Starting values for a new block, with a line explaining what saving it means. */
+  preset?: BlockPreset | null
   missing?: boolean
   readOnly?: boolean
   onSaved: () => Promise<void>
 }) {
-  const [title, setTitle] = useState(block?.title ?? '')
-  const [start, setStart] = useState(() => block?.start ?? defaultStart(date, today, timeZone))
-  const [end, setEnd] = useState(() => block?.end ?? addMin(defaultStart(date, today, timeZone), 30))
+  const [title, setTitle] = useState(block?.title ?? preset?.title ?? '')
+  const [start, setStart] = useState(() => block?.start ?? preset?.start ?? defaultStart(date, today, timeZone))
+  const [end, setEnd] = useState(() => block?.end ?? preset?.end ?? addMin(defaultStart(date, today, timeZone), 30))
   const [kind, setKind] = useState<BlockIn['kind']>(block?.kind ?? 'focus')
   const [trackId, setTrackId] = useState(block?.trackId ? String(block.trackId) : '')
   const [d, setD] = useState(block?.date ?? date)
@@ -100,6 +104,7 @@ export function BlockSheet({
   return (
     <Sheet open={open} title={sheetTitle} onClose={onClose} busy={ed.busy}>
       <form className="space-y-3" onSubmit={submit}>
+        {preset && !block ? <p className="meta">{preset.note}</p> : null}
         {gone ? (
           <GoneNotice
             what="block"

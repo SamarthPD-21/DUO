@@ -20,7 +20,9 @@ const goalFields = (g: Goal): GoalIn => ({
 
 const clean = (g: GoalIn): GoalIn => ({ ...g, title: g.title.trim(), description: g.description.trim() })
 
-export function GoalSheet({ open, onClose, initial, live, missing = false, tracks, readOnly = false, onSaved }: {
+export function GoalSheet({
+  open, onClose, initial, live, missing = false, tracks, readOnly = false, paired = false, onSaved,
+}: {
   open: boolean
   onClose: () => void
   initial: Goal | null
@@ -28,6 +30,8 @@ export function GoalSheet({ open, onClose, initial, live, missing = false, track
   missing?: boolean
   tracks: { id: number; name: string }[]
   readOnly?: boolean
+  /** Completing this goal's last step would complete both featured goals. */
+  paired?: boolean
   onSaved: () => Promise<void>
 }) {
   // The goal as this editor last saw it; only fields that differ from it are sent.
@@ -203,6 +207,7 @@ export function GoalSheet({ open, onClose, initial, live, missing = false, track
             steps={steps}
             readOnly={readOnly}
             busy={ed.busy}
+            paired={paired}
             run={stepAction}
             onDelete={setStepToDelete}
           />

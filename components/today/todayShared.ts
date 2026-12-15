@@ -1,4 +1,3 @@
-import type { Day } from '@/lib/types'
 import { ApiError } from '@/lib/client/api'
 
 export type Notice = { kind: 'ok' | 'err'; text: string }
@@ -9,7 +8,11 @@ export function em(err: unknown) {
   return 'Couldn’t save. Try again.'
 }
 
+/** Flags already shown in this tab, so blocked storage never repeats a once-a-day moment. */
+const shownHere = new Set<string>()
+
 export function readFlag(key: string) {
+  if (shownHere.has(key)) return true
   try {
     return localStorage.getItem(key) === '1'
   } catch {
@@ -18,15 +21,10 @@ export function readFlag(key: string) {
 }
 
 export function writeFlag(key: string) {
+  shownHere.add(key)
   try {
     localStorage.setItem(key, '1')
   } catch {
-    /* storage unavailable */
+    /* storage unavailable: the in-memory copy above still holds */
   }
-}
-
-export function partnerSig(day: Day) {
-  const p = day.members[day.me.partner.id]
-  const tasks = p.tasks.map((t) => `${t.id}:${t.done ? 1 : 0}`).join(',')
-  return [p.mission, p.focusMinutes, p.checkedIn ? 1 : 0, p.solved, tasks].join('|')
 }

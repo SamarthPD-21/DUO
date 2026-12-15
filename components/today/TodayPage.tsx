@@ -1,42 +1,29 @@
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useState } from 'react'
 import type { Day } from '@/lib/types'
 import { api } from '@/lib/client/api'
 import { useLiveResource } from '@/lib/client/live'
 import { useNow } from '@/lib/client/useNow'
-import { flagKey } from '@/lib/client/timer'
 import { zoneClock } from '@/lib/client/dates'
+import { useFocusTimer } from '@/lib/client/focusTimer'
 import { TodayHeader } from './TodayHeader'
-import { TodaySummary } from './TodaySummary'
+import { ContestLine, TodaySummary, extraContests } from './TodaySummary'
+import { TodayWall } from './TodayWall'
 import { IntentionSection } from './IntentionSection'
 import { MyList } from './MyList'
 import { FocusSheet } from './FocusSheet'
 import { PartnerSheet } from './PartnerSheet'
 import { CheckinSheet } from './CheckinSheet'
-import { Celebration } from './Celebration'
-import { readFlag, writeFlag, type Notice } from './todayShared'
+import { dueOn } from './agenda'
+import { useFlourish } from './useFlourish'
+import type { Notice } from './todayShared'
 
-/** Shows the "both finished" moment once per local day, from whichever refresh first sees it. */
-function useBothDone(day: Day) {
-  const [show, setShow] = useState(false)
-  const isToday = day.date === day.me.today
-  const mineDone = day.members[day.me.id].tasks.every((t) => t.done) && day.members[day.me.id].tasks.length > 0
-  const partner = day.members[day.me.partner.id]
-  const partnerDone = partner.tasks.length > 0 && partner.tasks.every((t) => t.done)
-  const both = isToday && mineDone && partnerDone
+const LEFT = 'min-[1180px]:col-start-1'
+const RIGHT = 'min-[1180px]:col-start-2 min-[1180px]:row-span-6 min-[1180px]:row-start-1 min-[1180px]:self-start'
 
-  useEffect(() => {
-    if (!both) return
-    const key = flagKey(day.me.id, `both.${day.date}`)
-    if (readFlag(key)) return
-    writeFlag(key)
-    const t = window.setTimeout(() => setShow(true), 0)
-    return () => window.clearTimeout(t)
-  }, [both, day.date, day.me.id])
-
-  const close = useCallback(() => setShow(false), [])
-  return { show, close }
+function focusEntry() {
+  document.getElementById('new-task')?.focus()
 }
 
 export function TodayPage({ initialDay }: { initialDay: Day }) {
@@ -44,12 +31,12 @@ export function TodayPage({ initialDay }: { initialDay: Day }) {
   const load = useCallback((signal: AbortSignal) => api.day(date, signal), [date])
   const { data: day, stale, refresh } = useLiveResource(initialDay, load)
   const [notice, setNotice] = useState<Notice | null>(null)
-  const [drawMark, setDrawMark] = useState(false)
   const [editingIntention, setEditingIntention] = useState(false)
   const [partnerOpen, setPartnerOpen] = useState<null | { focusMessage: boolean }>(null)
   const [checkinOpen, setCheckinOpen] = useState(false)
   const [focusOpen, setFocusOpen] = useState(false)
-  const celebration = useBothDone(day)
+  const { flourish, onTick, cancel } = useFlourish(day)
+  const timer = useFocusTimer(day.me.id)
   const now = useNow(60000)
 
   const isToday = date === day.me.today
@@ -58,69 +45,95 @@ export function TodayPage({ initialDay }: { initialDay: Day }) {
   const hour = Number(zoneClock(now, day.me.timeZone).time.slice(0, 2))
   const showCheckinShortcut = canCheckin && (!isToday || hour >= 18 || Boolean(day.checkin))
   const mine = day.members[day.me.id]
+  const contestsBelow = extraContests(day, now).length > 0
+  const crowded = dueOn(day).length > 0 || contestsBelow || Boolean(mine.mission) || timer.timer !== null
   const refreshQuietly = useCallback(async () => {
     await refresh()
   }, [refresh])
 
   return (
-    <div className="space-y-3">
-      <TodayHeader
-        owner={day.me.id}
-        date={date}
-        today={day.me.today}
-        marked={day.marked}
-        drawMark={drawMark}
-        hasMission={Boolean(mine.mission)}
-        canCheckin={canCheckin}
-        onIntention={() => setEditingIntention(true)}
-        onCheckin={() => setCheckinOpen(true)}
-      />
+    <div
+      className={
+        'flex flex-col gap-4 min-[1180px]:grid min-[1180px]:grid-cols-[minmax(0,560px)_minmax(0,368px)] '
+        + 'min-[1180px]:content-start min-[1180px]:gap-x-8'
+      }
+    >
+      <div className={LEFT}>
+        <TodayHeader
+          owner={day.me.id}
+          date={date}
+          today={day.me.today}
+          marked={day.marked}
+          inkSeq={flourish?.kind === 'ink' ? flourish.seq : null}
+          hasMission={Boolean(mine.mission)}
+          canCheckin={canCheckin}
+          onIntention={() => setEditingIntention(true)}
+          onCheckin={() => setCheckinOpen(true)}
+        />
+      </div>
 
-      <TodaySummary
-        day={day}
-        onPartner={(focusMessage) => setPartnerOpen({ focusMessage })}
-        onRefresh={refreshQuietly}
-      />
+      <div className={`${LEFT} empty:hidden`}>
+        <TodaySummary day={day} contestsHere={!crowded} />
+      </div>
 
-      <IntentionSection
-        date={date}
-        mission={mine.mission}
-        editing={editingIntention}
-        setEditing={setEditingIntention}
-        onSaved={refresh}
-        notify={setNotice}
-      />
+      <div className={RIGHT}>
+        <TodayWall
+          day={day}
+          flourish={flourish}
+          onPartner={(focusMessage) => setPartnerOpen({ focusMessage })}
+          onFirst={focusEntry}
+          onRefresh={refreshQuietly}
+        />
+      </div>
 
-      <MyList
-        day={day}
-        refresh={refresh}
-        notify={setNotice}
-        onMark={() => setDrawMark(true)}
-        onFocus={() => setFocusOpen(true)}
-      />
+      <div className={`${LEFT} empty:hidden`}>
+        <IntentionSection
+          date={date}
+          mission={mine.mission}
+          editing={editingIntention}
+          setEditing={setEditingIntention}
+          onSaved={refresh}
+          notify={setNotice}
+        />
+      </div>
 
-      {showCheckinShortcut ? (
-        <button type="button" className="btn-ghost" onClick={() => setCheckinOpen(true)}>
-          {day.checkin ? 'View check-in' : 'Check in'}
-        </button>
-      ) : isFuture ? (
-        <p className="meta">Planning only for future days.</p>
-      ) : null}
+      <div className={LEFT}>
+        <MyList
+          day={day}
+          refresh={refresh}
+          notify={setNotice}
+          onTick={onTick}
+          onReopen={cancel}
+          onFocus={() => setFocusOpen(true)}
+          entryFirst={crowded}
+          belowEntry={crowded ? <ContestLine day={day} now={now} /> : null}
+        />
+      </div>
 
-      {notice ? (
-        <p
-          role={notice.kind === 'err' ? 'alert' : 'status'}
-          className={notice.kind === 'err' ? 'error-text' : 'meta text-pine'}
-        >
-          {notice.text}
-        </p>
-      ) : null}
-      {stale ? (
-        <p role="status" className="meta">
-          Couldn’t refresh. Showing the last saved data.{' '}
-          <button type="button" className="btn-link" onClick={() => void refresh()}>Try again</button>
-        </p>
-      ) : null}
+      <div className={`${LEFT} space-y-3 empty:hidden`}>
+        {showCheckinShortcut ? (
+          <button type="button" className="btn-ghost" onClick={() => setCheckinOpen(true)}>
+            {day.checkin ? 'View check-in' : 'Check in'}
+          </button>
+        ) : isFuture ? (
+          <p className="meta">Planning only for future days.</p>
+        ) : null}
+
+        {notice ? (
+          <p
+            role={notice.kind === 'err' ? 'alert' : 'status'}
+            className={notice.kind === 'err' ? 'error-text' : 'meta text-pine'}
+          >
+            {notice.text}
+          </p>
+        ) : null}
+        {stale ? (
+          <p role="status" className="meta">
+            Couldn’t refresh. Showing the last saved data.{' '}
+            <button type="button" className="btn-link" onClick={() => void refresh()}>Try again</button>
+          </p>
+        ) : null}
+      </div>
 
       <PartnerSheet
         day={day}
@@ -147,7 +160,6 @@ export function TodayPage({ initialDay }: { initialDay: Day }) {
           void refresh()
         }}
       />
-      <Celebration show={celebration.show} onClose={celebration.close} />
     </div>
   )
 }

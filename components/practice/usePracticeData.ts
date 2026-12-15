@@ -6,10 +6,12 @@ import { api, isAbort } from '@/lib/client/api'
 
 /**
  * Loads the practice page and refreshes it on focus and every minute. Without an explicit
- * date, a refresh after midnight follows the new day.
+ * date, a refresh after midnight follows the new day. `skew` is how far the server clock runs
+ * ahead of this device, measured when each snapshot arrives, so countdowns use corrected time.
  */
 export function usePracticeData(initial: Practice, explicitDate: boolean) {
   const [data, setData] = useState(initial)
+  const [skew, setSkew] = useState(() => initial.me.now - Date.now())
   const [error, setError] = useState<string | null>(null)
   const reqRef = useRef<AbortController | null>(null)
   const reqId = useRef(0)
@@ -28,6 +30,7 @@ export function usePracticeData(initial: Practice, explicitDate: boolean) {
       }
       if (id !== reqId.current) return
       setData(next)
+      setSkew(next.me.now - Date.now())
       setError(null)
     } catch (e) {
       if (isAbort(e)) return
@@ -50,5 +53,5 @@ export function usePracticeData(initial: Practice, explicitDate: boolean) {
     }
   }, [refresh])
 
-  return { data, error, setError, refresh }
+  return { data, skew, error, setError, refresh }
 }

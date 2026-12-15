@@ -16,7 +16,10 @@ const HAND = [
   'M16 11.5V8a1.5 1.5 0 0 1 3 0v5.5c0 3-2.2 5.5-5.5 5.5h-1c-2 0-3.7-.9-4.8-2.4L5 13.5a1.6 1.6 0 0 1 2.6-1.8L9 13.6',
 ]
 
-/** A short wave once per local day. The slot is always reserved so the header never shifts. */
+/**
+ * First hello: a short wave on the first Today visit per viewer and local day.
+ * Reduced motion shows a still hand. The slot is reserved so nothing shifts.
+ */
 function Wave({ owner, today }: { owner: U; today: string }) {
   const { reduced } = useCalmMotion()
   const [show, setShow] = useState(false)
@@ -42,9 +45,10 @@ function Wave({ owner, today }: { owner: U; today: string }) {
           viewBox="0 0 24 24"
           fill="none"
           className="origin-[70%_70%]"
-          initial={reduced ? false : { rotate: 0, opacity: 0 }}
-          animate={reduced ? { opacity: 1 } : { opacity: 1, rotate: [0, 16, -8, 12, -4, 0] }}
-          transition={reduced ? { duration: 0.01 } : { duration: 0.9, ease: 'easeInOut' }}
+          data-testid="first-hello"
+          initial={reduced ? false : { rotate: 0 }}
+          animate={reduced ? { rotate: 0 } : { rotate: [0, 10, -10, 10, -10, 0] }}
+          transition={reduced ? { duration: 0 } : { duration: 0.48, ease: 'easeInOut' }}
         >
           {HAND.map((d) => (
             <path key={d} d={d} stroke="#52605A" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
@@ -55,12 +59,13 @@ function Wave({ owner, today }: { owner: U; today: string }) {
   )
 }
 
-export function TodayHeader({ owner, date, today, marked, drawMark, hasMission, canCheckin, onIntention, onCheckin }: {
+export function TodayHeader({ owner, date, today, marked, inkSeq, hasMission, canCheckin, onIntention, onCheckin }: {
   owner: U
   date: string
   today: string
   marked: boolean
-  drawMark: boolean
+  /** Set while First ink draws the date strokes; otherwise they rest in their final state. */
+  inkSeq: number | null
   hasMission: boolean
   canCheckin: boolean
   onIntention: () => void
@@ -87,7 +92,7 @@ export function TodayHeader({ owner, date, today, marked, drawMark, hasMission, 
     <div className="flex items-start justify-between gap-3">
       <div>
         <div className="flex items-center gap-2">
-          <h1 className="text-[1.75rem] leading-[2.125rem] font-semibold text-ink">
+          <h1 className="text-[1.875rem] leading-[2.25rem] font-[650] text-ink">
             <button
               type="button"
               className="text-left underline decoration-rule underline-offset-4 hover:decoration-pine"
@@ -112,16 +117,20 @@ export function TodayHeader({ owner, date, today, marked, drawMark, hasMission, 
             <button type="button" className="btn-link ml-1" onClick={() => router.push('/')}>Today</button>
           ) : null}
         </div>
-        {marked || drawMark ? (
+        {marked || inkSeq !== null ? (
           <svg
+            key={inkSeq ?? 'rest'}
             aria-hidden="true"
+            focusable="false"
+            data-testid="date-ink"
+            data-state={inkSeq !== null ? 'drawing' : 'rest'}
             width="72"
             height="10"
             viewBox="0 0 72 10"
-            className={drawMark ? 'duo-mark mt-1 block' : 'mt-1 block'}
+            className={inkSeq !== null ? 'duo-mark mt-1 block' : 'mt-1 block'}
           >
-            <line x1="0" y1="2" x2="44" y2="2" stroke="#232C28" strokeWidth="2" strokeLinecap="round" />
-            <line x1="0" y1="8" x2="62" y2="8" stroke="#963F30" strokeWidth="2" strokeLinecap="round" />
+            <line x1="1" y1="2" x2="44" y2="2" stroke="#232C28" strokeWidth="1.8" strokeLinecap="round" />
+            <line x1="1" y1="8" x2="62" y2="8" stroke="#963F30" strokeWidth="1.8" strokeLinecap="round" />
           </svg>
         ) : (
           <div className="mt-1 h-[10px]" aria-hidden="true" />

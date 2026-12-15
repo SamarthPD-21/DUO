@@ -7,6 +7,15 @@ import { api, ApiError } from '@/lib/client/api'
 const SHOW_TOGGLE =
   'absolute right-2 top-1/2 -translate-y-1/2 min-h-[44px] px-2 text-[0.875rem] font-semibold text-pine underline'
 
+function AlertIcon() {
+  return (
+    <svg aria-hidden="true" focusable="false" width="16" height="16" viewBox="0 0 16 16" className="mt-0.5 shrink-0">
+      <circle cx="8" cy="8" r="6.5" stroke="currentColor" strokeWidth="1.8" fill="none" />
+      <path d="M8 4.8v3.6M8 11.2v.01" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+    </svg>
+  )
+}
+
 export function LoginForm({ lockMinutes }: { lockMinutes: number }) {
   const router = useRouter()
   const [password, setPassword] = useState('')
@@ -65,7 +74,12 @@ export function LoginForm({ lockMinutes }: { lockMinutes: number }) {
         <p id="login-note" className="mt-2 text-[0.875rem] leading-5 text-graphite">
           A mistake pauses new sign-ins for {lockMinutes} minutes.
         </p>
-        {error ? <p id="login-error" role="alert" className="mt-2 error-text">{error}</p> : null}
+        {error ? (
+          <p id="login-error" role="alert" className="mt-2 flex items-start gap-1.5 error-text">
+            <AlertIcon />
+            <span>{error}</span>
+          </p>
+        ) : null}
       </div>
       <button type="submit" className="btn-primary w-full" disabled={busy || password.length === 0}>
         {busy ? 'Signing in…' : 'Sign in'}

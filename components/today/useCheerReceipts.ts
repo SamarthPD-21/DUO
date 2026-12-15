@@ -4,12 +4,11 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Cheer } from '@/lib/types'
 import { api } from '@/lib/client/api'
 
-const POP_MS = 900
-
 /**
  * Marks incoming unread messages seen only once they are actually displayed
  * while the sheet is open. Each message is tried once per opening; failures
  * wait for an explicit retry or the next opening. Closing stops all work.
+ * `popped` lists the incoming messages that arrived unread in this opening.
  */
 export function useCheerReceipts({
   open,
@@ -26,7 +25,6 @@ export function useCheerReceipts({
   const session = useRef(0)
   const attempted = useRef<Set<number>>(new Set())
   const onSeenRef = useRef(onSeen)
-  const popTimers = useRef<number[]>([])
   const [popped, setPopped] = useState<number[]>([])
   const [failed, setFailed] = useState<number[]>([])
 
@@ -42,10 +40,8 @@ export function useCheerReceipts({
       setFailed([])
       setPopped([])
     }, 0)
-    const timers = popTimers.current
     return () => {
       window.clearTimeout(reset)
-      for (const t of timers.splice(0)) window.clearTimeout(t)
       session.current += 1
     }
   }, [open])
@@ -74,8 +70,7 @@ export function useCheerReceipts({
         if (!id || attempted.current.has(id)) continue
         attempted.current.add(id)
         observer.unobserve(entry.target)
-        setPopped((prev) => [...prev, id])
-        popTimers.current.push(window.setTimeout(() => setPopped((prev) => prev.filter((x) => x !== id)), POP_MS))
+        setPopped((prev) => (prev.includes(id) ? prev : [...prev, id]))
         void mark(id)
       }
     }, { threshold: 0.6 })

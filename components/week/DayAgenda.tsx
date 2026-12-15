@@ -2,6 +2,7 @@
 
 import type { Block, Slot, U } from '@/lib/types'
 import type { AgendaItem } from './weekAgenda'
+import { IdentityMark } from './WeekArt'
 
 const EDIT_BUTTON = 'btn-link min-w-[44px] justify-end shrink-0'
 
@@ -24,7 +25,7 @@ function AgendaRow({ it, meId, today, busyBlock, onToggleBlock, onEditBlock, onE
   const partnerDoneBlock = it.kind === 'Block' && it.block && it.block.userId !== meId && it.block.done
   const slot = it.kind === 'Class' ? it.slot : undefined
   return (
-    <li className="py-3">
+    <li className="py-2">
       <div className="flex items-start justify-between gap-3">
         {ownBlock ? (
           <label className="flex h-[44px] w-[44px] shrink-0 items-center justify-center">
@@ -47,7 +48,10 @@ function AgendaRow({ it, meId, today, busyBlock, onToggleBlock, onEditBlock, onE
             </span>
             {partnerDoneBlock ? '✓ ' : ''}{it.title}
           </p>
-          <p className="meta mt-0.5">{itemMeta(it)}</p>
+          <p className="meta mt-0.5 flex items-center gap-1.5">
+            <IdentityMark who={it.who} />
+            <span>{itemMeta(it)}</span>
+          </p>
         </div>
         {ownBlock ? (
           <button type="button" className={EDIT_BUTTON} onClick={() => onEditBlock(ownBlock)}>Edit</button>
@@ -59,8 +63,9 @@ function AgendaRow({ it, meId, today, busyBlock, onToggleBlock, onEditBlock, onE
 }
 
 /** The selected day's plans, in time order, with own blocks tickable in place. */
-export function DayAgenda({ items, ...row }: {
+export function DayAgenda({ items, freeLabel, ...row }: {
   items: AgendaItem[]
+  freeLabel: string
   meId: U
   today: string
   busyBlock: number | null
@@ -68,9 +73,9 @@ export function DayAgenda({ items, ...row }: {
   onEditBlock: (b: Block) => void
   onEditClass: (c: Slot) => void
 }) {
-  if (items.length === 0) return <p className="meta">No plans for this day.</p>
+  if (items.length === 0) return <p className="text-[1.0625rem] leading-6 text-graphite">{freeLabel}</p>
   return (
-    <ul className="divide-y divide-rule border-y border-rule">
+    <ul>
       {items.map((it) => <AgendaRow key={it.id} it={it} {...row} />)}
     </ul>
   )

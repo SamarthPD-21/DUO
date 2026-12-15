@@ -157,6 +157,10 @@ export type Practice = {
   feeds: Feed[];
   due: Problem[];
 };
+/** One person's counted solves on one date, with nothing that identifies a problem. */
+export type DayCount = { solved: number; estimated: number; logged: number };
+/** The last 28 dates through the planner's today, oldest first. */
+export type PracticeHistory = { through: D; days: { date: D; members: Pair<DayCount> }[] };
 export type Page<A> = { items: A[]; next: Maybe };
 export type Failure = {
   error:

@@ -10,69 +10,31 @@ import { api } from '@/lib/client/api'
 import { hasOpenDrafts } from '@/lib/client/live'
 import { claimSignedInOwner, setSignedInOwner } from '@/lib/client/identity'
 import { AccountSheet } from './AccountSheet'
+import { Mark, NavLinks } from './ShellNav'
 import { TimerBanner } from './TimerBanner'
 
-const NAV = [
-  { href: '/', label: 'Today', match: (p: string) => p === '/' },
-  { href: '/practice', label: 'Practice', match: (p: string) => p.startsWith('/practice') },
-  { href: '/week', label: 'Week', match: (p: string) => p.startsWith('/week') },
-] as const
-
-const NAV_LINK = cn(
-  'flex min-h-[44px] items-center border-l-2 px-3 text-[1rem] font-semibold no-underline',
-  'max-[899px]:justify-center max-[899px]:border-l-0 max-[899px]:border-t-2',
-)
 const SKIP_LINK = cn(
   'sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50',
   'focus:rounded-[6px] focus:bg-paper focus:px-3 focus:py-2 focus:text-pine',
 )
-const SIDE_ACCOUNT =
-  'mt-auto flex min-h-[44px] items-center px-3 text-left text-[1rem] text-ink underline underline-offset-2'
-const TOP_ACCOUNT = cn(
-  'min-h-[44px] min-w-[44px] px-2 text-[1rem] font-semibold text-ink underline underline-offset-2',
-  'min-[900px]:invisible',
+const SIDE_ACCOUNT = cn(
+  'mt-auto flex min-h-[44px] items-center gap-2 rounded-[10px] px-3 text-left text-[1rem] font-semibold text-ink',
+  'hover:bg-[#F0EEE7]',
 )
+const TOP_ACCOUNT = 'min-h-[44px] min-w-[44px] px-2 text-[1rem] font-semibold text-ink underline underline-offset-2'
+// One column up to 1180px; above it each page lays out a centred 960px grid (560 + 32 + 368).
 const MAIN = cn(
   'mx-auto w-full max-w-[680px] px-4 pb-[calc(var(--nav-h)+var(--safe-bottom)+2rem)] pt-6',
-  'sm:px-6 min-[900px]:pb-10',
+  'sm:px-6 min-[900px]:pb-10 min-[900px]:pt-8 min-[1180px]:max-w-[1008px]',
+)
+const RAIL = cn(
+  'hidden border-r border-rule px-4 py-6 min-[900px]:sticky min-[900px]:top-0 min-[900px]:flex',
+  'min-[900px]:h-dvh min-[900px]:flex-col',
 )
 const BOTTOM_NAV = cn(
   'fixed inset-x-0 bottom-0 z-30 border-t border-rule bg-paper pb-[var(--safe-bottom)]',
   'min-[900px]:hidden',
 )
-
-function Mark() {
-  return (
-    <svg aria-hidden="true" width="28" height="8" viewBox="0 0 28 8" className="mt-1 block">
-      <line x1="0" y1="1.5" x2="18" y2="1.5" stroke="#232C28" strokeWidth="1.8" strokeLinecap="round" />
-      <line x1="0" y1="6.5" x2="26" y2="6.5" stroke="#963F30" strokeWidth="1.8" strokeLinecap="round" />
-    </svg>
-  )
-}
-
-function NavLinks({ pathname, query }: { pathname: string; query: string }) {
-  return (
-    <>
-      {NAV.map((item) => {
-        const active = item.match(pathname)
-        const href = item.href === '/' ? (active ? '/' : (query ? `/${query}` : '/')) : `${item.href}${query}`
-        return (
-          <Link
-            key={item.href}
-            href={href}
-            aria-current={active ? 'page' : undefined}
-            className={cn(
-              NAV_LINK,
-              active ? 'border-pine text-pine' : 'border-transparent text-graphite hover:text-ink',
-            )}
-          >
-            {item.label}
-          </Link>
-        )
-      })}
-    </>
-  )
-}
 
 export function AppShell({ me, children }: { me: Me; children: React.ReactNode }) {
   const pathname = usePathname()
@@ -158,8 +120,8 @@ export function AppShell({ me, children }: { me: Me; children: React.ReactNode }
         Skip to content
       </a>
 
-      <aside className="hidden border-r border-rule px-4 py-6 min-[900px]:flex min-[900px]:flex-col">
-        <Link href="/" className="no-underline">
+      <aside className={RAIL}>
+        <Link href="/" className="px-3 no-underline" aria-label="DUO home">
           <span className="block text-[1.25rem] leading-[1.625rem] font-semibold tracking-tight text-ink">DUO</span>
           <Mark />
         </Link>
@@ -172,14 +134,19 @@ export function AppShell({ me, children }: { me: Me; children: React.ReactNode }
           className={SIDE_ACCOUNT}
           onClick={() => setAccountOpen(true)}
         >
+          <span
+            aria-hidden="true"
+            className={cn('inline-block h-2 w-2', me.id === 'samu' ? 'rounded-[1px] bg-samu' : 'rounded-full bg-sansu')}
+          />
           {me.nickname}
         </button>
       </aside>
 
       <div className="min-w-0">
-        <header className="sticky top-0 z-30 border-b border-rule bg-paper/95 backdrop-blur-[2px]">
+        {/* The rail carries the name and account on wide screens, so no empty strip is left there. */}
+        <header className="sticky top-0 z-30 border-b border-rule bg-paper/95 backdrop-blur-[2px] min-[900px]:hidden">
           <div className="mx-auto flex h-14 max-w-[680px] items-center justify-between gap-4 px-4 sm:px-6">
-            <Link href="/" className="no-underline min-[900px]:invisible" aria-label="DUO home">
+            <Link href="/" className="no-underline" aria-label="DUO home">
               <span className="block text-[1.25rem] leading-[1.625rem] font-semibold tracking-tight text-ink">DUO</span>
               <Mark />
             </Link>

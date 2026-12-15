@@ -3,12 +3,12 @@
 import { useState } from 'react'
 import type { Day, Task } from '@/lib/types'
 import { useDraftGuard } from '@/lib/client/live'
-import { HeartFloat } from '@/components/ui/Hearts'
 import { TaskRows } from './TaskRows'
 import { TaskEditSheet } from './TaskEditSheet'
 import { CarrySheet } from './CarrySheet'
 import { useTaskActions } from './useTaskActions'
 import type { Notice } from './todayShared'
+import type { ConfirmedTick } from './useFlourish'
 
 const DONE_SUMMARY =
   'flex min-h-[44px] cursor-pointer list-none items-center text-[0.875rem] font-semibold text-graphite'
@@ -55,12 +55,19 @@ function AddTask({ disabled, onAdd }: { disabled: boolean; onAdd: (title: string
   )
 }
 
-export function MyList({ day, refresh, notify, onMark, onFocus }: {
+/**
+ * The viewer's list. Entry sits right after the first two open tasks, or
+ * before every task when something else competes for the first screen.
+ */
+export function MyList({ day, refresh, notify, onTick, onReopen, onFocus, entryFirst, belowEntry }: {
   day: Day
   refresh: () => Promise<unknown>
   notify: (n: Notice | null) => void
-  onMark: () => void
+  onTick: (tick: ConfirmedTick) => void
+  onReopen: () => void
   onFocus: () => void
+  entryFirst: boolean
+  belowEntry?: React.ReactNode
 }) {
   const meId = day.me.id
   const isToday = day.date === day.me.today
@@ -72,15 +79,15 @@ export function MyList({ day, refresh, notify, onMark, onFocus }: {
   const done = sortDone(tasks)
   const [editTask, setEditTask] = useState<Task | null>(null)
   const [carryOpen, setCarryOpen] = useState(false)
-  const actions = useTaskActions({ day, refresh, notify, onMark })
+  const actions = useTaskActions({ day, refresh, notify, onTick, onReopen })
+  const lead = entryFirst ? 0 : 2
 
   const rowProps = {
     tracks,
     busy: actions.busy,
-    poppedId: actions.poppedId,
     canComplete,
-    onToggle: (t: Task, origin: HTMLElement | null) => {
-      if (canComplete) actions.toggle(t, origin)
+    onToggle: (t: Task) => {
+      if (canComplete) actions.toggle(t)
     },
     onOpen: setEditTask,
   }
@@ -96,6 +103,31 @@ export function MyList({ day, refresh, notify, onMark, onFocus }: {
         )}
       </div>
 
+      {actions.undo && canComplete ? (
+        <div className="flex items-center justify-between gap-3 border border-rule px-3">
+          <p className="text-[0.875rem] text-graphite">Task completed.</p>
+          <button type="button" className="btn-link" onClick={actions.undoLast}>Undo</button>
+        </div>
+      ) : null}
+
+      <TaskRows tasks={open.slice(0, lead)} {...rowProps} />
+      <AddTask disabled={actions.busy === 'add'} onAdd={actions.add} />
+      {belowEntry}
+      <TaskRows tasks={open.slice(lead)} {...rowProps} />
+
+      {open.length === 0 ? (
+        <p className="meta">{isFuture ? 'No tasks planned for this day.' : 'No open tasks.'}</p>
+      ) : null}
+
+      {done.length > 0 ? (
+        <details>
+          <summary className={DONE_SUMMARY}>
+            Done ({done.length})
+          </summary>
+          <TaskRows tasks={done} {...rowProps} />
+        </details>
+      ) : null}
+
       {isToday && day.yesterdayOpen.length > 0 ? (
         <button
           type="button"
@@ -105,30 +137,6 @@ export function MyList({ day, refresh, notify, onMark, onFocus }: {
         >
           From yesterday ({day.yesterdayOpen.length})
         </button>
-      ) : null}
-
-      {actions.undo && canComplete ? (
-        <div className="flex items-center justify-between gap-3 border border-rule px-3">
-          <p className="text-[0.875rem] text-graphite">Task completed.</p>
-          <button type="button" className="btn-link" onClick={actions.undoLast}>Undo</button>
-        </div>
-      ) : null}
-
-      <TaskRows tasks={open.slice(0, 2)} {...rowProps} />
-      <AddTask disabled={actions.busy === 'add'} onAdd={actions.add} />
-      <TaskRows tasks={open.slice(2)} {...rowProps} />
-
-      {open.length === 0 ? (
-        <p className="meta">{isFuture ? 'No tasks planned for this day.' : 'No open tasks.'}</p>
-      ) : null}
-
-      {done.length > 0 ? (
-        <details className="border-t border-rule">
-          <summary className={DONE_SUMMARY}>
-            Done ({done.length})
-          </summary>
-          <TaskRows tasks={done} {...rowProps} />
-        </details>
       ) : null}
 
       <TaskEditSheet
@@ -147,11 +155,6 @@ export function MyList({ day, refresh, notify, onMark, onFocus }: {
           void actions.carry(ids)
         }}
       />
-      {actions.heartAt ? (
-        <div className="pointer-events-none fixed z-40" style={actions.heartAt} aria-hidden="true">
-          <HeartFloat hearts={actions.hearts} />
-        </div>
-      ) : null}
     </section>
   )
 }

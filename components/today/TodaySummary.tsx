@@ -1,73 +1,49 @@
 'use client'
 
 import { useRouter } from 'next/navigation'
-import { useEffect, useRef, useState } from 'react'
-import { motion } from 'motion/react'
 import type { Day } from '@/lib/types'
-import { useCalmMotion } from '@/lib/client/motion'
 import { useNow } from '@/lib/client/useNow'
 import { contestWhen, dueOn, myContests, nextSlot } from './agenda'
-import { PracticeRow } from './PracticeRow'
-import { partnerSig } from './todayShared'
 
-function PresenceDot({ day }: { day: Day }) {
-  const { reduced } = useCalmMotion()
-  const [pulse, setPulse] = useState(false)
-  const sig = partnerSig(day)
-  const prev = useRef(sig)
+const ROW = 'flex min-h-[44px] items-center justify-between gap-4'
 
-  useEffect(() => {
-    if (prev.current === sig) return
-    prev.current = sig
-    if (reduced) return
-    const on = window.setTimeout(() => setPulse(true), 0)
-    const off = window.setTimeout(() => setPulse(false), 500)
-    return () => {
-      window.clearTimeout(on)
-      window.clearTimeout(off)
-    }
-  }, [sig, reduced])
+/** Joined contests other than the one already shown as the next appointment. */
+export function extraContests(day: Day, now: number) {
+  const slot = nextSlot(day, now)
+  return myContests(day).filter((c) => `k-${c.id}` !== slot?.key)
+}
 
-  const tone = day.me.partner.id === 'sansu' ? 'bg-sansu' : 'bg-samu'
+/** Extra contests as one line; moves below the entry when the page is crowded. */
+export function ContestLine({ day, now }: { day: Day; now: number }) {
+  const contests = extraContests(day, now)
+  if (contests.length === 0) return null
   return (
-    <span className="relative inline-flex h-2.5 w-2.5" aria-hidden="true">
-      {pulse ? (
-        <motion.span
-          className={`absolute inset-0 rounded-full ${tone} opacity-40`}
-          initial={{ scale: 1, opacity: 0.9 }}
-          animate={{ scale: 2.4, opacity: 0 }}
-          transition={{ duration: 0.5, ease: 'easeOut' }}
-        />
-      ) : null}
-      <span className={`relative inline-block h-2.5 w-2.5 rounded-full ${tone}`} />
-    </span>
+    <p className={`${ROW} text-[0.875rem] leading-5 text-ink`}>
+      <span className="min-w-0">
+        Contest · {contests[0].name} {contestWhen(contests[0], day)}
+        {contests.length > 1 ? ` +${contests.length - 1}` : ''}
+      </span>
+    </p>
   )
 }
 
-/** Compact agenda, practice and partner rows, separated by single fine rules. */
-export function TodaySummary({ day, onPartner, onRefresh }: {
-  day: Day
-  onPartner: (focusMessage: boolean) => void
-  onRefresh: () => Promise<void>
-}) {
+/** The next appointment and anything due, ahead of the wall. Absent rows are omitted. */
+export function TodaySummary({ day, contestsHere }: { day: Day; contestsHere: boolean }) {
   const router = useRouter()
   const now = useNow(30000)
   const slot = nextSlot(day, now)
   const due = dueOn(day)
-  const contests = myContests(day).filter((c) => `k-${c.id}` !== slot?.key)
-  const partner = day.members[day.me.partner.id]
-  const partnerDone = partner.tasks.filter((t) => t.done).length
-  const row = 'flex min-h-[44px] items-center justify-between gap-4'
+  if (!slot && due.length === 0 && (!contestsHere || extraContests(day, now).length === 0)) return null
 
   return (
-    <div className="divide-y divide-rule border-y border-rule">
+    <div>
       {slot ? (
         <button
           type="button"
-          className={`${row} w-full text-left`}
+          className={`${ROW} w-full text-left`}
           onClick={() => router.push(`/week?date=${day.date}`)}
         >
-          <span className="min-w-0 truncate text-[1rem] text-ink">
+          <span className="min-w-0 text-[1rem] text-ink">
             <span className="meta mr-3 inline-block min-w-[3.25rem] tabular-nums">{slot.start}</span>
             {slot.kind === 'Contest' ? `Contest · ${slot.title}` : slot.title}
           </span>
@@ -75,7 +51,7 @@ export function TodaySummary({ day, onPartner, onRefresh }: {
         </button>
       ) : null}
       {due.length > 0 ? (
-        <p className={`${row} text-[0.875rem] leading-5 text-ink`}>
+        <p className={`${ROW} text-[0.875rem] leading-5 text-ink`}>
           <span className="min-w-0">
             Due {day.date === day.me.today ? 'today' : 'this day'} · {due[0].title}
             {due[0].isEstimate ? ' (estimated)' : ''}
@@ -83,38 +59,7 @@ export function TodaySummary({ day, onPartner, onRefresh }: {
           </span>
         </p>
       ) : null}
-      {contests.length > 0 ? (
-        <p className={`${row} text-[0.875rem] leading-5 text-ink`}>
-          <span className="min-w-0">
-            Contest · {contests[0].name} {contestWhen(contests[0], day)}
-            {contests.length > 1 ? ` +${contests.length - 1}` : ''}
-          </span>
-        </p>
-      ) : null}
-      <PracticeRow day={day} onSaved={onRefresh} />
-      <div className={row}>
-        <button
-          type="button"
-          className="flex min-h-[44px] min-w-0 flex-1 items-center gap-2 text-left"
-          onClick={() => onPartner(false)}
-        >
-          <PresenceDot day={day} />
-          <span className="font-semibold text-ink">{day.me.partner.nickname}</span>
-          <span className="meta">
-            {partnerDone > 0 ? `${partnerDone} task${partnerDone === 1 ? '' : 's'} done` : 'View day'}
-          </span>
-        </button>
-        <button type="button" className="btn-link shrink-0" onClick={() => onPartner(true)}>
-          {day.unread > 0 ? (
-            <span
-              className="mr-2 inline-block h-2 w-2 rounded-full bg-pine"
-              role="img"
-              aria-label={`${day.unread} unread messages`}
-            />
-          ) : null}
-          Say hi
-        </button>
-      </div>
+      {contestsHere ? <ContestLine day={day} now={now} /> : null}
     </div>
   )
 }

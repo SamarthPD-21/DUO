@@ -3,28 +3,29 @@
 import { useState } from 'react'
 import type { Contest, U } from '@/lib/types'
 import { api, ApiError } from '@/lib/client/api'
-import { platformName } from '@/components/ui/SolvePicker'
-import { formatZoneDateTime } from './practiceFormat'
+import { useCalmMotion } from '@/lib/client/motion'
+import { useCorrectedMinute } from './contestClock'
+import { ContestRow, type RowError } from './ContestRow'
 
-function formatDuration(durationS: number): string {
-  const totalMin = Math.max(0, Math.round(durationS / 60))
-  const h = Math.floor(totalMin / 60)
-  const m = totalMin % 60
-  if (h > 0 && m === 0) return `${h}h`
-  if (h > 0) return `${h}h ${m}m`
-  return `${m}m`
-}
-
-export function ContestList({ contests, limit, me, partnerNickname, timeZone, onChange }: {
+/**
+ * Upcoming contests, nearest first. The nearest carries a minute countdown on the corrected
+ * clock. Joining or leaving only changes DUO's calendar; a join refused because the contest
+ * has begun refreshes the list.
+ */
+export function ContestList({ contests, limit, me, partnerNickname, timeZone, skew, onChange }: {
   contests: Contest[]
   limit: number
   me: U
   partnerNickname: string
   timeZone: string
+  /** How far the server clock runs ahead of this device, in ms. */
+  skew: number
   onChange: () => Promise<void>
 }) {
   const [busy, setBusy] = useState<string | null>(null)
-  const [err, setErr] = useState<{ id: string; text: string; targetGoing: boolean } | null>(null)
+  const [err, setErr] = useState<RowError | null>(null)
+  const minute = useCorrectedMinute(skew)
+  const { reduced } = useCalmMotion()
   const shown = contests.slice(0, limit)
   if (shown.length === 0) return <p className="meta">No upcoming contests.</p>
 
@@ -35,59 +36,34 @@ export function ContestList({ contests, limit, me, partnerNickname, timeZone, on
       await api.setContestPlan(c.id, targetGoing)
       await onChange()
     } catch (e) {
-      const text = e instanceof ApiError && e.code === 'conflict'
-        ? 'This contest has already started.'
-        : 'Couldn’t update contest plan. Try again.'
-      setErr({ id: c.id, text, targetGoing })
+      if (e instanceof ApiError && e.code === 'conflict') {
+        setErr({ id: c.id, text: 'This contest has already started.', targetGoing, retry: false })
+        await onChange().catch(() => {})
+      } else {
+        setErr({ id: c.id, text: 'Couldn’t update contest plan. Try again.', targetGoing, retry: true })
+      }
     } finally {
       setBusy(null)
     }
   }
 
   return (
-    <ul className="space-y-3">
-      {shown.map((c) => {
-        const going = c.going.includes(me)
-        const names = c.going.map((u) => (u === me ? 'You' : partnerNickname))
-        const rowErr = err?.id === c.id ? err : null
-        return (
-          <li key={c.id} className="border-b border-rule pb-3">
-            <a
-              href={c.url}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-[1rem] text-pine underline underline-offset-2 break-words"
-            >
-              {c.name}
-            </a>
-            <p className="meta mt-1">
-              {platformName(c.platform)} · {formatZoneDateTime(c.startsAt, timeZone)} · {formatDuration(c.durationS)}
-            </p>
-            <p className="meta mt-1">{names.length ? `Going: ${names.join(', ')}` : 'No one joined yet'}</p>
-            <button
-              type="button"
-              className="btn-link"
-              disabled={busy === c.id}
-              onClick={() => void togglePlan(c, !going)}
-            >
-              {going ? 'Leave plan' : 'Join plan'}
-            </button>
-            {rowErr ? (
-              <div className="mt-1 flex flex-wrap items-center gap-3">
-                <p role="alert" className="error-text">{rowErr.text}</p>
-                <button
-                  type="button"
-                  className="btn-link"
-                  disabled={busy === c.id}
-                  onClick={() => void togglePlan(c, rowErr.targetGoing)}
-                >
-                  Try again
-                </button>
-              </div>
-            ) : null}
-          </li>
-        )
-      })}
+    <ul className="space-y-2">
+      {shown.map((c, i) => (
+        <ContestRow
+          key={c.id}
+          c={c}
+          me={me}
+          partner={partnerNickname}
+          timeZone={timeZone}
+          minute={minute}
+          nearest={i === 0}
+          busy={busy === c.id}
+          err={err?.id === c.id ? err : null}
+          reduced={reduced}
+          onToggle={(contest, going) => void togglePlan(contest, going)}
+        />
+      ))}
     </ul>
   )
 }

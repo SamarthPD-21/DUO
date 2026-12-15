@@ -3,30 +3,27 @@
 import { useCallback, useMemo, useRef, useState } from 'react'
 import type { Block, Deadline, Goal, Note, Slot, U, Week } from '@/lib/types'
 import { api } from '@/lib/client/api'
-import { formatLongDate } from '@/lib/client/dates'
-import { BlockSheet } from './BlockSheet'
+import { clockMinutes, formatLongDate, zoneClock } from '@/lib/client/dates'
+import { useNow } from '@/lib/client/useNow'
+import { BlockSheet, type BlockPreset } from './BlockSheet'
 import { ClassSheet } from './ClassSheet'
 import { DayAgenda } from './DayAgenda'
 import { DeadlineSheet } from './DeadlineSheet'
-import { Disclosure } from './Disclosure'
-import { GoalList } from './GoalList'
 import { GoalSheet } from './GoalSheet'
 import { NoteSheet } from './WeekNoteSheet'
+import { StudyTogether } from './StudyTogether'
+import { FoldedCalendar } from './WeekArt'
 import { buildAgendaItems } from './weekAgenda'
-import { ClassList, DeadlineList, NoteList } from './WeekLists'
+import { allStepsDone, clockLabel, dayMarks, goalGlimpse, studySlot, weekRecap } from './weekInsights'
 import { WeekNav, type WhoFilter } from './WeekNav'
+import { WeekRecap } from './WeekRecap'
+import { WeekSidebar } from './WeekSidebar'
 import { useWeekData } from './useWeekData'
 
 type SheetKind = 'class' | 'deadline' | 'goal' | 'note' | 'block'
 
-function nextDeadlineLabel(upcoming: Deadline[], today: string): string | null {
-  if (upcoming.length === 0) return null
-  const d = upcoming[0]
-  const diff = Math.round((Date.parse(`${d.date}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86400000)
-  if (diff === 0) return `Next deadline · ${d.title} today`
-  if (diff === 1) return `Next deadline · ${d.title} tomorrow`
-  return `Next deadline · ${d.title} in ${diff} days`
-}
+const GRID = 'space-y-6 min-[1180px]:grid min-[1180px]:grid-cols-[560px_368px] min-[1180px]:items-start '
+  + 'min-[1180px]:gap-x-8 min-[1180px]:gap-y-6 min-[1180px]:space-y-0'
 
 export function WeekPage({ initial, selectedDate, explicitDate = false }: {
   initial: Week
@@ -42,6 +39,7 @@ export function WeekPage({ initial, selectedDate, explicitDate = false }: {
   // deleted elsewhere keeps its draft (the sheet offers save-as-new or discard instead).
   const [editClass, setEditClass] = useState<Slot | null>(null)
   const [editBlock, setEditBlock] = useState<Block | null>(null)
+  const [preset, setPreset] = useState<BlockPreset | null>(null)
   const [editGoal, setEditGoal] = useState<Goal | null>(null)
   const [editDeadline, setEditDeadline] = useState<Deadline | null>(null)
   const [editNote, setEditNote] = useState<Note | null>(null)
@@ -49,22 +47,31 @@ export function WeekPage({ initial, selectedDate, explicitDate = false }: {
   // Each opening of an editor gets a token; a late close from an earlier editor is ignored.
   const [editor, setEditor] = useState(0)
   const editorRef = useRef(0)
+  const now = useNow(60_000)
 
-  const today = data.me.today
-  const tz = data.me.timeZone
+  const { me, tracks } = data
+  const today = me.today
+  const tz = me.timeZone
   const day = data.days.find((d) => d.date === date) ?? data.days[0]
-  const meId = data.me.id
-  const nameOf = useCallback(
-    (id: U) => (id === data.me.id ? 'You' : data.me.partner.nickname),
-    [data.me.id, data.me.partner.nickname],
-  )
+  const meId = me.id
+  const partnerId = me.partner.id
+  const nameOf = useCallback((id: U) => (id === meId ? 'You' : me.partner.nickname), [meId, me.partner.nickname])
   const labelWho = useCallback((w: WhoFilter) => (w === 'both' ? 'Both' : nameOf(w)), [nameOf])
-  const tracksOf = (owner: U) => data.tracks.filter((t) => t.userId === owner)
+  const tracksOf = (owner: U) => tracks.filter((t) => t.userId === owner)
 
-  const agendaItems = useMemo(() => {
-    if (!day) return []
-    return buildAgendaItems(day, who, tz, data.tracks, nameOf, labelWho)
-  }, [day, who, tz, data.tracks, labelWho, nameOf])
+  const agendas = useMemo(
+    () => data.days.map((d) => buildAgendaItems(d, who, tz, tracks, nameOf, labelWho)),
+    [data.days, who, tz, tracks, labelWho, nameOf],
+  )
+  const dayIndex = day ? data.days.indexOf(day) : -1
+  const agendaItems = dayIndex >= 0 ? agendas[dayIndex] : []
+  const marks = useMemo(() => agendas.map(dayMarks), [agendas])
+  const slot = who === 'both' ? studySlot(agendaItems, date, today, zoneClock(now, tz).time) : null
+  const recap = useMemo(() => weekRecap(data.days, today), [data.days, today])
+  const glimpses = useMemo(
+    () => ({ samu: goalGlimpse(goals, 'samu', tracks), sansu: goalGlimpse(goals, 'sansu', tracks) }),
+    [goals, tracks],
+  )
 
   async function toggleBlock(b: Block) {
     if (b.date > today || b.userId !== meId) return
@@ -88,26 +95,23 @@ export function WeekPage({ initial, selectedDate, explicitDate = false }: {
   const closeEditor = (token: number) => () => {
     if (editorRef.current === token) setSheet(null)
   }
-  function openBlock(b: Block | null) {
+  function openBlock(b: Block | null, start?: string) {
     setEditBlock(b)
     setSheetDate(date)
+    setPreset(start ? {
+      title: 'Study together',
+      start,
+      end: clockLabel(clockMinutes(start) + 30),
+      note: `Only on your calendar. Invite ${me.partner.nickname} with Say hi on Today, `
+        + 'and you can each start your own Focus timer.',
+    } : null)
     openSheet('block')
   }
-  function openClass(c: Slot | null) {
-    setEditClass(c)
-    openSheet('class')
-  }
-  function openGoal(g: Goal | null) {
-    setEditGoal(g)
-    openSheet('goal')
-  }
-  function openDeadline(d: Deadline | null) {
-    setEditDeadline(d)
-    openSheet('deadline')
-  }
-  function openNote(n: Note | null) {
-    setEditNote(n)
-    openSheet('note')
+  const open = {
+    classes: (c: Slot | null) => { setEditClass(c); openSheet('class') },
+    goal: (g: Goal | null) => { setEditGoal(g); openSheet('goal') },
+    deadline: (d: Deadline | null) => { setEditDeadline(d); openSheet('deadline') },
+    note: (n: Note | null) => { setEditNote(n); openSheet('note') },
   }
 
   // Live copies, looked up after each refresh. Lists are only trusted once they have loaded.
@@ -120,74 +124,65 @@ export function WeekPage({ initial, selectedDate, explicitDate = false }: {
   const noteGone = loaded && editNote !== null && !notes.some((n) => n.id === editNote.id)
   const canEditGoal = !editGoal || editGoal.userId === meId
   const canEditBlock = !editBlock || editBlock.userId === meId
-  const upcomingDeadlines = deadlines
-    .filter((d) => d.date >= today)
-    .sort((a, b) => a.date.localeCompare(b.date) || a.id - b.id)
-  const pastDeadlines = deadlines
-    .filter((d) => d.date < today)
-    .sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id)
+  const goalPaired = editGoal !== null && glimpses[meId]?.goal.id === editGoal.id && allStepsDone(glimpses[partnerId])
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-[1.75rem] leading-[2.125rem] font-semibold text-ink">Week</h1>
-        <p className="mt-1 text-[0.875rem] text-graphite">A shared plan for the week.</p>
+    <div className={GRID}>
+      <div className="flex items-center justify-between gap-4 min-[1180px]:col-span-2">
+        <div className="flex items-center gap-3">
+          <h1 className="text-[1.875rem] leading-[2.25rem] font-[650] text-ink">Week</h1>
+          <FoldedCalendar />
+        </div>
+        <WeekRecap recap={recap} from={from} />
       </div>
 
-      <WeekNav
-        days={data.days}
-        from={from}
-        today={today}
-        date={date}
-        onDate={setDate}
-        who={who}
-        onWho={setWho}
-        labelWho={labelWho}
-      />
-
-      <section className="space-y-2">
-        <div className="flex items-baseline justify-between gap-4">
-          <h2 className="text-[1.25rem] leading-[1.625rem] font-semibold text-ink">{formatLongDate(date)}</h2>
-          <button type="button" className="btn-primary" onClick={() => openBlock(null)}>Add block</button>
-        </div>
-        <DayAgenda
-          items={agendaItems}
-          meId={meId}
+      <div className="space-y-6">
+        <WeekNav
+          days={data.days}
+          from={from}
           today={today}
-          busyBlock={busyBlock}
-          onToggleBlock={(b) => void toggleBlock(b)}
-          onEditBlock={openBlock}
-          onEditClass={openClass}
+          date={date}
+          marks={marks}
+          onDate={setDate}
+          who={who}
+          onWho={setWho}
+          labelWho={labelWho}
         />
-      </section>
 
-      {msg ? <p role="alert" className="error-text">{msg}</p> : null}
+        <section className="space-y-2">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-2">
+            <h2 className="text-[1.25rem] leading-[1.625rem] font-semibold text-ink">{formatLongDate(date)}</h2>
+            <button type="button" className="btn-primary" onClick={() => openBlock(null)}>Add block</button>
+          </div>
+          <DayAgenda
+            items={agendaItems}
+            freeLabel={date === today ? 'Free today' : `Free on ${formatLongDate(date)}`}
+            meId={meId}
+            today={today}
+            busyBlock={busyBlock}
+            onToggleBlock={(b) => void toggleBlock(b)}
+            onEditBlock={openBlock}
+            onEditClass={open.classes}
+          />
+          <StudyTogether time={slot} onPlan={(t) => openBlock(null, t)} />
+        </section>
 
-      <Disclosure title="Classes" count={classes.length} actionLabel="Add class" onAction={() => openClass(null)}>
-        <ClassList classes={classes} labelWho={labelWho} onEdit={openClass} />
-      </Disclosure>
+        {msg ? <p role="alert" className="error-text">{msg}</p> : null}
+      </div>
 
-      <Disclosure
-        title="Deadlines"
-        count={deadlines.length}
-        hint={nextDeadlineLabel(upcomingDeadlines, today)}
-        actionLabel="Add deadline"
-        onAction={() => openDeadline(null)}
-      >
-        <DeadlineList upcoming={upcomingDeadlines} past={pastDeadlines} labelWho={labelWho} onEdit={openDeadline} />
-      </Disclosure>
-
-      <Disclosure title="Goals" count={goals.length} actionLabel="Add goal" onAction={() => openGoal(null)}>
-        {goals.length === 0 ? (
-          <p className="meta">No goals.</p>
-        ) : (
-          <GoalList goals={goals} meId={meId} tracks={data.tracks} nameOf={nameOf} onOpen={openGoal} />
-        )}
-      </Disclosure>
-
-      <Disclosure title="Shared notes" count={notes.length} actionLabel="Add note" onAction={() => openNote(null)}>
-        <NoteList notes={notes} meId={meId} partnerName={data.me.partner.nickname} onOpen={openNote} />
-      </Disclosure>
+      <WeekSidebar
+        me={me}
+        today={today}
+        tracks={tracks}
+        classes={classes}
+        deadlines={deadlines}
+        goals={goals}
+        notes={notes}
+        glimpses={glimpses}
+        labelWho={labelWho}
+        nameOf={nameOf}
+        open={open}
+      />
 
       <BlockSheet
         key={`block-${sheet === 'block'}-${editBlock?.id ?? 'new'}-${editor}`}
@@ -198,6 +193,7 @@ export function WeekPage({ initial, selectedDate, explicitDate = false }: {
         timeZone={tz}
         tracks={tracksOf(editBlock?.userId ?? meId)}
         block={editBlock}
+        preset={preset}
         missing={blockGone}
         readOnly={!canEditBlock}
         onSaved={refresh}
@@ -228,6 +224,7 @@ export function WeekPage({ initial, selectedDate, explicitDate = false }: {
         missing={goalGone}
         tracks={tracksOf(editGoal?.userId ?? meId)}
         readOnly={!canEditGoal}
+        paired={goalPaired}
         onSaved={refresh}
       />
       <NoteSheet
@@ -237,7 +234,7 @@ export function WeekPage({ initial, selectedDate, explicitDate = false }: {
         initial={editNote}
         missing={noteGone}
         meId={meId}
-        partnerName={data.me.partner.nickname}
+        partnerName={me.partner.nickname}
         onSaved={refresh}
       />
     </div>
