@@ -1,3 +1,5 @@
+import { codeforcesJson } from "./codeforces";
+import type { Wait } from "./types";
 import type { Contest, Judge } from "../../types";
 import {
   array,
@@ -75,7 +77,7 @@ export function parseCodeChefContests(value: unknown): Contest[] {
     const title = string(row?.contest_name) ?? string(row?.name);
     const start = epochMs(row?.contest_start_date ?? row?.start_date ?? row?.startTime);
     const duration = finite(row?.contest_duration ?? row?.duration);
-    const durationS = duration === null ? null : duration * (duration < 1000 ? 60 : 1);
+    const durationS = duration === null ? null : duration * 60;
     const contest = makeContest(
       code ? `cc:${code}` : null,
       "codechef",
@@ -117,16 +119,17 @@ async function getJson(url: string, fetcher: JudgeFetcher): Promise<unknown> {
   return responseJson(response, "Contest service");
 }
 
-export async function fetchCodeforcesContests(fetcher: JudgeFetcher = fetch): Promise<Contest[]> {
+export async function fetchCodeforcesContests(
+  fetcher: JudgeFetcher = fetch,
+  wait?: Wait,
+): Promise<Contest[]> {
   return parseCodeforcesContests(
-    await getJson("https://codeforces.com/api/contest.list?gym=false", fetcher),
+    await codeforcesJson("https://codeforces.com/api/contest.list?gym=false", fetcher, wait),
   );
 }
 
 export async function fetchCodeChefContests(fetcher: JudgeFetcher = fetch): Promise<Contest[]> {
-  return parseCodeChefContests(
-    await getJson("https://www.codechef.com/api/list/contests/all", fetcher),
-  );
+  return parseCodeChefContests(await getJson("https://www.codechef.com/api/list/contests/all", fetcher));
 }
 
 export async function fetchLeetCodeContests(fetcher: JudgeFetcher = fetch): Promise<Contest[]> {

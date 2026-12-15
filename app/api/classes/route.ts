@@ -1,27 +1,31 @@
-import { body, requireUser, route } from "@/lib/server/http";
-import { classTimes, oneOf, text, weekday } from "@/lib/server/validate";
-import { createClass, listClasses } from "@/lib/server/repos/classes";
-
-export async function GET() {
+import { body, guardWrites, requireUser, route, json } from "@/lib/server/http";
+import { exactKeys, text, time, weekday, oneOf } from "@/lib/server/validate";
+import { listClasses, createClass } from "@/lib/server/repos/classes";
+export async function GET(request: Request) {
   return route(async () => {
-    await requireUser();
+    await requireUser(request);
     return listClasses();
   });
 }
-
-export async function POST(req: Request) {
+export async function POST(request: Request) {
   return route(async () => {
-    const user = await requireUser();
-    const input = await body(req);
-    const { start, end } = classTimes(input.start, input.end);
-    return createClass(user, {
-      title: text(input.title, "title", 80),
-      weekday: weekday(input.weekday),
-      start,
-      end,
-      location: text(input.location ?? "", "location", 80, false),
-      who: oneOf(input.who, "who", ["samu", "sansu", "both"] as const),
-      note: text(input.note ?? "", "note", 500, false),
+    const u = await requireUser(request);
+    guardWrites(request);
+    const b = await body(request);
+    exactKeys(
+      b,
+      ["weekday", "title", "start", "end", "location", "who", "note"],
+      ["weekday", "title", "start", "end", "location", "who", "note"],
+    );
+    const r = createClass(u, {
+      weekday: weekday(b.weekday),
+      title: text(b.title, "title", 80),
+      start: time(b.start, "start"),
+      end: time(b.end, "end"),
+      location: text(b.location, "location", 80, false),
+      who: oneOf(b.who, "who", ["samu", "sansu", "both"]),
+      note: text(b.note, "note", 500, false),
     });
+    return json(r, 201);
   });
 }

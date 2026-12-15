@@ -1,33 +1,35 @@
-import type { IdParams } from "@/lib/server/validate";
-import { body, HttpError, requireUser, route } from "@/lib/server/http";
-import { idParam, oneOf, text, time, weekday } from "@/lib/server/validate";
-import { deleteClass, updateClass, type ClassPatch } from "@/lib/server/repos/classes";
-
-export async function PATCH(req: Request, { params }: IdParams) {
+import { body, guardWrites, requireUser, route, json } from "@/lib/server/http";
+import { exactKeys, idParam, text, time, weekday, oneOf } from "@/lib/server/validate";
+import { updateClass, deleteClass } from "@/lib/server/repos/classes";
+import { HttpError } from "@/lib/server/http";
+export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }) {
   return route(async () => {
-    await requireUser();
-    const id = idParam((await params).id);
-    const input = await body(req);
-    const patch: ClassPatch = {};
-    if (input.title !== undefined) patch.title = text(input.title, "title", 80);
-    if (input.weekday !== undefined) patch.weekday = weekday(input.weekday);
-    if (input.start !== undefined) patch.start = time(input.start, "start");
-    if (input.end !== undefined) patch.end = time(input.end, "end");
-    if (input.location !== undefined) patch.location = text(input.location, "location", 80, false);
-    if (input.who !== undefined) patch.who = oneOf(input.who, "who", ["samu", "sansu", "both"] as const);
-    if (input.note !== undefined) patch.note = text(input.note, "note", 500, false);
-    // Checked inside the write transaction, so two people editing one class cannot slip past it.
-    const slot = updateClass(id, patch);
-    if (slot === "times") throw new HttpError(400, "A class has to end after it starts.");
-    if (!slot) throw new HttpError(404, "not found");
-    return slot;
+    await requireUser(request);
+    guardWrites(request);
+    const { id } = await params;
+    const b = await body(request);
+    exactKeys(b, ["weekday", "title", "start", "end", "location", "who", "note"]);
+    const p: Parameters<typeof updateClass>[1] = {};
+    if (b.weekday !== undefined) p.weekday = weekday(b.weekday);
+    if (b.title !== undefined) p.title = text(b.title, "title", 80);
+    if (b.start !== undefined) p.start = time(b.start, "start");
+    if (b.end !== undefined) p.end = time(b.end, "end");
+    if (b.location !== undefined) p.location = text(b.location, "location", 80, false);
+    if (b.who !== undefined)
+      p.who = oneOf<"samu" | "sansu" | "both">(b.who, "who", ["samu", "sansu", "both"]);
+    if (b.note !== undefined) p.note = text(b.note, "note", 500, false);
+    if (!Object.keys(p).length) throw new Error("invalid");
+    const r = updateClass(idParam(id), p);
+    if (!r) throw new HttpError(404, "missing");
+    return r;
   });
 }
-
-export async function DELETE(_req: Request, { params }: IdParams) {
+export async function DELETE(request: Request, { params }: { params: Promise<{ id: string }> }) {
   return route(async () => {
-    await requireUser();
-    if (!deleteClass(idParam((await params).id))) throw new HttpError(404, "not found");
-    return { ok: true };
+    await requireUser(request);
+    guardWrites(request);
+    const { id } = await params;
+    if (!deleteClass(idParam(id))) throw new HttpError(404, "missing");
+    return json({ ok: true });
   });
 }

@@ -1,14 +1,15 @@
-import { cookies } from "next/headers";
-import { clearCookieHeader, revokeToken } from "@/lib/server/auth";
-import { COOKIE_NAME } from "@/lib/server/config";
-import { route } from "@/lib/server/http";
-export async function POST() {
+import { body, guardWrites, json, route, requireUser } from "@/lib/server/http";
+import { exactKeys } from "@/lib/server/validate";
+import { revokeToken, clearCookieHeader, tokenFromCookie } from "@/lib/server/auth";
+export async function POST(request: Request) {
   return route(async () => {
-    const jar = await cookies();
-    revokeToken(jar.get(COOKIE_NAME)?.value);
-    return Response.json(
-      { ok: true },
-      { headers: { "set-cookie": clearCookieHeader() } },
-    );
+    await requireUser(request);
+    guardWrites(request);
+    const b = await body(request);
+    exactKeys(b, []);
+    revokeToken(tokenFromCookie(request.headers.get("cookie")));
+    const r = json({ ok: true });
+    r.headers.set("Set-Cookie", clearCookieHeader());
+    return r;
   });
 }

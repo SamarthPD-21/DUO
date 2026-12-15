@@ -2,17 +2,20 @@
   "name": "duo",
   "version": "0.1.0",
   "private": true,
+  "type": "module",
   "scripts": {
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "setup": "node scripts/setup.mjs",
+    "setup": "node --import ./scripts/ts-resolver.mjs scripts/setup.mjs",
     "reset-password": "node scripts/reset-password.mjs",
     "unlock": "node scripts/unlock.mjs",
     "backup": "node scripts/backup.mjs",
+    "import-v6": "node --import ./scripts/ts-resolver.mjs scripts/import-v6.mjs",
+    "sync": "node --import ./scripts/ts-resolver.mjs scripts/sync.mjs",
     "check-dsa": "node --import ./scripts/ts-resolver.mjs scripts/check-dsa.ts",
-    "test": "node --import ./scripts/ts-resolver.mjs --test tests/unit/",
+    "test": "node scripts/test.mjs",
     "test:e2e": "playwright test"
   },
   "dependencies": {

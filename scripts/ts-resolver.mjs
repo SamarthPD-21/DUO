@@ -14,10 +14,7 @@ registerHooks({
       const path = extname(aliased) ? aliased : `${aliased}.ts`;
       if (existsSync(path)) return nextResolve(path, context);
     }
-    if (
-      (specifier.startsWith("./") || specifier.startsWith("../")) &&
-      !extname(specifier)
-    ) {
+    if ((specifier.startsWith("./") || specifier.startsWith("../")) && !extname(specifier)) {
       const candidate = `${
         context.parentURL?.startsWith("file:")
           ? new URL(specifier, context.parentURL).pathname

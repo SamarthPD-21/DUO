@@ -1,84 +1,57 @@
-import { all, getDb, one, run, tx } from "../db";
-import type { DeadlineRow } from "../db/rows";
-import { toDeadline } from "./mappers";
-import { buildSet } from "./shared";
-
-export function listDeadlines(today?: string) {
-  const rows = all<DeadlineRow>(
+import { getDb, one, all, run } from "../db";
+import type { Deadline, DeadlineIn } from "../../types";
+export function listDeadlines(): Deadline[] {
+  return all<Deadline>(
     getDb(),
-    "SELECT * FROM deadlines ORDER BY date,id",
+    "SELECT id,title,date,who,note,is_estimate AS isEstimate FROM deadlines ORDER BY date,id",
+  ).map((r) => ({ ...r, isEstimate: Boolean(r.isEstimate) }));
+}
+export function getDeadline(id: number): Deadline | null {
+  const r = one<{
+    id: number;
+    title: string;
+    date: string;
+    who: "samu" | "sansu" | "both";
+    note: string;
+    isEstimate: number;
+  }>(getDb(), "SELECT id,title,date,who,note,is_estimate AS isEstimate FROM deadlines WHERE id=?", id);
+  return r ? { ...r, isEstimate: r.isEstimate === 1 } : null;
+}
+export function createDeadline(input: DeadlineIn): Deadline {
+  const r = run(
+    getDb(),
+    "INSERT INTO deadlines(title,date,who,note,is_estimate) VALUES(?,?,?,?,?)",
+    input.title,
+    input.date,
+    input.who,
+    input.note,
+    input.isEstimate ? 1 : 0,
   );
-  return rows.map((row) => toDeadline(row, today));
+  return getDeadline(Number(r.lastInsertRowid))!;
 }
-
-export function getDeadline(id: number) {
-  const row = one<DeadlineRow>(getDb(), "SELECT * FROM deadlines WHERE id=?", id);
-  return row ? toDeadline(row) : null;
-}
-
-export function createDeadline(input: {
-  title: string;
-  date: string;
-  who: DeadlineRow["who"];
-  note: string;
-  isEstimate: boolean;
-}) {
-  const db = getDb();
-  return tx(db, () => {
-    const result = run(
-      db,
-      `INSERT INTO deadlines(title,date,who,note,is_estimate)
-       VALUES(?,?,?,?,?)`,
-      input.title,
-      input.date,
-      input.who,
-      input.note,
-      input.isEstimate ? 1 : 0,
-    );
-    return getDeadline(Number(result.lastInsertRowid));
-  });
-}
-
-export interface DeadlinePatch {
-  title?: string;
-  date?: string;
-  who?: DeadlineRow["who"];
-  note?: string;
-  isEstimate?: boolean;
-}
-
-export function updateDeadline(id: number, patch: DeadlinePatch) {
-  const set = buildSet(
-    {
-      title: patch.title,
-      date: patch.date,
-      who: patch.who,
-      note: patch.note,
-      isEstimate: patch.isEstimate === undefined
-        ? undefined
-        : patch.isEstimate
-          ? 1
-          : 0,
-    },
-    {
-      title: "title",
-      date: "date",
-      who: "who",
-      note: "note",
-      isEstimate: "is_estimate",
-    },
-  );
-  if (set.assignments) {
-    run(
-      getDb(),
-      `UPDATE deadlines SET ${set.assignments} WHERE id=?`,
-      ...set.values,
-      id,
-    );
+export function updateDeadline(id: number, patch: Partial<DeadlineIn>): Deadline | null {
+  if (!getDeadline(id)) return null;
+  const entries: string[] = [];
+  const vals: (string | number | null)[] = [];
+  for (const [column, key] of [
+    ["title", "title"],
+    ["date", "date"],
+    ["who", "who"],
+    ["note", "note"],
+    ["is_estimate", "isEstimate"],
+  ] as const) {
+    if (patch[key] !== undefined) {
+      entries.push(`${column}=?`);
+      vals.push(key === "isEstimate" ? (patch[key] ? 1 : 0) : (patch[key] ?? null));
+    }
   }
+  if (!entries.length) return getDeadline(id);
+  vals.push(id);
+  run(getDb(), `UPDATE deadlines SET ${entries.join(",")} WHERE id=?`, ...vals);
   return getDeadline(id);
 }
-
 export function deleteDeadline(id: number): boolean {
-  return run(getDb(), "DELETE FROM deadlines WHERE id=?", id).changes > 0;
+  if (!getDeadline(id)) return false;
+  run(getDb(), "DELETE FROM deadlines WHERE id=?", id);
+  return true;
 }

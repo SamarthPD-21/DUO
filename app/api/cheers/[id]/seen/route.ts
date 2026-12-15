@@ -1,11 +1,15 @@
-import type { IdParams } from "@/lib/server/validate";
-import { HttpError, requireUser, route } from "@/lib/server/http";
-import { idParam } from "@/lib/server/validate";
+import { body, guardWrites, requireUser, route, json } from "@/lib/server/http";
+import { exactKeys, idParam } from "@/lib/server/validate";
 import { markCheerSeen } from "@/lib/server/repos/cheers";
-export async function POST(_r: Request, { params }: IdParams) {
+import { HttpError } from "@/lib/server/http";
+export async function PUT(request: Request, { params }: { params: Promise<{ id: string }> }) {
   return route(async () => {
-    const u = await requireUser(), id = idParam((await params).id);
-    if (!markCheerSeen(u, id)) throw new HttpError(404, "not found");
-    return { ok: true };
+    const u = await requireUser(request);
+    guardWrites(request);
+    const b = await body(request);
+    exactKeys(b, []);
+    const { id } = await params;
+    if (!markCheerSeen(u, idParam(id))) throw new HttpError(404, "missing");
+    return json({ ok: true });
   });
 }

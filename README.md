@@ -1,15 +1,12 @@
-# DUO — Samu + Sansu vs The World
+# DUO — A day for two
 
-A private daily planner for two: Samarth (Samu) and Sanskriti (Sansu), built phone first.
-Set a mission for the day, break it into goals, tick off tasks and watch your wall of bricks fill up.
-Run focus sessions, check in each evening, keep your timetables and notes in one shared space,
-and grow one team score. Not a competition between you — the two of you against the world.
+A private daily planner for Samarth (Samu) and Sanskriti (Sansu).
 
 ## First run
 
 ```bash
 npm install
-npm run setup      # asks for Samu's password, then Sansu's (hidden input, stored as scrypt hashes in data/auth.json)
+npm run setup      # asks for both passwords and stores credentials in planner.db
 npm run build
 npm start          # http://localhost:3000
 ```
@@ -30,6 +27,8 @@ only. Running `npm run setup` again resets both and signs everyone out.
 | Command | What it does |
 |---|---|
 | `npm run setup` | Set both passwords (first run) |
+| `npm run import-v6` | Import `duo.db` into `planner.db` with a backup |
+| `npm run sync` | Refresh judge data and contest feeds for both people |
 | `npm run reset-password samu` | Forgot a password: set a new one for one person (`samu` or `sansu`) |
 | `npm run unlock` | Clear the lockout |
 | `npm run backup` | Copy the database to `data/backups/` (safe while the app is running) |
@@ -42,11 +41,9 @@ only. Running `npm run setup` again resets both and signs everyone out.
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `DUO_MAX_ATTEMPTS` | `1` | Wrong passwords allowed before the lock |
 | `DUO_LOCK_MINUTES` | `15` | Lock duration |
 | `DUO_TZ` | `Asia/Kolkata` | Timezone that decides "today" |
 | `DUO_DATA_DIR` | `./data` | SQLite database, backups and password hashes |
-| `DUO_TRUST_PROXY` | unset | Set to `1` only behind a reverse proxy that overwrites `X-Forwarded-For`; the lock then applies per IP instead of site-wide |
 | `DUO_SAMU_PASSWORD` / `DUO_SANSU_PASSWORD` | unset | Alternative to `npm run setup` (e.g. on a host) |
 
 ## What's inside

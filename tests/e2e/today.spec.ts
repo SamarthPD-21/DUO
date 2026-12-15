@@ -1,63 +1,63 @@
-import { test, expect, todayInAppTz, uniqueTitle } from "./fixtures";
-import { TodayPage } from "./pages/TodayPage";
-import type { FocusInput } from "../../lib/types";
+import { test, expect, uniqueTitle } from './fixtures'
 
-test.describe("Today", () => {
-  test("adding and completing a task lays a brick on my wall", async ({ samuPage }) => {
-    const today = new TodayPage(samuPage);
-    await today.goto();
-    const before = await today.mine();
+test('today flow: carry-over, add/edit/delete, intention, partner message, check-in, focus save', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
 
-    const title = uniqueTitle("Write Kaggle EDA");
-    await today.addTaskTitled(title);
-    await expect.poll(() => today.mine()).toEqual({ done: before.done, total: before.total + 1 });
+  // Intention
+  const mission = uniqueTitle('Mission')
+  await page.getByRole('textbox', { name: 'Intention' }).fill(mission)
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(page.getByText(mission)).toBeVisible()
 
-    await today.task(title).click();
-    await expect(today.task(title)).toBeChecked();
-    await expect.poll(() => today.mine()).toEqual({ done: before.done + 1, total: before.total + 1 });
-  });
+  // Add task
+  const title = uniqueTitle('Task')
+  await page.getByLabel('Add a task').fill(title)
+  await page.getByRole('button', { name: 'Add', exact: true }).click()
+  const task = page.getByRole('checkbox', { name: `Mark ${title} as done` })
+  await expect(task).toBeVisible()
 
-  test("a finished focus session is logged once, to the day it was started", async ({ samuPage }) => {
-    await samuPage.clock.install();
-    const today = new TodayPage(samuPage);
-    await today.goto();
+  // Edit task
+  await page.getByRole('button', { name: title, exact: false }).first().click()
+  await page.getByLabel('Title').fill(`${title} edited`)
+  await page.getByRole('button', { name: 'Save changes' }).click()
+  await expect(page.getByRole('checkbox', { name: `Mark ${title} edited as done` })).toBeVisible()
 
-    const logged: FocusInput[] = [];
-    samuPage.on("request", (request) => {
-      if (request.url().endsWith("/api/focus") && request.method() === "POST") {
-        logged.push(request.postDataJSON() as FocusInput);
-      }
-    });
+  // Partner message
+  await page.getByRole('button', { name: /Sansu/ }).click()
+  await page.getByLabel('Say hi').fill('Keep going.')
+  await page.getByRole('button', { name: 'Send' }).click()
+  await expect(page.getByText('Keep going.')).toBeVisible()
+  await page.getByRole('dialog').getByLabel('Close').click()
 
-    await today.openPane("Focus");
-    await samuPage.getByRole("button", { name: /^25/ }).click();
-    await today.focusStart.click();
-    const saved = samuPage.waitForResponse((r) => r.url().endsWith("/api/focus") && r.request().method() === "POST");
-    await samuPage.clock.fastForward("25:30");
-    expect((await saved).status()).toBe(200);
+  // Check-in
+  await page.getByRole('main').getByRole('button', { name: 'Check in', exact: true }).click()
+  await page.getByLabel('Energy (1-5)').fill('4')
+  await page.getByLabel('Mood (1-5)').fill('4')
+  await page.getByLabel('Study hours').fill('2')
+  await page.getByRole('button', { name: 'Save check-in' }).click()
+  await page.getByRole('main').getByRole('button', { name: 'View check-in', exact: true }).click()
+  await expect(page.getByLabel('Energy (1-5)')).toHaveValue('4')
+  await expect(page.getByLabel('Mood (1-5)')).toHaveValue('4')
+  await page.getByRole('dialog').getByLabel('Close').click()
 
-    expect(logged).toHaveLength(1);
-    expect(logged[0]).toMatchObject({ date: todayInAppTz(), minutes: 25 });
-    await expect(today.focusStart).toBeVisible();
-  });
+  // Focus manual save
+  await page.getByRole('button', { name: 'Focus', exact: true }).click()
+  const focusDialog = page.getByRole('dialog', { name: 'Focus' })
+  await focusDialog.getByText('Log manually').click()
+  await focusDialog.locator('#manual-min').fill('25')
+  await focusDialog.getByLabel('Note (optional)').fill('Deep work')
+  await focusDialog.getByRole('button', { name: 'Save manual focus' }).click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Focus', exact: true }).click()
+  const focusDialog2 = page.getByRole('dialog', { name: 'Focus' })
+  await focusDialog2.getByText('Saved sessions').click()
+  await expect(focusDialog2.getByText(/25 min/)).toBeVisible()
+  await focusDialog2.getByLabel('Close').click()
 
-  test("the evening check-in is saved and comes back after a reload", async ({ sansuPage }) => {
-    const today = new TodayPage(sansuPage);
-    await today.goto();
-
-    await today.openPane("Evening");
-    const wins = uniqueTitle("Finished the DBMS assignment");
-    const more = sansuPage.getByRole("button", { name: "More", exact: true });
-    await more.click();
-    await sansuPage.getByLabel("Focused hours").fill("5.5");
-    await sansuPage.getByLabel("Wins today").fill(wins);
-    const saved = sansuPage.waitForResponse((r) => r.url().includes("/api/checkins/") && r.request().method() === "PUT");
-    await today.checkinSave.click();
-    expect((await saved).status()).toBe(200);
-
-    await sansuPage.reload();
-    await today.openPane("Evening");
-    await expect(sansuPage.getByLabel("Wins today")).toHaveValue(wins);
-    await expect(sansuPage.getByLabel("Focused hours")).toHaveValue("5.5");
-  });
-});
+  // Delete task
+  await page.getByRole('button', { name: `${title} edited`, exact: false }).first().click()
+  await page.getByRole('button', { name: 'Delete', exact: true }).click()
+  await page.getByRole('button', { name: 'Delete task' }).click()
+  await expect(page.getByRole('checkbox', { name: `Mark ${title} edited as done` })).toHaveCount(0)
+})

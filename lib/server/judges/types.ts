@@ -24,7 +24,7 @@ export interface JudgeSnapshot {
 export type JudgeFetcher = (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
 export type Wait = (milliseconds: number) => Promise<void>;
 
-const MAX_RESPONSE_BYTES = 2 * 1024 * 1024;
+const MAX_RESPONSE_BYTES = 4 * 1024 * 1024;
 
 export function record(value: unknown): Record<string, unknown> | null {
   if (typeof value !== "object" || value === null || Array.isArray(value)) return null;
@@ -62,7 +62,7 @@ export async function responseText(response: Response, label: string): Promise<s
   const contentLength = Number(response.headers.get("content-length"));
   if (Number.isFinite(contentLength) && contentLength > MAX_RESPONSE_BYTES) {
     await response.body?.cancel();
-    throw new Error(`${label} response exceeded 2 MB`);
+    throw new Error(`${label} response exceeded 4 MB`);
   }
   if (!response.body) return "";
 
@@ -76,7 +76,7 @@ export async function responseText(response: Response, label: string): Promise<s
       total += value.byteLength;
       if (total > MAX_RESPONSE_BYTES) {
         await reader.cancel();
-        throw new Error(`${label} response exceeded 2 MB`);
+        throw new Error(`${label} response exceeded 4 MB`);
       }
       chunks.push(value);
     }

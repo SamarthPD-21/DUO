@@ -1,10 +1,4 @@
-import {
-  array,
-  finite,
-  record,
-  requireRecord,
-  string,
-} from "./types";
+import { array, finite, record, requireRecord, string } from "./types";
 
 export interface CodeforcesActivity {
   submissions: number;
@@ -68,11 +62,7 @@ export function parseCodeforcesActivity(
   return { submissions, accepted: acceptedProblems.size };
 }
 
-export function parseLeetCodeActivity(
-  value: unknown,
-  date: string,
-  timeZone: string,
-): LeetCodeActivity {
+export function parseLeetCodeActivity(value: unknown, date: string, timeZone: string): LeetCodeActivity {
   const response = requireRecord(value, "LeetCode");
   if (array(response.errors).length > 0) {
     throw new Error("LeetCode GraphQL returned errors");

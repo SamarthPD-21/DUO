@@ -1,11 +1,13 @@
 import { test as base, type APIRequestContext, type Page } from "@playwright/test";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import type { UserId } from "../../lib/types";
 
 export const PEOPLE: readonly UserId[] = ["samu", "sansu"];
+const dir = path.dirname(fileURLToPath(import.meta.url));
 
 export function storageStateFor(person: UserId): string {
-  return path.join(__dirname, ".auth", `${person}.json`);
+  return path.join(dir, ".auth", `${person}.json`);
 }
 
 /** Today's date in the app's timezone, the same way the server computes it. */

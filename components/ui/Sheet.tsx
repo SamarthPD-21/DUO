@@ -1,132 +1,48 @@
-"use client";
+'use client'
 
-import { animate, motion, useDragControls, useMotionValue, useReducedMotion } from "motion/react";
-import type { ReactNode } from "react";
-import { useEffect, useId, useRef, useState } from "react";
-import { motionTokens, springs } from "@/lib/client/motion";
-import { XIcon } from "@/components/icons";
-import { ConfirmDialog } from "./ConfirmDialog";
+import { useEffect, useId, useRef } from 'react'
 
-const FIRST_FIELD = "[data-autofocus], input:not([type=hidden]):not([readonly]), textarea, select";
-
-/**
- * A modal that rises from the bottom on phones (drag down to close) and sits centred on wider screens.
- * Built on <dialog>, so focus trapping, Escape and the backdrop come from the browser.
- * Opening focuses the first field. With `dirty`, closing asks before discarding the edits.
- */
-export function Sheet({
-  open,
-  title,
-  onClose,
-  dirty = false,
-  children,
-}: {
-  open: boolean;
-  title: string;
-  onClose: () => void;
-  dirty?: boolean;
-  children: ReactNode;
-}) {
-  const [confirming, setConfirming] = useState(false);
-  const dialogRef = useRef<HTMLDialogElement>(null);
-  const returnFocus = useRef<HTMLElement | null>(null);
-  const titleId = useId();
-  const y = useMotionValue(0);
-  const drag = useDragControls();
-  const reduce = useReducedMotion();
+export function Sheet({ open, title, onClose, children }: { open: boolean; title: string; onClose: () => void; children: React.ReactNode }) {
+  const ref = useRef<HTMLDialogElement>(null)
+  const titleId = useId()
+  const returnFocus = useRef<HTMLElement | null>(null)
 
   useEffect(() => {
-    const dialog = dialogRef.current;
-    if (!dialog) return;
+    const dialog = ref.current
+    if (!dialog) return
     if (open && !dialog.open) {
-      returnFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-      y.set(0);
-      dialog.showModal();
-      dialog.querySelector<HTMLElement>(FIRST_FIELD)?.focus();
+      returnFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
+      dialog.showModal()
+      const first = dialog.querySelector<HTMLElement>('input:not([type=hidden]), textarea, select, button')
+      first?.focus()
     } else if (!open && dialog.open) {
-      dialog.close();
-      if (returnFocus.current?.isConnected) returnFocus.current.focus();
-      returnFocus.current = null;
+      dialog.close()
+      if (returnFocus.current?.isConnected) returnFocus.current.focus()
     }
-  }, [open, y]);
+  }, [open])
 
-  function dismiss(force = false) {
-    if (dirty && !force) {
-      y.set(0);
-      setConfirming(true);
-      return;
-    }
-    if (reduce) {
-      onClose();
-      return;
-    }
-    void animate(y, 600, { duration: motionTokens.duration.fast, ease: motionTokens.easing.sharp }).then(onClose);
-  }
+  useEffect(() => {
+    const dialog = ref.current
+    if (!dialog) return
+    const onCancel = (e: Event) => { e.preventDefault(); onClose() }
+    dialog.addEventListener('cancel', onCancel)
+    return () => dialog.removeEventListener('cancel', onCancel)
+  }, [onClose])
 
   return (
-    <dialog
-      ref={dialogRef}
-      aria-labelledby={titleId}
-      className="fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none bg-transparent p-0 text-chalk backdrop:bg-ink-950/70 sm:m-auto sm:h-fit sm:max-h-[85dvh] sm:max-w-lg"
-      onCancel={(event) => {
-        event.preventDefault();
-        dismiss();
-      }}
-      onClose={() => {
-        // The browser can close the dialog itself (e.g. a repeated Escape); keep state in step.
-        if (open) onClose();
-      }}
-      onClick={(event) => {
-        if (event.target === dialogRef.current) dismiss();
-      }}
-    >
+    <dialog ref={ref} aria-labelledby={titleId} className="m-0 h-dvh max-h-dvh w-full max-w-full bg-transparent p-0 backdrop:bg-[#232C28]/28 sm:m-auto sm:h-auto sm:max-h-[90dvh] sm:max-w-[680px]"
+      onClick={(e) => { if (e.target === ref.current) onClose() }}>
       {open ? (
-        <div className="pointer-events-none flex h-full items-end sm:items-center">
-          <motion.div
-            className="pointer-events-auto w-full rounded-t-[1.75rem] border border-b-0 border-line bg-ink-850 pb-[calc(var(--safe-bottom)+1rem)] sm:rounded-[1.5rem] sm:border-b sm:pb-0"
-            style={{ y }}
-            initial={reduce ? { opacity: 0 } : { y: "100%" }}
-            animate={reduce ? { opacity: 1 } : { y: 0 }}
-            transition={reduce ? { duration: motionTokens.duration.fast } : springs.sheet}
-            drag={reduce ? false : "y"}
-            dragListener={false}
-            dragControls={drag}
-            dragConstraints={{ top: 0, bottom: 0 }}
-            dragElastic={{ top: 0, bottom: 0.6 }}
-            onDragEnd={(_, info) => {
-              if (info.offset.y > 110 || info.velocity.y > 600) dismiss();
-              else void animate(y, 0, springs.sheet);
-            }}
-          >
-            <div
-              className="flex cursor-grab touch-none justify-center pt-3 pb-1 active:cursor-grabbing sm:hidden"
-              onPointerDown={(event) => drag.start(event)}
-              aria-hidden="true"
-            >
-              <span className="h-1.5 w-10 rounded-full bg-line-strong" />
+        <div className="flex min-h-full items-end sm:items-center">
+          <div className="w-full rounded-t-[16px] border border-rule bg-paper pb-[calc(env(safe-area-inset-bottom)+1rem)] sm:rounded-[16px] sm:pb-0">
+            <div className="flex items-center justify-between gap-3 border-b border-rule px-4 py-3 sm:px-6">
+              <h2 id={titleId} className="text-[1.25rem] leading-[1.625rem] font-semibold text-ink">{title}</h2>
+              <button type="button" className="btn-ghost min-w-[44px] px-2" aria-label="Close" onClick={onClose}>Close</button>
             </div>
-            <div className="flex items-center justify-between gap-3 px-5 pt-2 sm:px-6 sm:pt-5">
-              <h2 id={titleId} className="font-display text-lg font-semibold">{title}</h2>
-              <button type="button" className="btn-icon -mr-2" aria-label="Close" onClick={() => dismiss()}>
-                <XIcon size={18} />
-              </button>
-            </div>
-            <div className="max-h-[75dvh] overflow-y-auto px-5 pt-3 pb-4 sm:px-6 sm:pb-6">{children}</div>
-          </motion.div>
+            <div className="max-h-[calc(90dvh-8rem)] overflow-y-auto px-4 py-4 sm:px-6">{children}</div>
+          </div>
         </div>
       ) : null}
-      <ConfirmDialog
-        open={confirming}
-        title="Discard your changes?"
-        description="What you typed here has not been saved."
-        confirmLabel="Discard"
-        cancelLabel="Keep editing"
-        onConfirm={() => {
-          setConfirming(false);
-          dismiss(true);
-        }}
-        onCancel={() => setConfirming(false)}
-      />
     </dialog>
-  );
+  )
 }

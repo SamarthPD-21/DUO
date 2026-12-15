@@ -1,23 +1,25 @@
-import type { TimeBlockInput } from "@/lib/types";
-import { body, HttpError, requireUser, route } from "@/lib/server/http";
+import { body, guardWrites, requireUser, route, json } from "@/lib/server/http";
+import { exactKeys, date, text, time, nullableId, oneOf } from "@/lib/server/validate";
 import { createBlock } from "@/lib/server/repos/blocks";
-import { classTimes, date, nullableId, oneOf, text } from "@/lib/server/validate";
-
-export async function POST(req: Request) {
+export async function POST(request: Request) {
   return route(async () => {
-    const user = await requireUser();
-    const input = await body(req);
-    const { start, end } = classTimes(input.start, input.end);
-    const blockInput: TimeBlockInput = {
-      date: date(input.date),
-      start,
-      end,
-      title: text(input.title, "title", 80),
-      trackId: nullableId(input.trackId, "trackId"),
-      kind: oneOf(input.kind, "kind", ["focus", "dsa", "class", "other"] as const),
-    };
-    const block = createBlock(user, blockInput);
-    if (!block) throw new HttpError(404, "not found");
-    return block;
+    const u = await requireUser(request);
+    guardWrites(request);
+    const b = await body(request);
+    exactKeys(
+      b,
+      ["date", "start", "end", "title", "trackId", "kind"],
+      ["date", "start", "end", "title", "trackId", "kind"],
+    );
+    const r = createBlock(u, {
+      date: date(b.date),
+      start: time(b.start, "start"),
+      end: time(b.end, "end"),
+      title: text(b.title, "title", 80),
+      trackId: nullableId(b.trackId, "trackId"),
+      kind: oneOf(b.kind, "kind", ["focus", "dsa", "class", "other"]),
+    });
+    if (!r) throw new Error("missing");
+    return json(r, 201);
   });
 }

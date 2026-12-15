@@ -1,18 +1,18 @@
-import { body, requireUser, route } from "@/lib/server/http";
-import { text } from "@/lib/server/validate";
-import { partnerOf } from "@/lib/server/people";
-import { createCheer, listCheers } from "@/lib/server/repos/cheers";
-export async function GET() {
+import { body, guardWrites, requireUser, route, json } from "@/lib/server/http";
+import { cursor, exactKeys, text } from "@/lib/server/validate";
+import { listCheers, createCheer } from "@/lib/server/repos/cheers";
+export async function GET(request: Request) {
   return route(async () => {
-    const u = await requireUser();
-    return listCheers(u);
+    const u = await requireUser(request, true);
+    return listCheers(u, cursor(request));
   });
 }
-export async function POST(req: Request) {
+export async function POST(request: Request) {
   return route(async () => {
-    const u = await requireUser(), b = await body(req);
-    const cheer = createCheer(u, partnerOf(u), text(b.message, "message", 280));
-    if (!cheer) throw new Error("Inserted cheer could not be loaded");
-    return cheer;
+    const u = await requireUser(request);
+    guardWrites(request);
+    const b = await body(request);
+    exactKeys(b, ["message"], ["message"]);
+    return json(createCheer(u, text(b.message, "message", 280)), 201);
   });
 }

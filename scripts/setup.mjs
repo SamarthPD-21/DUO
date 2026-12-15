@@ -1,32 +1,24 @@
-import { chmod } from "node:fs/promises";
-import { DatabaseSync as SqliteDatabase } from "node:sqlite";
-import { DB_PATH } from "../lib/server/config.mjs";
-import { authFilePath, MIN_PASSWORD_LENGTH, savePasswords } from "../lib/server/password-file.mjs";
-import { revokeSessions } from "../lib/server/session-utils.mjs";
+import { existsSync } from "node:fs";
+import { DB_PATH, LEGACY_DB_PATH, DATA_DIR } from "../lib/server/config.mjs";
+import { createFreshDatabase } from "../lib/server/db/open.ts";
+import { existing, snapshot, credential, replace } from "./admin.mjs";
 import { ask } from "./password-prompt.mjs";
-
+const confirmed =
+  process.argv[2] === "--replace-credentials" || process.env.DUO_CONFIRM_REPLACE_CREDENTIALS === "YES";
+const present = existsSync(DB_PATH);
+if (present && !confirmed) throw new Error("Use --replace-credentials to confirm replacement");
+if (!present && (existsSync(LEGACY_DB_PATH) || existsSync(DATA_DIR + "/auth.json")))
+  throw new Error("Legacy data found, import first");
+const db = present ? existing() : null;
 try {
-  process.umask(0o077);
-  const samu = process.env.DUO_SAMU_PASSWORD || await ask("Samu");
-  const sansu = process.env.DUO_SANSU_PASSWORD || await ask("Sansu");
-  if (samu.length < MIN_PASSWORD_LENGTH || sansu.length < MIN_PASSWORD_LENGTH) {
-    throw new Error(`Passwords must be at least ${MIN_PASSWORD_LENGTH} characters.`);
-  }
-  if (samu === sansu) throw new Error("Samu and Sansu passwords must differ.");
-  await savePasswords({ samu, sansu });
-  try {
-    const database = new SqliteDatabase(DB_PATH);
-    database.exec("PRAGMA busy_timeout=5000");
-    revokeSessions(database);
-    database.close();
-  } catch (error) {
-    if (!(error instanceof Error) || !error.message.includes("no such table: sessions")) throw error;
-  }
-  try { await chmod(DB_PATH, 0o600); } catch (error) {
-    if (!(error instanceof Error) || !("code" in error) || error.code !== "ENOENT") throw error;
-  }
-  console.log(`Saved credentials to ${authFilePath()}; existing sessions were revoked.`);
-} catch (error) {
-  console.error(error instanceof Error ? error.message : "Setup failed");
-  process.exitCode = 1;
+  const before = db ? snapshot(db) : null;
+  const a = process.env.DUO_SAMU_PASSWORD ?? (await ask("Samu"));
+  const b = process.env.DUO_SANSU_PASSWORD ?? (await ask("Sansu"));
+  if (a === b) throw new Error("Passwords must be distinct");
+  const records = { samu: await credential(a), sansu: await credential(b) };
+  if (db) replace(db, before, records);
+  else createFreshDatabase(DB_PATH, records).close();
+  console.log("Setup complete");
+} finally {
+  db?.close();
 }

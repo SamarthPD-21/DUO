@@ -1,36 +1,33 @@
-import type { IdParams } from "@/lib/server/validate";
-import { body, HttpError, requireUser, route } from "@/lib/server/http";
-import { boolean, date, idParam, oneOf, text } from "@/lib/server/validate";
-import { deleteDeadline, updateDeadline, type DeadlinePatch } from "@/lib/server/repos/deadlines";
-export async function PATCH(req: Request, { params }: IdParams) {
+import { body, guardWrites, requireUser, route, json } from "@/lib/server/http";
+import { exactKeys, idParam, text, date, oneOf, boolean } from "@/lib/server/validate";
+import { updateDeadline, deleteDeadline } from "@/lib/server/repos/deadlines";
+import { HttpError } from "@/lib/server/http";
+export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }) {
   return route(async () => {
-    await requireUser();
-    const id = idParam((await params).id), b = await body(req);
-    const patch: DeadlinePatch = {};
-    if (b.title !== undefined) {
-      patch.title = text(b.title, "title", 200);
-    }
-    if (b.date !== undefined) {
-      patch.date = date(b.date);
-    }
-    if (b.who !== undefined) {
-      patch.who = oneOf(b.who, "who", ["samu", "sansu", "both"] as const);
-    }
-    if (b.note !== undefined) {
-      patch.note = text(b.note, "note", 2000, false);
-    }
-    if (b.isEstimate !== undefined) {
-      patch.isEstimate = boolean(b.isEstimate, "isEstimate");
-    }
-    const deadline = updateDeadline(id, patch);
-    if (!deadline) throw new HttpError(404, "not found");
-    return deadline;
+    await requireUser(request);
+    guardWrites(request);
+    const { id } = await params;
+    const b = await body(request);
+    exactKeys(b, ["title", "date", "who", "note", "isEstimate"]);
+    const p: Parameters<typeof updateDeadline>[1] = {};
+    if (b.title !== undefined) p.title = text(b.title, "title", 200);
+    if (b.date !== undefined) p.date = date(b.date);
+    if (b.who !== undefined)
+      p.who = oneOf<"samu" | "sansu" | "both">(b.who, "who", ["samu", "sansu", "both"]);
+    if (b.note !== undefined) p.note = text(b.note, "note", 2000, false);
+    if (b.isEstimate !== undefined) p.isEstimate = boolean(b.isEstimate, "isEstimate");
+    if (!Object.keys(p).length) throw new Error("invalid");
+    const r = updateDeadline(idParam(id), p);
+    if (!r) throw new HttpError(404, "missing");
+    return r;
   });
 }
-export async function DELETE(_r: Request, { params }: IdParams) {
+export async function DELETE(request: Request, { params }: { params: Promise<{ id: string }> }) {
   return route(async () => {
-    await requireUser();
-    if (!deleteDeadline(idParam((await params).id))) throw new HttpError(404, "not found");
-    return { ok: true };
+    await requireUser(request);
+    guardWrites(request);
+    const { id } = await params;
+    if (!deleteDeadline(idParam(id))) throw new HttpError(404, "missing");
+    return json({ ok: true });
   });
 }

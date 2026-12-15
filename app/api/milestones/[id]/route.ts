@@ -1,23 +1,28 @@
-import type { IdParams } from "@/lib/server/validate";
-import { body, HttpError, requireUser, route } from "@/lib/server/http";
-import { boolean, idParam, text } from "@/lib/server/validate";
-import { deleteMilestone, updateMilestone } from "@/lib/server/repos/milestones";
-export async function PATCH(req: Request, { params }: IdParams) {
+import { body, guardWrites, requireUser, route, json } from "@/lib/server/http";
+import { exactKeys, idParam, text, boolean } from "@/lib/server/validate";
+import { updateMilestone, deleteMilestone } from "@/lib/server/repos/milestones";
+import { HttpError } from "@/lib/server/http";
+export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }) {
   return route(async () => {
-    const u = await requireUser(),
-      id = idParam((await params).id),
-      b = await body(req);
-    const title = b.title === undefined ? undefined : text(b.title, "title", 200);
-    const done = b.done === undefined ? undefined : boolean(b.done, "done");
-    const updated = updateMilestone(u, id, { title, done });
-    if (!updated) throw new HttpError(404, "not found");
-    return updated;
+    const u = await requireUser(request);
+    guardWrites(request);
+    const { id } = await params;
+    const b = await body(request);
+    exactKeys(b, ["title", "done"]);
+    const patch: { title?: string; done?: boolean } = {};
+    if (b.title !== undefined) patch.title = text(b.title, "title", 200);
+    if (b.done !== undefined) patch.done = boolean(b.done, "done");
+    const s = updateMilestone(u, idParam(id), patch);
+    if (!s) throw new HttpError(404, "missing");
+    return s;
   });
 }
-export async function DELETE(_r: Request, { params }: IdParams) {
+export async function DELETE(request: Request, { params }: { params: Promise<{ id: string }> }) {
   return route(async () => {
-    const u = await requireUser(), id = idParam((await params).id);
-    if (!deleteMilestone(u, id)) throw new HttpError(404, "not found");
-    return { ok: true };
+    const u = await requireUser(request);
+    guardWrites(request);
+    const { id } = await params;
+    if (!deleteMilestone(u, idParam(id))) throw new HttpError(404, "missing");
+    return json({ ok: true });
   });
 }

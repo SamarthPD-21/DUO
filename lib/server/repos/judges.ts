@@ -1,232 +1,221 @@
-import type { Judge, JudgeHandle, JudgeStats, UserId } from "../../types";
-import { all, getDb, one, run, tx } from "../db";
 import { todayInTz } from "../time";
+import { getDb, one, all, run, tx } from "../db";
+import type { U, J, Stats } from "../../types";
 import type { JudgeSnapshot } from "../judges/types";
-
-interface HandleRow {
-  user_id: UserId;
-  platform: Judge;
-  handle: string;
-  updated_at: number;
-}
-
-interface StatsRow {
-  user_id: UserId;
-  platform: Judge;
-  fetched_at: number;
-  ok: number;
-  error: string | null;
-  solved: number;
-  easy: number | null;
-  medium: number | null;
-  hard: number | null;
-  rating: number | null;
-  max_rating: number | null;
-  rank_label: string | null;
-  contests: number | null;
-}
-interface UserStatsRow extends Omit<StatsRow, "fetched_at" | "ok" | "error" | "solved"> {
-  handle: string;
-  fetched_at: number | null;
-  ok: number | null;
-  error: string | null;
-  solved: number | null;
-}
-
-export function listJudgeHandles(user: UserId): JudgeHandle[] {
-  return all<HandleRow>(
+export function getHandle(user: U, platform: J): string | null {
+  const r = one<{ handle: string }>(
     getDb(),
-    "SELECT user_id,platform,handle,updated_at FROM judge_handles WHERE user_id=? ORDER BY platform",
-    user,
-  ).map((row) => ({ platform: row.platform, handle: row.handle, updatedAt: row.updated_at }));
-}
-
-export function getJudgeHandle(user: UserId, platform: Judge): JudgeHandle | null {
-  const row = one<HandleRow>(
-    getDb(),
-    "SELECT user_id,platform,handle,updated_at FROM judge_handles WHERE user_id=? AND platform=?",
+    "SELECT handle FROM judge_handles WHERE user_id=? AND platform=?",
     user,
     platform,
   );
-  return row ? { platform: row.platform, handle: row.handle, updatedAt: row.updated_at } : null;
+  return r?.handle ?? null;
 }
-
-export function setJudgeHandles(user: UserId, handles: Partial<Record<Judge, string>>, now = Date.now()) {
-  const db = getDb();
-  return tx(db, () => {
-    const platforms: readonly Judge[] = ["leetcode", "codeforces", "codechef"];
-    for (const platform of platforms) {
-      const handle = handles[platform];
-      if (handle === undefined) continue;
-      const current = getJudgeHandle(user, platform);
-      if (current?.handle === handle) continue;
-      if (!handle) {
-        run(db, "DELETE FROM judge_handles WHERE user_id=? AND platform=?", user, platform);
-      } else {
+export function setHandles(user: U, changes: Map<J, string>, now = Date.now()): void {
+  tx(getDb(), () => {
+    for (const [platform, handle] of changes) {
+      const old = getHandle(user, platform);
+      if (old === handle) continue;
+      if (!handle)
+        run(getDb(), "DELETE FROM judge_handles WHERE user_id=? AND platform=?", user, platform);
+      else
         run(
-          db,
+          getDb(),
           `INSERT INTO judge_handles(user_id,platform,handle,updated_at) VALUES(?,?,?,?)
-           ON CONFLICT(user_id,platform) DO UPDATE SET handle=excluded.handle,updated_at=excluded.updated_at`,
+ ON CONFLICT(user_id,platform) DO UPDATE SET handle=excluded.handle,updated_at=excluded.updated_at`,
           user,
           platform,
           handle,
           now,
         );
-      }
-      run(db, "DELETE FROM judge_stats WHERE user_id=? AND platform=?", user, platform);
-      run(db, "DELETE FROM judge_solves WHERE user_id=? AND platform=?", user, platform);
+      run(getDb(), "DELETE FROM judge_stats WHERE user_id=? AND platform=?", user, platform);
+      run(getDb(), "DELETE FROM judge_solves WHERE user_id=? AND platform=?", user, platform);
     }
-    return listJudgeHandles(user);
+  });
+}
+export function listJudgeStats(user: U): Stats[] {
+  return all<{ platform: J; handle: string }>(
+    getDb(),
+    "SELECT platform,handle FROM judge_handles WHERE user_id=?",
+    user,
+  ).map((h) => {
+    const s = one<{
+      fetched_at: number;
+      ok: number;
+      error: string | null;
+      solved: number;
+      easy: number | null;
+      medium: number | null;
+      hard: number | null;
+      rating: number | null;
+      max_rating: number | null;
+      rank_label: string | null;
+      contests: number | null;
+      last_good_at: number | null;
+    }>(getDb(), "SELECT * FROM judge_stats WHERE user_id=? AND platform=?", user, h.platform);
+    return {
+      platform: h.platform,
+      handle: h.handle,
+      ok: s ? s.ok === 1 : null,
+      error: s?.error ?? null,
+      fetchedAt: s?.fetched_at ?? null,
+      lastGoodAt: s?.last_good_at ?? null,
+      solved: s?.solved ?? null,
+      easy: s?.easy ?? null,
+      medium: s?.medium ?? null,
+      hard: s?.hard ?? null,
+      rating: s?.rating ?? null,
+      maxRating: s?.max_rating ?? null,
+      rankLabel: s?.rank_label ?? null,
+      contests: s?.contests ?? null,
+    };
   });
 }
 
-export function getJudgeStats(user: UserId): JudgeStats[] {
-  const handles = new Map(listJudgeHandles(user).map((row) => [row.platform, row.handle]));
-  return all<StatsRow>(
+export type JudgeHandleRow = { platform: J; handle: string; updatedAt: number };
+export function listJudgeHandles(user: U): JudgeHandleRow[] {
+  return all<{ platform: J; handle: string; updated_at: number }>(
     getDb(),
-    `SELECT user_id,platform,fetched_at,ok,error,solved,easy,medium,hard,rating,max_rating,rank_label,contests
-     FROM judge_stats WHERE user_id=? ORDER BY platform`,
+    "SELECT platform,handle,updated_at FROM judge_handles WHERE user_id=?",
     user,
-  ).map((row) => ({
-    platform: row.platform,
-    handle: handles.get(row.platform) ?? "",
-    ok: row.ok === 1,
-    error: row.error,
-    fetchedAt: row.fetched_at,
-    solved: row.solved,
-    easy: row.easy,
-    medium: row.medium,
-    hard: row.hard,
-    rating: row.rating,
-    maxRating: row.max_rating,
-    rankLabel: row.rank_label,
-    contests: row.contests,
-  }));
+  ).map((r) => ({ platform: r.platform, handle: r.handle, updatedAt: r.updated_at }));
 }
-
-export function getAllJudgeStats(): Record<UserId, JudgeStats[]> {
-  const rows = all<UserStatsRow>(
+export function getJudgeHandle(user: U, platform: J): JudgeHandleRow | null {
+  const r = one<{ handle: string; updated_at: number }>(
     getDb(),
-    `SELECT h.user_id,h.platform,h.handle,s.fetched_at,s.ok,s.error,s.solved,s.easy,s.medium,s.hard,
-       s.rating,s.max_rating,s.rank_label,s.contests
-     FROM judge_handles h
-     LEFT JOIN judge_stats s ON s.user_id=h.user_id AND s.platform=h.platform
-     ORDER BY h.user_id,h.platform`,
-  );
-  const output: Record<UserId, JudgeStats[]> = { samu: [], sansu: [] };
-  for (const row of rows) {
-    output[row.user_id].push({
-      platform: row.platform,
-      handle: row.handle,
-      ok: row.ok === 1,
-      error: row.error,
-      fetchedAt: row.fetched_at,
-      solved: row.solved ?? 0,
-      easy: row.easy,
-      medium: row.medium,
-      hard: row.hard,
-      rating: row.rating,
-      maxRating: row.max_rating,
-      rankLabel: row.rank_label,
-      contests: row.contests,
-    });
-  }
-  return output;
-}
-
-export function getJudgeStatRow(user: UserId, platform: Judge): StatsRow | null {
-  return one<StatsRow>(
-    getDb(),
-    "SELECT * FROM judge_stats WHERE user_id=? AND platform=?",
+    "SELECT handle,updated_at FROM judge_handles WHERE user_id=? AND platform=?",
     user,
     platform,
-  ) ?? null;
+  );
+  return r ? { platform, handle: r.handle, updatedAt: r.updated_at } : null;
 }
-
-export function getJudgeLastAttempt(user: UserId, platform: Judge): number | null {
-  return one<{ last_attempt_at: number }>(
+export function getJudgeLastAttempt(user: U, platform: J): number | null {
+  const r = one<{ last_attempt_at: number }>(
     getDb(),
     "SELECT last_attempt_at FROM judge_attempts WHERE user_id=? AND platform=?",
     user,
     platform,
-  )?.last_attempt_at ?? null;
+  );
+  return r?.last_attempt_at ?? null;
 }
-
-export function claimJudgeAttempt(
-  user: UserId,
-  platform: Judge,
-  attemptedAt: number,
-  floorMs: number,
-): boolean {
+export function getJudgeStatRow(user: U, platform: J): { fetched_at: number } | null {
+  const r = one<{ fetched_at: number }>(
+    getDb(),
+    "SELECT fetched_at FROM judge_stats WHERE user_id=? AND platform=?",
+    user,
+    platform,
+  );
+  return r ?? null;
+}
+export function claimJudgeAttempt(user: U, item: JudgeHandleRow, now: number, floor: number): boolean {
+  const { platform, updatedAt, handle } = item;
   const db = getDb();
   return tx(db, () => {
-    const previous = getJudgeLastAttempt(user, platform);
-    if (previous !== null && attemptedAt - previous < floorMs) return false;
+    const current = getJudgeHandle(user, platform);
+    if (current?.handle !== handle || current.updatedAt !== updatedAt) return false;
+    const r = one<{ last_attempt_at: number }>(
+      db,
+      "SELECT last_attempt_at FROM judge_attempts WHERE user_id=? AND platform=?",
+      user,
+      platform,
+    );
+    if (r && now - r.last_attempt_at < floor) return false;
     run(
       db,
       `INSERT INTO judge_attempts(user_id,platform,last_attempt_at) VALUES(?,?,?)
-       ON CONFLICT(user_id,platform) DO UPDATE SET last_attempt_at=excluded.last_attempt_at`,
+ ON CONFLICT(user_id,platform) DO UPDATE SET last_attempt_at=excluded.last_attempt_at`,
       user,
       platform,
-      attemptedAt,
+      now,
     );
     return true;
   });
 }
 
-export function saveJudgeSnapshot(
-  user: UserId,
-  platform: Judge,
-  snapshot: JudgeSnapshot,
-  fetchedAt = Date.now(),
-): void {
+export function commitAttempt(
+  user: U,
+  item: JudgeHandleRow,
+  now: number,
+  snapshot: JudgeSnapshot | null,
+) {
+  const { platform, handle, updatedAt } = item;
   const db = getDb();
   tx(db, () => {
-    const previous = getJudgeStatRow(user, platform);
-    run(
+    const current = getJudgeHandle(user, platform);
+    if (
+      current?.handle !== handle ||
+      current.updatedAt !== updatedAt ||
+      getJudgeLastAttempt(user, platform) !== now
+    )
+      return;
+    if (!snapshot) {
+      run(
+        db,
+        `INSERT INTO judge_stats(user_id,platform,fetched_at,ok,error,solved)
+ VALUES(?,?,?,0,'Refresh failed',0)
+ ON CONFLICT(user_id,platform) DO UPDATE SET fetched_at=excluded.fetched_at,ok=0,error=excluded.error`,
+        user,
+        platform,
+        now,
+      );
+      return;
+    }
+    const old = one<{ last_good_at: number | null; high_water: number | null }>(
       db,
-      `INSERT INTO judge_stats(
-         user_id,platform,fetched_at,ok,error,solved,easy,medium,hard,rating,max_rating,rank_label,contests
-       ) VALUES(?,?,?,1,NULL,?,?,?,?,?,?,?,?)
-       ON CONFLICT(user_id,platform) DO UPDATE SET
-         fetched_at=excluded.fetched_at,ok=1,error=NULL,solved=excluded.solved,easy=excluded.easy,
-         medium=excluded.medium,hard=excluded.hard,rating=excluded.rating,max_rating=excluded.max_rating,
-         rank_label=excluded.rank_label,contests=excluded.contests`,
+      "SELECT last_good_at,high_water FROM judge_stats WHERE user_id=? AND platform=?",
       user,
       platform,
-      fetchedAt,
+    );
+    const high =
+      platform === "codechef"
+        ? Math.max(old?.high_water ?? 0, snapshot.solved)
+        : (old?.high_water ?? null);
+    run(
+      db,
+      `INSERT INTO judge_stats(user_id,platform,fetched_at,ok,error,solved,easy,medium,hard,rating,
+        max_rating,rank_label,contests,last_good_at,high_water)
+ VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+ ON CONFLICT(user_id,platform) DO UPDATE SET fetched_at=excluded.fetched_at,ok=1,error=NULL,
+   solved=excluded.solved,easy=excluded.easy,medium=excluded.medium,hard=excluded.hard,
+   rating=excluded.rating,max_rating=excluded.max_rating,rank_label=excluded.rank_label,
+   contests=excluded.contests,last_good_at=excluded.last_good_at,high_water=excluded.high_water`,
+      user,
+      platform,
+      now,
+      1,
+      null,
       snapshot.solved,
       snapshot.easy,
       snapshot.medium,
       snapshot.hard,
       snapshot.rating,
       snapshot.maxRating,
-      snapshot.rankLabel?.slice(0, 80) ?? null,
+      snapshot.rankLabel,
       snapshot.contests,
+      now,
+      high,
     );
-    if (platform === "codechef" && previous && (previous.ok === 1 || previous.solved > 0)) {
-      const delta = Math.min(10, Math.max(0, snapshot.solved - previous.solved));
-      for (let index = 0; index < delta; index++) {
-        const key = `delta:${fetchedAt}:${index + 1}`;
+    if (platform === "codechef" && old?.high_water != null) {
+      for (let n = 1; n <= snapshot.solved - old.high_water; n++) {
         run(
           db,
-          `INSERT OR IGNORE INTO judge_solves(
-             user_id,platform,problem_key,title,url,difficulty,solved_at,date
-           ) VALUES(?,'codechef',?,'CodeChef problem',NULL,NULL,?,?)`,
+          `INSERT INTO judge_solves(user_id,platform,problem_key,title,url,difficulty,solved_at,date)
+ VALUES(?,?,?,'CodeChef problem',NULL,NULL,?,?)`,
           user,
-          key,
-          fetchedAt,
-          todayInTz(new Date(fetchedAt)),
+          platform,
+          `delta:${now}:${n}`,
+          now,
+          todayInTz(new Date(now)),
         );
       }
     }
-    const dateFor = (timestamp: number) => todayInTz(new Date(timestamp));
     for (const solve of snapshot.solves) {
       run(
         db,
-        `INSERT OR IGNORE INTO judge_solves(
-           user_id,platform,problem_key,title,url,difficulty,solved_at,date
-         ) VALUES(?,?,?,?,?,?,?,?)`,
+        `INSERT INTO judge_solves(user_id,platform,problem_key,title,url,difficulty,solved_at,date)
+ VALUES(?,?,?,?,?,?,?,?)
+ ON CONFLICT(user_id,platform,problem_key) DO UPDATE SET solved_at=excluded.solved_at,date=excluded.date,
+ title=excluded.title,url=excluded.url,difficulty=excluded.difficulty WHERE excluded.solved_at<judge_solves.solved_at`,
         user,
         platform,
         solve.key,
@@ -234,21 +223,17 @@ export function saveJudgeSnapshot(
         solve.url,
         solve.difficulty,
         solve.solvedAt,
-        dateFor(solve.solvedAt),
+        todayInTz(new Date(solve.solvedAt)),
       );
     }
+    if (platform === "codeforces")
+      run(
+        db,
+        `UPDATE judge_stats SET solved=(
+ SELECT count(*) FROM judge_solves WHERE user_id=? AND platform='codeforces')
+ WHERE user_id=? AND platform='codeforces'`,
+        user,
+        user,
+      );
   });
-}
-
-export function saveJudgeFailure(user: UserId, platform: Judge, message: string, fetchedAt = Date.now()): void {
-  run(
-    getDb(),
-    `INSERT INTO judge_stats(user_id,platform,fetched_at,ok,error,solved)
-     VALUES(?,?,?,0,?,0)
-     ON CONFLICT(user_id,platform) DO UPDATE SET fetched_at=excluded.fetched_at,ok=0,error=excluded.error`,
-    user,
-    platform,
-    fetchedAt,
-    message.slice(0, 500),
-  );
 }

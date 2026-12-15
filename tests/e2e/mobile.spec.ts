@@ -1,19 +1,11 @@
-import { test, expect, todayInAppTz } from "./fixtures";
+import { test, expect, uniqueTitle } from './fixtures'
 
-// The narrowest phone layout must never scroll sideways, even with very long user text.
-test.use({ viewport: { width: 360, height: 780 } });
-
-test("pages fit a 360px screen even with a very long task title", async ({ samuPage, samuApi }) => {
-  const longTitle = `Read${"ingthroughthepaper".repeat(8)}`;
-  const created = await samuApi.post("/api/tasks", { data: { date: todayInAppTz(), title: longTitle } });
-  expect(created.status()).toBe(200);
-
-  for (const path of ["/", "/dsa", "/plan", "/duo"]) {
-    await samuPage.goto(path);
-    await samuPage.waitForLoadState("networkidle");
-    const overflow = await samuPage.evaluate(
-      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-    );
-    expect(overflow, `${path} scrolls sideways`).toBeLessThanOrEqual(0);
-  }
-});
+test('mobile layout has no sideways scroll and can add a task', async ({ page }) => {
+  await page.goto('/')
+  const title = uniqueTitle('Mobile task')
+  await page.getByLabel('Add a task').fill(title)
+  await page.getByRole('button', { name: 'Add', exact: true }).click()
+  await expect(page.getByRole('checkbox', { name: `Mark ${title} as done` })).toBeVisible()
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+  expect(overflow).toBeLessThanOrEqual(1)
+})

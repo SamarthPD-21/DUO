@@ -1,15 +1,16 @@
-import type { IdParams } from "@/lib/server/validate";
-import { body, HttpError, requireUser, route } from "@/lib/server/http";
+import { body, guardWrites, requireUser, route } from "@/lib/server/http";
+import { exactKeys, boolean, contestId } from "@/lib/server/validate";
 import { setContestPlan } from "@/lib/server/repos/contests";
-import { boolean, text } from "@/lib/server/validate";
-
-export async function PUT(req: Request, { params }: IdParams) {
+import { HttpError } from "@/lib/server/http";
+export async function PUT(request: Request, { params }: { params: Promise<{ id: string }> }) {
   return route(async () => {
-    const user = await requireUser();
-    const contestId = text((await params).id, "contest id", 100);
-    const input = await body(req);
-    const going = boolean(input.going, "going");
-    if (!setContestPlan(user, contestId, going)) throw new HttpError(404, "not found");
-    return { id: contestId, going };
+    const u = await requireUser(request);
+    guardWrites(request);
+    const b = await body(request);
+    exactKeys(b, ["going"], ["going"]);
+    const r = setContestPlan(u, contestId((await params).id), boolean(b.going, "going"));
+    if (!r) throw new HttpError(404, "missing");
+    if (r.going.includes(u) === false && b.going === true) throw new HttpError(409, "conflict");
+    return r;
   });
 }

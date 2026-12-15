@@ -20,7 +20,6 @@ export function shiftDate(date: string, days: number): string {
 
 export function daysBetween(start: string, end: string): number {
   return Math.round(
-    (Date.parse(`${end}T00:00:00Z`) - Date.parse(`${start}T00:00:00Z`)) /
-      DAY_MILLISECONDS,
+    (Date.parse(`${end}T00:00:00Z`) - Date.parse(`${start}T00:00:00Z`)) / DAY_MILLISECONDS,
   );
 }

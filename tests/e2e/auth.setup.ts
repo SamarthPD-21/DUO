@@ -6,7 +6,7 @@ import { storageStateFor, PEOPLE } from "./fixtures";
 for (const person of PEOPLE) {
   setup(`authenticate ${person}`, async ({ request }) => {
     const response = await request.post("/api/login", {
-      headers: { "x-duo": "1" },
+      headers: { "x-duo": "1", origin: E2E.baseURL },
       data: { password: E2E.passwords[person] },
     });
     expect(response.status()).toBe(200);

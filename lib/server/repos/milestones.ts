@@ -1,95 +1,65 @@
-import { all, getDb, one, run, tx } from "../db";
-import type { MilestoneRow } from "../db/rows";
-import type { UserId } from "../../types";
-import { toMilestone } from "./mappers";
-import { buildSet } from "./shared";
-
-export function listMilestones(user: UserId, goalId: number) {
-  return all<MilestoneRow>(
+import { getDb, one, run } from "../db";
+import type { U, Step } from "../../types";
+export function getMilestone(user: U, id: number): Step | null {
+  const r = one<{ id: number; goal_id: number; title: string; done: number; sort: number }>(
     getDb(),
-    `SELECT m.*
-     FROM milestones m
-     JOIN goals g ON g.id=m.goal_id
-     WHERE g.user_id=? AND g.id=?
-     ORDER BY m.sort,m.id`,
-    user,
-    goalId,
-  ).map(toMilestone);
-}
-
-export function createMilestone(user: UserId, goalId: number, title: string) {
-  const db = getDb();
-  if (!one(db, "SELECT id FROM goals WHERE id=? AND user_id=?", goalId, user)) {
-    return null;
-  }
-  return tx(db, () => {
-    const row = one<{ n: number }>(
-      db,
-      "SELECT COALESCE(MAX(sort),-1)+1 n FROM milestones WHERE goal_id=?",
-      goalId,
-    );
-    const sort = Number(row?.n ?? 0);
-    const result = run(
-      db,
-      "INSERT INTO milestones(goal_id,title,sort) VALUES(?,?,?)",
-      goalId,
-      title,
-      sort,
-    );
-    const milestone = one<MilestoneRow>(
-      db,
-      "SELECT * FROM milestones WHERE id=? AND goal_id=?",
-      Number(result.lastInsertRowid),
-      goalId,
-    );
-    return milestone ? toMilestone(milestone) : null;
-  });
-}
-
-export function getMilestone(user: UserId, id: number) {
-  const row = one<MilestoneRow>(
-    getDb(),
-    `SELECT m.*
-     FROM milestones m
-     JOIN goals g ON g.id=m.goal_id
-     WHERE g.user_id=? AND m.id=?`,
-    user,
+    "SELECT m.* FROM milestones m JOIN goals g ON g.id=m.goal_id WHERE m.id=? AND g.user_id=?",
     id,
+    user,
   );
-  return row ? toMilestone(row) : null;
+  return r ? { id: r.id, goalId: r.goal_id, title: r.title, done: r.done === 1, sort: r.sort } : null;
 }
-
+export function createMilestone(user: U, goalId: number, title: string): Step | null {
+  const db = getDb();
+  if (!one(db, "SELECT 1 FROM goals WHERE id=? AND user_id=?", goalId, user)) return null;
+  const n = one<{ n: number }>(
+    db,
+    "SELECT COALESCE(MAX(sort),-1)+1 AS n FROM milestones WHERE goal_id=?",
+    goalId,
+  )!;
+  const result = run(
+    db,
+    "INSERT INTO milestones(goal_id,title,done,sort) VALUES(?, ?,0,?)",
+    goalId,
+    title,
+    n.n,
+  );
+  return getMilestone(user, Number(result.lastInsertRowid));
+}
 export function updateMilestone(
-  user: UserId,
+  user: U,
   id: number,
   patch: { title?: string; done?: boolean },
-) {
-  const set = buildSet(
-    {
-      title: patch.title,
-      done: patch.done === undefined ? undefined : patch.done ? 1 : 0,
-    },
-    { title: "title", done: "done" },
-  );
-  if (set.assignments) {
-    run(
-      getDb(),
-      `UPDATE milestones SET ${set.assignments}
-       WHERE id=? AND goal_id IN (SELECT id FROM goals WHERE user_id=?)`,
-      ...set.values,
-      id,
-      user,
-    );
+): Step | null {
+  if (!getMilestone(user, id)) return null;
+  const sets: string[] = [];
+  const vals: (string | number)[] = [];
+  if (patch.title !== undefined) {
+    sets.push("title=?");
+    vals.push(patch.title);
   }
-  return getMilestone(user, id);
-}
-
-export function deleteMilestone(user: UserId, id: number): boolean {
-  return run(
-    getDb(),
-    `DELETE FROM milestones
-     WHERE id=? AND goal_id IN (SELECT id FROM goals WHERE user_id=?)`,
+  if (patch.done !== undefined) {
+    sets.push("done=?");
+    vals.push(patch.done ? 1 : 0);
+  }
+  if (!sets.length) return getMilestone(user, id);
+  const db = getDb();
+  run(
+    db,
+    `UPDATE milestones SET ${sets.join(",")} WHERE id=? AND goal_id IN (SELECT id FROM goals WHERE user_id=?)`,
+    ...vals,
     id,
     user,
-  ).changes > 0;
+  );
+  return getMilestone(user, id);
+}
+export function deleteMilestone(user: U, id: number): boolean {
+  if (!getMilestone(user, id)) return false;
+  run(
+    getDb(),
+    "DELETE FROM milestones WHERE id=? AND goal_id IN (SELECT id FROM goals WHERE user_id=?)",
+    id,
+    user,
+  );
+  return true;
 }

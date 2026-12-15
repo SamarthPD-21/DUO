@@ -1,29 +1,35 @@
-import type { IdParams } from "@/lib/server/validate";
-import { body, HttpError, json, requireUser, route } from "@/lib/server/http";
-import { boolean, idParam, int, plainText, text } from "@/lib/server/validate";
-import { deleteNote, updateNote } from "@/lib/server/repos/notes";
-
-export async function PATCH(req: Request, { params }: IdParams) {
+import { body, guardWrites, requireUser, route, json } from "@/lib/server/http";
+import { exactKeys, idParam, text, boolean, int } from "@/lib/server/validate";
+import { updateNote, deleteNote } from "@/lib/server/repos/notes";
+import { HttpError } from "@/lib/server/http";
+export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }) {
   return route(async () => {
-    const user = await requireUser();
+    const u = await requireUser(request);
+    guardWrites(request);
+    const b = await body(request);
+    exactKeys(b, ["version", "title", "body", "pinned"], ["version"]);
+    if (b.title === undefined && b.body === undefined && b.pinned === undefined)
+      throw new Error("invalid");
     const id = idParam((await params).id);
-    const input = await body(req);
-    const version = int(input.version, "version", 1, Number.MAX_SAFE_INTEGER);
-    const patch: { title?: string; body?: string; pinned?: boolean } = {};
-    if (input.title !== undefined) patch.title = text(input.title, "title", 120);
-    if (input.body !== undefined) patch.body = plainText(input.body, "body", 20000);
-    if (input.pinned !== undefined) patch.pinned = boolean(input.pinned, "pinned");
-    const result = updateNote(id, user, version, patch);
-    if (!result) throw new HttpError(404, "not found");
-    if (result.conflict) return json({ error: "This note changed since you opened it.", note: result.note }, 409);
-    return result.note;
+    const version = int(b.version, "version", 1, Number.MAX_SAFE_INTEGER);
+    const r = updateNote(u, id, version, {
+      title: b.title === undefined ? undefined : text(b.title, "title", 120),
+      body: b.body === undefined ? undefined : text(b.body, "body", 20000, false),
+      pinned: b.pinned === undefined ? undefined : boolean(b.pinned, "pinned"),
+    });
+    if (!r) throw new HttpError(404, "missing");
+    return r;
   });
 }
-
-export async function DELETE(_req: Request, { params }: IdParams) {
+export async function DELETE(request: Request, { params }: { params: Promise<{ id: string }> }) {
   return route(async () => {
-    await requireUser();
-    if (!deleteNote(idParam((await params).id))) throw new HttpError(404, "not found");
-    return { ok: true };
+    await requireUser(request, true);
+    guardWrites(request);
+    const u = new URL(request.url).searchParams;
+    if (u.size !== 1 || !u.has("version")) throw new Error("invalid");
+    const version = idParam(u.get("version") ?? "");
+    const { id } = await params;
+    if (!deleteNote(idParam(id), version)) throw new HttpError(404, "missing");
+    return json({ ok: true });
   });
 }

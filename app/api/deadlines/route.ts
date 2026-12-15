@@ -1,25 +1,31 @@
-import { body, HttpError, requireUser, route } from "@/lib/server/http";
-import { boolean, date, oneOf, text } from "@/lib/server/validate";
-import { createDeadline, listDeadlines } from "@/lib/server/repos/deadlines";
-export async function GET() {
+import { body, guardWrites, requireUser, route, json } from "@/lib/server/http";
+import { exactKeys, text, date, oneOf, boolean } from "@/lib/server/validate";
+import { listDeadlines, createDeadline } from "@/lib/server/repos/deadlines";
+export async function GET(request: Request) {
   return route(async () => {
-    await requireUser();
+    await requireUser(request);
     return listDeadlines();
   });
 }
-export async function POST(req: Request) {
+export async function POST(request: Request) {
   return route(async () => {
-    await requireUser();
-    const b = await body(req),
-      title = text(b.title, "title", 200),
-      d = date(b.date),
-      who = oneOf(b.who, "who", ["samu", "sansu", "both"] as const),
-      note = text(b.note ?? "", "note", 2000, false);
-    const estimate = b.isEstimate === undefined
-      ? false
-      : boolean(b.isEstimate, "isEstimate");
-    const deadline = createDeadline({ title, date: d, who, note, isEstimate: estimate });
-    if (!deadline) throw new HttpError(500, "internal server error");
-    return deadline;
+    await requireUser(request);
+    guardWrites(request);
+    const b = await body(request);
+    exactKeys(
+      b,
+      ["title", "date", "who", "note", "isEstimate"],
+      ["title", "date", "who", "note", "isEstimate"],
+    );
+    return json(
+      createDeadline({
+        title: text(b.title, "title", 200),
+        date: date(b.date),
+        who: oneOf(b.who, "who", ["samu", "sansu", "both"]),
+        note: text(b.note, "note", 2000, false),
+        isEstimate: boolean(b.isEstimate, "isEstimate"),
+      }),
+      201,
+    );
   });
 }

@@ -16,7 +16,8 @@ export function parseCodeChef(html: string): JudgeSnapshot {
     /Total\s+Problems\s+Solved\s*:\s*<\/?[^>]*>\s*([\d,]+)/i,
     /Total\s+Problems\s+Solved\s*:\s*([\d,]+)/i,
   ]);
-  if (solved === null) throw new Error("CodeChef profile did not contain solved-problem data");
+  if (solved === null || !Number.isSafeInteger(solved))
+    throw new Error("CodeChef profile did not contain solved-problem data");
 
   const rating = firstNumber(html, [
     /class=["'][^"']*rating-number[^"']*["'][^>]*>\s*([\d,]+)/i,

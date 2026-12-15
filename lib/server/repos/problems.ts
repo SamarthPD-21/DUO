@@ -1,159 +1,169 @@
-import type {
-  Judge,
-  ProblemEntry,
-  ProblemInput,
-  ProblemPatch,
-  UserId,
-} from "../../types";
-import { all, getDb, one, run, tx } from "../db";
-import { shiftDate, todayInTz } from "../time";
-import { canonicalProblemUrl } from "../dsa-solves";
-
-interface ProblemRow {
+import { todayInTz, shiftDate } from "../time";
+import { safeUrl } from "../validate";
+import { getDb, one, all, run, tx } from "../db";
+import type { U, Problem, ProblemIn, Page } from "../../types";
+type Row = {
   id: number;
-  user_id: UserId;
+  user_id: U;
   title: string;
   url: string;
-  platform: Judge | "other";
-  difficulty: ProblemEntry["difficulty"];
+  platform: "leetcode" | "codeforces" | "codechef" | "other";
+  difficulty: "easy" | "medium" | "hard" | "unknown";
   topics: string;
   notes: string;
   solved_on: string;
   revisit_stage: number;
   revisit_on: string | null;
   created_at: number;
-}
-
-function mapProblem(row: ProblemRow): ProblemEntry {
+};
+function map(r: Row): Problem {
   return {
-    id: row.id,
-    userId: row.user_id,
-    title: row.title,
-    url: row.url,
-    platform: row.platform,
-    difficulty: row.difficulty,
-    topics: row.topics ? row.topics.split(",") : [],
-    notes: row.notes,
-    solvedOn: row.solved_on,
-    revisitStage: row.revisit_stage,
-    revisitOn: row.revisit_on,
-    createdAt: row.created_at,
+    id: r.id,
+    userId: r.user_id,
+    title: r.title,
+    url: safeUrl(r.url) ?? "",
+    platform: r.platform,
+    difficulty: r.difficulty,
+    topics: r.topics ? r.topics.split(",").filter(Boolean) : [],
+    notes: r.notes,
+    solvedOn: r.solved_on,
+    revisitStage: r.revisit_stage,
+    revisitOn: r.revisit_on,
+    createdAt: r.created_at,
   };
 }
-
-function topicText(topics: readonly string[] | undefined): string {
-  return (topics ?? []).map((topic) => topic.trim().toLowerCase()).filter(Boolean).join(",");
+export function getProblem(user: U, id: number): Problem | null {
+  const r = one<Row>(getDb(), "SELECT * FROM problem_log WHERE id=? AND user_id=?", id, user);
+  return r ? map(r) : null;
 }
-
-export function listProblems(user: UserId, due = false, today = todayInTz()): ProblemEntry[] {
-  const rows = due
-    ? all<ProblemRow>(
-        getDb(),
-        `SELECT * FROM problem_log WHERE user_id=? AND revisit_on IS NOT NULL AND revisit_on<=?
-         ORDER BY revisit_on,created_at,id`,
-        user,
-        today,
-      )
-    : all<ProblemRow>(
-        getDb(),
-        "SELECT * FROM problem_log WHERE user_id=? ORDER BY solved_on DESC,created_at DESC,id DESC",
-        user,
-      );
-  return rows.map(mapProblem);
+export function listProblems(user: U, before?: number): Page<Problem> {
+  const params: (string | number)[] = [user];
+  let sql = "SELECT * FROM problem_log WHERE user_id=?";
+  if (before !== undefined) {
+    sql += " AND id<?";
+    params.push(before);
+  }
+  sql += " ORDER BY id DESC LIMIT 31";
+  const rows = all<Row>(getDb(), sql, ...params);
+  const items = rows.slice(0, 30).map(map);
+  return { items, next: rows.length > 30 ? (items.at(-1)?.id ?? null) : null };
 }
-
-export function createProblem(user: UserId, input: ProblemInput, now = Date.now()): ProblemEntry {
-  const result = run(
+export function listDueProblems(user: U, before: string): Problem[] {
+  return all<Row>(
     getDb(),
-    `INSERT INTO problem_log(
-       user_id,title,url,platform,difficulty,topics,notes,solved_on,revisit_stage,revisit_on,created_at
-     ) VALUES(?,?,?,?,?,?,?,?,0,?,?)`,
+    "SELECT * FROM problem_log WHERE user_id=? AND revisit_on IS NOT NULL AND revisit_on<=? ORDER BY revisit_on,id",
+    user,
+    before,
+  ).map(map);
+}
+export function createProblem(user: U, input: ProblemIn): Problem | null {
+  const db = getDb();
+  if (
+    input.url &&
+    one(
+      db,
+      "SELECT 1 FROM problem_log WHERE user_id=? AND url=? AND solved_on=?",
+      user,
+      input.url,
+      input.solvedOn,
+    )
+  )
+    return null;
+  const r = run(
+    db,
+    `INSERT INTO problem_log(user_id,title,url,platform,difficulty,topics,notes,solved_on,revisit_stage,
+      revisit_on,created_at) VALUES(?,?,?,?,?,?,?,?,0,?,?)`,
     user,
     input.title,
-    canonicalProblemUrl(input.url),
+    input.url,
     input.platform,
     input.difficulty,
-    topicText(input.topics),
-    input.notes ?? "",
+    input.topics.join(","),
+    input.notes,
     input.solvedOn,
     shiftDate(input.solvedOn, 3),
-    now,
+    Date.now(),
   );
-  const row = one<ProblemRow>(
-    getDb(),
-    "SELECT * FROM problem_log WHERE id=? AND user_id=?",
-    Number(result.lastInsertRowid),
-    user,
-  );
-  if (!row) throw new Error("Inserted problem could not be loaded");
-  return mapProblem(row);
+  return getProblem(user, Number(r.lastInsertRowid));
 }
-
-export function getProblem(user: UserId, id: number): ProblemEntry | null {
-  const row = one<ProblemRow>(
-    getDb(),
-    "SELECT * FROM problem_log WHERE user_id=? AND id=?",
-    user,
-    id,
-  );
-  return row ? mapProblem(row) : null;
-}
-
-export function updateProblem(
-  user: UserId,
-  id: number,
-  patch: ProblemPatch,
-  today = todayInTz(),
-): ProblemEntry | null {
+export function updateProblem(user: U, id: number, patch: Partial<ProblemIn>): Problem | null {
   const db = getDb();
   return tx(db, () => {
-    const row = one<ProblemRow>(
-      db,
-      "SELECT * FROM problem_log WHERE user_id=? AND id=?",
-      user,
-      id,
-    );
-    if (!row) return null;
-    const fields = {
-      title: patch.title ?? row.title,
-      url: patch.url === undefined ? row.url : canonicalProblemUrl(patch.url),
-      platform: patch.platform ?? row.platform,
-      difficulty: patch.difficulty ?? row.difficulty,
-      topics: patch.topics === undefined ? row.topics : topicText(patch.topics),
-      notes: patch.notes ?? row.notes,
-      solvedOn: patch.solvedOn ?? row.solved_on,
-      revisitStage: row.revisit_stage,
-      revisitOn: row.revisit_on,
+    const before = one<Row>(db, "SELECT * FROM problem_log WHERE id=? AND user_id=?", id, user);
+    if (!before) return null;
+    const fields: Record<string, unknown> = {
+      title: patch.title,
+      url: patch.url,
+      platform: patch.platform,
+      difficulty: patch.difficulty,
+      topics: patch.topics?.join(","),
+      notes: patch.notes,
+      solved_on: patch.solvedOn,
     };
-    if (patch.revise === "again") {
-      fields.revisitStage = 0;
-      fields.revisitOn = shiftDate(today, 3);
-    } else if (patch.revise === "done" && fields.revisitStage < 3) {
-      fields.revisitStage++;
-      fields.revisitOn = fields.revisitStage === 3
-        ? null
-        : shiftDate(today, fields.revisitStage === 1 ? 7 : 21);
-    }
-    run(
-      db,
-      `UPDATE problem_log SET title=?,url=?,platform=?,difficulty=?,topics=?,notes=?,solved_on=?,
-       revisit_stage=?,revisit_on=? WHERE user_id=? AND id=?`,
-      fields.title,
-      fields.url,
-      fields.platform,
-      fields.difficulty,
-      fields.topics,
-      fields.notes,
-      fields.solvedOn,
-      fields.revisitStage,
-      fields.revisitOn,
-      user,
-      id,
-    );
+    const entries = Object.entries(fields).filter(([, v]) => v !== undefined);
+    if (entries.length)
+      run(
+        db,
+        `UPDATE problem_log SET ${entries.map(([k]) => `${k}=?`).join(",")} WHERE id=? AND user_id=?`,
+        ...entries.map(([, v]) => v as string | number),
+        id,
+        user,
+      );
+    if (patch.solvedOn !== undefined && patch.solvedOn !== before.solved_on)
+      run(
+        db,
+        "UPDATE problem_log SET revisit_stage=0,revisit_on=? WHERE id=? AND user_id=?",
+        shiftDate(patch.solvedOn, 3),
+        id,
+        user,
+      );
     return getProblem(user, id);
   });
 }
-
-export function deleteProblem(user: UserId, id: number): boolean {
-  return run(getDb(), "DELETE FROM problem_log WHERE user_id=? AND id=?", user, id).changes > 0;
+export function reviewProblem(
+  user: U,
+  id: number,
+  action: "done" | "again",
+  stage: number,
+  now = Date.now(),
+  timeZone = process.env.DUO_TZ || "Asia/Kolkata",
+): Problem | null {
+  const db = getDb();
+  return tx(db, () => {
+    const r = one<Row>(db, "SELECT * FROM problem_log WHERE id=? AND user_id=?", id, user);
+    if (!r) throw new Error("missing");
+    if (r.revisit_stage !== stage) return null;
+    let nextStage = r.revisit_stage;
+    let due: string | null = null;
+    const today = todayInTz(new Date(now), timeZone);
+    if (action === "again") {
+      nextStage = 0;
+      due = shiftDate(today, 3);
+    } else if (r.revisit_stage === 0) {
+      nextStage = 1;
+      due = shiftDate(today, 7);
+    } else if (r.revisit_stage === 1) {
+      nextStage = 2;
+      due = shiftDate(today, 21);
+    } else {
+      nextStage = 3;
+      due = null;
+    }
+    const result = run(
+      db,
+      "UPDATE problem_log SET revisit_stage=?,revisit_on=? WHERE id=? AND user_id=? AND revisit_stage=?",
+      nextStage,
+      due,
+      id,
+      user,
+      stage,
+    );
+    if (Number(result.changes) !== 1) return null;
+    return getProblem(user, id);
+  });
+}
+export function deleteProblem(user: U, id: number): boolean {
+  if (!getProblem(user, id)) return false;
+  run(getDb(), "DELETE FROM problem_log WHERE id=? AND user_id=?", id, user);
+  return true;
 }

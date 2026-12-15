@@ -1,51 +1,51 @@
-import type { TimeBlock, TimeBlockInput, TimeBlockPatch, UserId } from "../../types";
-import { all, getDb, one, run, tx } from "../db";
-import { ownsTrack, buildSet } from "./shared";
-
-interface BlockRow {
+import { todayInTz } from "../time";
+import { getDb, one, all, run, tx } from "../db";
+import type { U, Block, BlockIn } from "../../types";
+type Row = {
   id: number;
-  user_id: UserId;
+  user_id: U;
+  track_id: number | null;
   date: string;
   start_time: string;
   end_time: string;
   title: string;
-  track_id: number | null;
-  kind: TimeBlock["kind"];
+  kind: "focus" | "dsa" | "class" | "other";
   done: number;
   created_at: number;
-}
-
-function mapBlock(row: BlockRow): TimeBlock {
+};
+function map(r: Row): Block {
   return {
-    id: row.id,
-    userId: row.user_id,
-    date: row.date,
-    start: row.start_time,
-    end: row.end_time,
-    title: row.title,
-    trackId: row.track_id,
-    kind: row.kind,
-    done: row.done === 1,
-    createdAt: row.created_at,
+    id: r.id,
+    userId: r.user_id,
+    trackId: r.track_id,
+    date: r.date,
+    start: r.start_time,
+    end: r.end_time,
+    title: r.title,
+    kind: r.kind,
+    done: r.done === 1,
+    createdAt: r.created_at,
   };
 }
-
-export function listBlocks(from: string, to: string): TimeBlock[] {
-  return all<BlockRow>(
-    getDb(),
-    "SELECT * FROM time_blocks WHERE date BETWEEN ? AND ? ORDER BY date,start_time,id",
-    from,
-    to,
-  ).map(mapBlock);
+export function listBlocks(date: string): Block[] {
+  return all<Row>(getDb(), "SELECT * FROM blocks WHERE date=? ORDER BY start_time,id", date).map(map);
 }
-
-export function createBlock(user: UserId, input: TimeBlockInput, now = Date.now()): TimeBlock | null {
+export function getBlock(user: U, id: number): Block | null {
+  const r = one<Row>(getDb(), "SELECT * FROM blocks WHERE id=? AND user_id=?", id, user);
+  return r ? map(r) : null;
+}
+export function createBlock(user: U, input: BlockIn): Block | null {
   const db = getDb();
-  if (!ownsTrack(db, user, input.trackId ?? null)) return null;
-  const result = run(
+  if (input.start >= input.end) throw new Error("invalid");
+  if (
+    input.trackId != null &&
+    !one(db, "SELECT 1 FROM tracks WHERE id=? AND user_id=?", input.trackId, user)
+  )
+    return null;
+  const r = run(
     db,
-    `INSERT INTO time_blocks(user_id,date,start_time,end_time,title,track_id,kind,done,created_at)
-     VALUES(?,?,?,?,?,?,?,0,?)`,
+    `INSERT INTO blocks(user_id,date,start_time,end_time,title,track_id,kind,done,created_at) VALUES(?,?,?,
+      ?,?,?,?,?,?)`,
     user,
     input.date,
     input.start,
@@ -53,73 +53,56 @@ export function createBlock(user: UserId, input: TimeBlockInput, now = Date.now(
     input.title,
     input.trackId ?? null,
     input.kind,
-    now,
+    0,
+    Date.now(),
   );
-  const row = one<BlockRow>(
-    db,
-    "SELECT * FROM time_blocks WHERE user_id=? AND id=?",
-    user,
-    Number(result.lastInsertRowid),
-  );
-  if (!row) throw new Error("Inserted time block could not be loaded");
-  return mapBlock(row);
+  return getBlock(user, Number(r.lastInsertRowid));
 }
-
-export function getBlock(user: UserId, id: number): TimeBlock | null {
-  const row = one<BlockRow>(
-    getDb(),
-    "SELECT * FROM time_blocks WHERE user_id=? AND id=?",
-    user,
-    id,
-  );
-  return row ? mapBlock(row) : null;
-}
-
 export function updateBlock(
-  user: UserId,
+  user: U,
   id: number,
-  patch: TimeBlockPatch,
-): TimeBlock | "times" | null {
+  patch: Partial<BlockIn & { done: boolean }>,
+): Block | null {
   const db = getDb();
-  if (patch.trackId !== undefined && !ownsTrack(db, user, patch.trackId)) return null;
   return tx(db, () => {
-    const existing = getBlock(user, id);
-    if (!existing) return null;
-    if ((patch.start ?? existing.start) >= (patch.end ?? existing.end)) return "times";
-    const set = buildSet(
-      {
-        date: patch.date,
-        start: patch.start,
-        end: patch.end,
-        title: patch.title,
-        trackId: patch.trackId,
-        kind: patch.kind,
-        done: patch.done === undefined ? undefined : patch.done ? 1 : 0,
-      },
-      {
-        date: "date",
-        start: "start_time",
-        end: "end_time",
-        title: "title",
-        trackId: "track_id",
-        kind: "kind",
-        done: "done",
-      },
-    );
-    if (set.assignments) {
-      const result = run(
-        db,
-        `UPDATE time_blocks SET ${set.assignments} WHERE user_id=? AND id=?`,
-        ...set.values,
-        user,
-        id,
-      );
-      if (!result.changes) return null;
+    const before = one<Row>(db, "SELECT * FROM blocks WHERE id=? AND user_id=?", id, user);
+    if (!before) return null;
+    const date = patch.date ?? before.date,
+      start = patch.start ?? before.start_time,
+      end = patch.end ?? before.end_time,
+      track = patch.trackId === undefined ? before.track_id : patch.trackId;
+    if (start >= end) throw new Error("invalid");
+    if (track != null && !one(db, "SELECT 1 FROM tracks WHERE id=? AND user_id=?", track, user))
+      return null;
+    if ((patch.done ?? before.done === 1) && date > todayInTz(new Date(Date.now())))
+      throw new Error("invalid");
+    const vals: (string | number | null)[] = [];
+    const fields: string[] = [];
+    for (const [column, key] of [
+      ["date", "date"],
+      ["start_time", "start"],
+      ["end_time", "end"],
+      ["title", "title"],
+      ["track_id", "trackId"],
+      ["kind", "kind"],
+    ] as const) {
+      if (patch[key] !== undefined) {
+        fields.push(`${column}=?`);
+        vals.push(patch[key] === undefined || patch[key] == null ? null : patch[key]);
+      }
     }
+    if (patch.done !== undefined) {
+      fields.push("done=?");
+      vals.push(patch.done ? 1 : 0);
+    }
+    if (!fields.length) return getBlock(user, id);
+    vals.push(id, user);
+    run(db, `UPDATE blocks SET ${fields.join(",")} WHERE id=? AND user_id=?`, ...vals);
     return getBlock(user, id);
   });
 }
-
-export function deleteBlock(user: UserId, id: number): boolean {
-  return run(getDb(), "DELETE FROM time_blocks WHERE user_id=? AND id=?", user, id).changes > 0;
+export function deleteBlock(user: U, id: number): boolean {
+  if (!getBlock(user, id)) return false;
+  run(getDb(), "DELETE FROM blocks WHERE id=? AND user_id=?", id, user);
+  return true;
 }

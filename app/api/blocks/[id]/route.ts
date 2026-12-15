@@ -1,36 +1,39 @@
-import type { IdParams } from "@/lib/server/validate";
-import type { TimeBlockPatch } from "@/lib/types";
-import { body, HttpError, requireUser, route } from "@/lib/server/http";
-import { deleteBlock, updateBlock } from "@/lib/server/repos/blocks";
-import { boolean, classTimes, date, idParam, nullableId, oneOf, text, time } from "@/lib/server/validate";
-
-export async function PATCH(req: Request, { params }: IdParams) {
+import { body, guardWrites, requireUser, route, json } from "@/lib/server/http";
+import { exactKeys, idParam, date, text, time, nullableId, oneOf, boolean } from "@/lib/server/validate";
+import { updateBlock, deleteBlock } from "@/lib/server/repos/blocks";
+import { HttpError } from "@/lib/server/http";
+export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }) {
   return route(async () => {
-    const user = await requireUser();
-    const id = idParam((await params).id);
-    const input = await body(req);
-    const patch: TimeBlockPatch = {};
-    if (input.date !== undefined) patch.date = date(input.date);
-    if (input.start !== undefined) patch.start = time(input.start, "start");
-    if (input.end !== undefined) patch.end = time(input.end, "end");
-    if (input.title !== undefined) patch.title = text(input.title, "title", 80);
-    if (input.trackId !== undefined) patch.trackId = nullableId(input.trackId, "trackId");
-    if (input.kind !== undefined) {
-      patch.kind = oneOf(input.kind, "kind", ["focus", "dsa", "class", "other"] as const);
-    }
-    if (input.done !== undefined) patch.done = boolean(input.done, "done");
-    if (patch.start !== undefined && patch.end !== undefined) classTimes(patch.start, patch.end);
-    const block = updateBlock(user, id, patch);
-    if (block === "times") throw new HttpError(400, "A block has to end after it starts.");
-    if (!block) throw new HttpError(404, "not found");
-    return block;
+    const u = await requireUser(request);
+    guardWrites(request);
+    const { id } = await params;
+    const b = await body(request);
+    exactKeys(b, ["date", "start", "end", "title", "trackId", "kind", "done"]);
+    const p: Parameters<typeof updateBlock>[2] = {};
+    if (b.date !== undefined) p.date = date(b.date);
+    if (b.start !== undefined) p.start = time(b.start, "start");
+    if (b.end !== undefined) p.end = time(b.end, "end");
+    if (b.title !== undefined) p.title = text(b.title, "title", 80);
+    if (b.trackId !== undefined) p.trackId = nullableId(b.trackId, "trackId");
+    if (b.kind !== undefined)
+      p.kind = oneOf<"focus" | "dsa" | "class" | "other">(b.kind, "kind", [
+        "focus",
+        "dsa",
+        "class",
+        "other",
+      ]);
+    if (b.done !== undefined) p.done = boolean(b.done, "done");
+    const r = updateBlock(u, idParam(id), p);
+    if (!r) throw new HttpError(404, "missing");
+    return r;
   });
 }
-
-export async function DELETE(_req: Request, { params }: IdParams) {
+export async function DELETE(request: Request, { params }: { params: Promise<{ id: string }> }) {
   return route(async () => {
-    const user = await requireUser();
-    if (!deleteBlock(user, idParam((await params).id))) throw new HttpError(404, "not found");
-    return { ok: true };
+    const u = await requireUser(request);
+    guardWrites(request);
+    const { id } = await params;
+    if (!deleteBlock(u, idParam(id))) throw new HttpError(404, "missing");
+    return json({ ok: true });
   });
 }

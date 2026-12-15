@@ -1,19 +1,16 @@
 import type { Judge, UserId } from "../../types";
-import {
-  fetchCodeChef,
-} from "./codechef";
+import { fetchCodeChef } from "./codechef";
 import { fetchCodeforces } from "./codeforces";
 import { fetchLeetCode } from "./leetcode";
 import type { JudgeFetcher, JudgeSnapshot, Wait } from "./types";
 import {
   getJudgeLastAttempt,
-  getJudgeHandle,
   getJudgeStatRow,
   claimJudgeAttempt,
   listJudgeHandles,
-  saveJudgeFailure,
-  saveJudgeSnapshot,
+  commitAttempt,
 } from "../repos/judges";
+import { syncContestFeeds } from "../repos/contests";
 
 const STALE_AFTER_MS = 20 * 60_000;
 const FORCE_FLOOR_MS = 60_000;
@@ -26,7 +23,10 @@ export interface SyncOptions {
   wait?: Wait;
 }
 
-export interface SyncResult { rateLimited: boolean; refreshed: Judge[] }
+export interface SyncResult {
+  rateLimited: boolean;
+  refreshed: Judge[];
+}
 
 type SnapshotFetcher = (handle: string, fetcher: JudgeFetcher, wait: Wait) => Promise<JudgeSnapshot>;
 const fetchByPlatform: Record<Judge, SnapshotFetcher> = {
@@ -48,36 +48,29 @@ async function runSync(user: UserId, options: SyncOptions): Promise<SyncResult> 
   const now = options.now ?? Date.now();
   const force = options.force === true;
   const fetcher = options.fetcher ?? fetch;
-  const wait = options.wait ?? ((milliseconds) =>
-    new Promise<void>((resolve) => setTimeout(resolve, milliseconds)));
+  const wait =
+    options.wait ??
+    ((milliseconds) => new Promise<void>((resolve) => setTimeout(resolve, milliseconds)));
   const handles = listJudgeHandles(user);
   const refresh = handles.filter((item) =>
     needsRefresh(user, item.platform, item.updatedAt, now, force),
   );
-  let rateLimited = force && handles.length > 0 && refresh.length === 0;
   const attempted: Judge[] = [];
-  await Promise.all(refresh.map(async ({ platform, handle, updatedAt }) => {
-    try {
-      const current = getJudgeHandle(user, platform);
-      if (!current || current.handle !== handle || current.updatedAt !== updatedAt) return;
-      if (!claimJudgeAttempt(user, platform, now, FORCE_FLOOR_MS)) {
-        if (force) rateLimited = true;
-        return;
-      }
+  await Promise.all(
+    refresh.map(async (item) => {
+      const { platform, handle } = item;
+      if (!claimJudgeAttempt(user, item, now, FORCE_FLOOR_MS)) return;
       attempted.push(platform);
-      const snapshot = await fetchByPlatform[platform](handle, fetcher, wait);
-      const afterFetch = getJudgeHandle(user, platform);
-      if (!afterFetch || afterFetch.handle !== handle || afterFetch.updatedAt !== updatedAt) return;
-      saveJudgeSnapshot(user, platform, snapshot, now);
-    } catch (error) {
-      const message = error instanceof Error ? error.message : "Judge refresh failed";
-      const current = getJudgeHandle(user, platform);
-      if (current?.handle === handle && current.updatedAt === updatedAt) {
-        saveJudgeFailure(user, platform, message, now);
+      let snapshot: JudgeSnapshot | null = null;
+      try {
+        snapshot = await fetchByPlatform[platform](handle, fetcher, wait);
+      } catch {
+        /* Keep cached data when a remote request fails. */
       }
-    }
-  }));
-  return { rateLimited, refreshed: attempted };
+      commitAttempt(user, item, now, snapshot);
+    }),
+  );
+  return { rateLimited: force && handles.length > 0 && !attempted.length, refreshed: attempted };
 }
 
 export function syncUser(user: UserId, options: SyncOptions = {}): Promise<SyncResult> {
@@ -88,4 +81,13 @@ export function syncUser(user: UserId, options: SyncOptions = {}): Promise<SyncR
   });
   inFlight.set(user, promise);
   return promise;
+}
+
+export async function schedule(caller: UserId, options: SyncOptions = {}) {
+  const [result] = await Promise.all([
+    syncUser(caller, options),
+    options.force ? null : syncUser(caller === "samu" ? "sansu" : "samu", options),
+    syncContestFeeds(options.fetcher, options.now, options.wait),
+  ]);
+  return result;
 }

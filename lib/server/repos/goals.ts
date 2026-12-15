@@ -1,100 +1,94 @@
-import { all, getDb, one, run, tx } from "../db";
-import type { GoalRow, MilestoneRow } from "../db/rows";
-import type { Goal, UserId } from "../../types";
-import { toGoal, toMilestone } from "./mappers";
-import { buildSet, ownsTrack } from "./shared";
-
-export function listGoals(user: UserId): Goal[] {
-  const db = getDb();
-  const goals = all<GoalRow>(
-    db,
-    "SELECT * FROM goals WHERE user_id=? ORDER BY created_at,id",
-    user,
-  );
-  if (goals.length === 0) return [];
-  const placeholders = goals.map(() => "?").join(",");
-  const milestones = all<MilestoneRow>(
-    db,
-    `SELECT * FROM milestones
-     WHERE goal_id IN (${placeholders})
-     ORDER BY sort,id`,
-    ...goals.map((goal) => goal.id),
-  );
-  const byGoal = new Map<number, ReturnType<typeof toMilestone>[]>();
-  for (const row of milestones) {
-    const group = byGoal.get(row.goal_id) ?? [];
-    group.push(toMilestone(row));
-    byGoal.set(row.goal_id, group);
-  }
-  return goals.map((goal) => toGoal(goal, byGoal.get(goal.id) ?? []));
+import { getDb, one, all, run, tx } from "../db";
+import type { U, Goal, GoalIn } from "../../types";
+type Row = {
+  id: number;
+  user_id: U;
+  track_id: number | null;
+  title: string;
+  description: string;
+  target_date: string | null;
+  status: "active" | "done";
+  created_at: number;
+};
+export function getGoal(user: U, id: number): Goal | null {
+  const r = one<Row>(getDb(), "SELECT * FROM goals WHERE id=? AND user_id=?", id, user);
+  return r ? goalMap(r) : null;
 }
-
-export function getGoal(user: UserId, id: number): Goal | null {
+export function listGoals(user?: U): Goal[] {
   const db = getDb();
-  const row = one<GoalRow>(db, "SELECT * FROM goals WHERE user_id=? AND id=?", user, id);
-  if (!row) return null;
-  const milestones = all<MilestoneRow>(
-    db,
+  const rows = user
+    ? all<Row>(db, "SELECT * FROM goals WHERE user_id=? ORDER BY status,title,id", user)
+    : all<Row>(db, "SELECT * FROM goals ORDER BY status,title,id");
+  return rows.map(goalMap);
+}
+function goalMap(r: Row): Goal {
+  const ms = all<{ id: number; goal_id: number; title: string; done: number; sort: number }>(
+    getDb(),
     "SELECT * FROM milestones WHERE goal_id=? ORDER BY sort,id",
-    id,
-  ).map(toMilestone);
-  return toGoal(row, milestones);
+    r.id,
+  ).map((m) => ({ id: m.id, goalId: m.goal_id, title: m.title, done: m.done === 1, sort: m.sort }));
+  return {
+    id: r.id,
+    userId: r.user_id,
+    trackId: r.track_id,
+    title: r.title,
+    description: r.description,
+    targetDate: r.target_date,
+    status: r.status,
+    createdAt: r.created_at,
+    milestones: ms,
+  };
 }
-export interface GoalPatch {
-  title?: string;
-  description?: string;
-  trackId?: number | null;
-  targetDate?: string | null;
-  status?: "active" | "done";
-}
-
-export function createGoal(user: UserId, input: Required<GoalPatch>) {
+export function createGoal(user: U, input: GoalIn): Goal | null {
   const db = getDb();
-  if (!ownsTrack(db, user, input.trackId)) return null;
+  if (
+    input.trackId != null &&
+    !one(db, "SELECT 1 FROM tracks WHERE id=? AND user_id=?", input.trackId, user)
+  )
+    return null;
+  const result = run(
+    db,
+    "INSERT INTO goals(user_id,track_id,title,description,target_date,status,created_at) VALUES(?,?,?,?,?,?,?)",
+    user,
+    input.trackId ?? null,
+    input.title,
+    input.description,
+    input.targetDate,
+    input.status,
+    Date.now(),
+  );
+  return getGoal(user, Number(result.lastInsertRowid));
+}
+export function updateGoal(user: U, id: number, patch: Partial<GoalIn>): Goal | null {
+  const db = getDb();
+  if (!getGoal(user, id)) return null;
+  if (
+    patch.trackId != null &&
+    !one(db, "SELECT 1 FROM tracks WHERE id=? AND user_id=?", patch.trackId, user)
+  )
+    return null;
+  const fields: Record<string, unknown> = {
+    track_id: patch.trackId,
+    title: patch.title,
+    description: patch.description,
+    target_date: patch.targetDate,
+    status: patch.status,
+  };
+  const entries = Object.entries(fields).filter(([, v]) => v !== undefined);
+  if (!entries.length) return getGoal(user, id);
   return tx(db, () => {
-    const result = run(
+    run(
       db,
-      `INSERT INTO goals(
-         user_id,track_id,title,description,target_date,status,created_at
-       ) VALUES(?,?,?,?,?,?,?)`,
+      `UPDATE goals SET ${entries.map(([k]) => `${k}=?`).join(",")} WHERE id=? AND user_id=?`,
+      ...entries.map(([, v]) => v as string | number | null),
+      id,
       user,
-      input.trackId,
-      input.title,
-      input.description,
-      input.targetDate,
-      input.status,
-      Date.now(),
     );
-    const id = Number(result.lastInsertRowid);
     return getGoal(user, id);
   });
 }
-export function updateGoal(user: UserId, id: number, patch: GoalPatch) {
-  const db = getDb();
-  if (patch.trackId !== undefined && !ownsTrack(db, user, patch.trackId)) return null;
-  const set = buildSet(patch, {
-    title: "title",
-    description: "description",
-    trackId: "track_id",
-    targetDate: "target_date",
-    status: "status",
-  });
-  if (set.assignments) {
-    run(
-      db,
-      `UPDATE goals SET ${set.assignments} WHERE user_id=? AND id=?`,
-      ...set.values,
-      user,
-      id,
-    );
-  }
-  return getGoal(user, id);
-}
-export function deleteGoal(user: UserId, id: number): boolean {
-  return run(
-    getDb(),
-    "DELETE FROM goals WHERE user_id=? AND id=?",
-    user,
-    id,
-  ).changes > 0;
+export function deleteGoal(user: U, id: number): boolean {
+  if (!getGoal(user, id)) return false;
+  run(getDb(), "DELETE FROM goals WHERE id=? AND user_id=?", id, user);
+  return true;
 }

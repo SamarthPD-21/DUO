@@ -1,73 +1,63 @@
-import { createHash } from "node:crypto";
-import { getDb, run } from "./db";
-import { verifyPassword } from "./auth";
-import { MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH, savePasswords } from "./password-file.mjs";
-import type { UserId } from "../types";
+import type { U } from "../types";
+import { randomBytes } from "node:crypto";
+import { json, HttpError } from "@/lib/server/http";
 
-const WINDOW_MS = 15 * 60 * 1000;
-const MAX_TRIES = 5;
-const tries = new Map<UserId, { count: number; since: number }>();
-let writing: Promise<unknown> = Promise.resolve();
+import { getDb, one, run, tx } from "@/lib/server/db";
+import {
+  cookieHeader,
+  credentials,
+  matches,
+  unchanged,
+  createSessionInDb,
+  derive,
+} from "@/lib/server/auth";
 
-export type ChangeResult =
-  | { ok: true }
-  | { ok: false; status: number; error: string };
-
-/** Counts every attempt, right or wrong, so the "already in use" check cannot be used to guess a password. */
-function allowAttempt(user: UserId, now: number): boolean {
-  const entry = tries.get(user);
-  if (!entry || now - entry.since > WINDOW_MS) {
-    tries.set(user, { count: 1, since: now });
-    return true;
+export async function changePassword(u: U, current: string, next: string) {
+  const db = getDb();
+  const key = "password:failed:" + u;
+  const windowMs = 15 * 60000;
+  function failures(now: number) {
+    const row = one<{ value: string }>(db, "SELECT value FROM meta WHERE key=?", key);
+    const times: unknown = JSON.parse(row?.value ?? "[]");
+    return Array.isArray(times)
+      ? times.filter((v): v is number => typeof v === "number" && v > now - windowMs)
+      : [];
   }
-  entry.count += 1;
-  return entry.count <= MAX_TRIES;
-}
-
-export function resetPasswordAttempts(): void {
-  tries.clear();
-}
-
-/**
- * Changes the signed-in person's password after checking the current one. Other sessions of that person are
- * signed out; the session making the change stays signed in.
- */
-export async function changePassword(
-  user: UserId,
-  currentToken: string,
-  current: unknown,
-  next: unknown,
-  now = Date.now(),
-): Promise<ChangeResult> {
-  if (process.env.DUO_SAMU_PASSWORD || process.env.DUO_SANSU_PASSWORD) {
-    return { ok: false, status: 409, error: "Passwords are set by the server's environment and can't be changed here." };
-  }
-  if (typeof current !== "string" || typeof next !== "string" || current.length > MAX_PASSWORD_LENGTH) {
-    return { ok: false, status: 400, error: "Enter your current and new password." };
-  }
-  if (next.length < MIN_PASSWORD_LENGTH || next.length > MAX_PASSWORD_LENGTH) {
-    return { ok: false, status: 400, error: `The new password needs at least ${MIN_PASSWORD_LENGTH} characters.` };
-  }
-  if (!allowAttempt(user, now)) {
-    return { ok: false, status: 429, error: "Too many attempts. Try again in 15 minutes." };
-  }
-  if ((await verifyPassword(current)) !== user) {
-    return { ok: false, status: 403, error: "Your current password is not right." };
-  }
-  if (next === current) {
-    return { ok: false, status: 400, error: "Pick a password you are not using now." };
-  }
-  // Each password decides who signs in, so two people can never share one.
-  if ((await verifyPassword(next)) !== null) {
-    return { ok: false, status: 400, error: "That password can't be used. Pick a different one." };
-  }
-
-  const save = writing.then(() => savePasswords({ [user]: next }));
-  writing = save.catch(() => undefined);
-  await save;
-
-  const tokenHash = createHash("sha256").update(currentToken).digest("hex");
-  run(getDb(), "DELETE FROM sessions WHERE user_id=? AND token_hash<>?", user, tokenHash);
-  tries.delete(user);
-  return { ok: true };
+  const limited = (first: number) =>
+    json(
+      { error: "limited", retryAfter: Math.max(1, Math.ceil((first + windowMs - Date.now()) / 1000)) },
+      429,
+    );
+  const recent = failures(Date.now());
+  if (recent.length >= 5) return limited(recent[0]);
+  const before = credentials();
+  const valid = await matches(
+    current,
+    before.find((r) => r.id === u)!,
+  );
+  const reused =
+    valid &&
+    (current === next ||
+      (await matches(
+        next,
+        before.find((r) => r.id !== u)!,
+      )));
+  const salt = randomBytes(16);
+  const hash = valid && !reused ? await derive(next, salt) : null;
+  return tx(db, () => {
+    if (!unchanged(before)) throw new HttpError(409, "conflict");
+    const now = Date.now();
+    const times = failures(now);
+    if (times.length >= 5) return limited(times[0]);
+    if (!valid) {
+      times.push(now);
+      run(db, "INSERT OR REPLACE INTO meta(key,value) VALUES(?,?)", key, JSON.stringify(times));
+      return times.length >= 5 ? limited(times[0]) : json({ error: "forbidden" }, 403);
+    }
+    if (!hash) throw new HttpError(400, "invalid");
+    run(db, "UPDATE people SET salt=?,hash=?,revision=revision+1 WHERE id=?", salt, hash, u);
+    run(db, "DELETE FROM meta WHERE key=?", key);
+    run(db, "DELETE FROM sessions WHERE user_id=?", u);
+    return json({ ok: true }, 200, { "Set-Cookie": cookieHeader(createSessionInDb(db, u, now).token) });
+  });
 }
