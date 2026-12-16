@@ -6,6 +6,8 @@ const scriptSrc = process.env.NODE_ENV === "production"
   : "script-src 'self' 'unsafe-inline' 'unsafe-eval'";
 
 const nextConfig: NextConfig = {
+  // Tests build into their own folder so they never replace the build a running server is using.
+  distDir: process.env.DUO_DIST_DIR || ".next",
   poweredByHeader: false,
   experimental: { proxyClientMaxBodySize: 64 * 1024 },
   async headers() {

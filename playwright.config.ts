@@ -45,8 +45,9 @@ export default defineConfig({
   webServer: {
     command:
       `rm -rf ${DATA_DIR} && rm -f .next/dev/lock && printf '%s\\n%s\\n%s\\n%s\\n' ${E2E.passwords.samu} ${E2E.passwords.samu} ` +
-      `${E2E.passwords.sansu} ${E2E.passwords.sansu} | DUO_DATA_DIR=${DATA_DIR} node --import ./scripts/ts-resolver.mjs scripts/setup.mjs && npm run build && ` +
-      `DUO_DATA_DIR=${DATA_DIR} DUO_ORIGIN=${E2E.baseURL} DUO_MAX_ATTEMPTS=10 DUO_LOCK_MINUTES=15 npx next start -p ${PORT}`,
+      `${E2E.passwords.sansu} ${E2E.passwords.sansu} | DUO_DATA_DIR=${DATA_DIR} node --import ./scripts/ts-resolver.mjs scripts/setup.mjs && DUO_DIST_DIR=.next-e2e npm run build && ` +
+      `DUO_DIST_DIR=.next-e2e DUO_DATA_DIR=${DATA_DIR} DUO_ORIGIN=${E2E.baseURL} DUO_MAX_ATTEMPTS=10 DUO_LOCK_MINUTES=15 ` +
+      `npx next start -p ${PORT}`,
     url: `${E2E.baseURL}/login`,
     reuseExistingServer: false,
     timeout: 300_000,
