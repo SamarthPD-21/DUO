@@ -205,10 +205,10 @@ test('say hi keeps drafts, sends love and marks only displayed mail', async ({ b
     if (m && r.method() === 'PUT') seen.push(Number(m[1]))
   })
   await samu.goto('/')
-  await wall(samu).getByRole('button', { name: 'Say hi' }).click()
-  const dialog = samu.getByRole('dialog', { name: /Sansu today/ })
-  const field = dialog.getByLabel('Say hi')
-  await expect(field).toBeFocused()
+  await samu.getByRole('button', { name: /^Chat/ }).click()
+  const dialog = samu.getByRole('dialog', { name: 'Chat with Sansu' })
+  const field = dialog.getByRole('textbox', { name: 'Chat message' })
+  await expect(dialog.getByRole('button', { name: 'Back' })).toBeFocused()
   await dialog.getByRole('button', { name: 'Thinking of you' }).click()
   await expect(field).toHaveValue('Thinking of you')
   await expect(dialog.getByRole('button', { name: 'Proud of you' })).toHaveCount(0)
@@ -233,7 +233,7 @@ test('say hi keeps drafts, sends love and marks only displayed mail', async ({ b
   const list = (await (await samuApi.get('/api/cheers')).json()) as { items: { id: number; fromUser: UserId }[] }
   const mine = list.items.filter((c) => c.fromUser === 'samu').map((c) => c.id)
   expect(seen.filter((id) => mine.includes(id))).toEqual([])
-  await dialog.getByLabel('Close').click()
+  await dialog.getByRole('button', { name: 'Back' }).click()
 
   // The partner view never shows private reflections.
   const past = plusDays(todayInAppTz(), -42)

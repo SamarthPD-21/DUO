@@ -1,15 +1,8 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
 import type { Day } from '@/lib/types'
-import { isAbort } from '@/lib/client/api'
 import { formatLongDate } from '@/lib/client/dates'
-import { useCalmMotion } from '@/lib/client/motion'
-import { useDraftGuard } from '@/lib/client/live'
 import { Sheet } from '@/components/ui/Sheet'
-import { useConversation } from './useConversation'
-import { useCheerReceipts } from './useCheerReceipts'
-import { MailHeart, SendHearts, Suggestions } from './CheerParts'
 
 function PartnerSummary({ day }: { day: Day }) {
   const partner = day.members[day.me.partner.id]
@@ -45,130 +38,13 @@ function PartnerSummary({ day }: { day: Day }) {
   )
 }
 
-export function PartnerSheet({ day, open, focusMessage, onClose }: {
-  day: Day
-  open: boolean
-  focusMessage?: boolean
-  onClose: () => void
-}) {
-  const meId = day.me.id
-  const nickname = day.me.partner.nickname
-  const { reduced } = useCalmMotion()
-  const [sentSeq, setSentSeq] = useState(0)
-  const [sent, setSent] = useState(false)
-  const [message, setMessage] = useState('')
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  const taRef = useRef<HTMLTextAreaElement>(null)
-  useDraftGuard(open && message.trim().length > 0)
-  const thread = useConversation(open)
-  const { cheers, loaded } = thread
-  const { listRef, popped, failed, retry } = useCheerReceipts({
-    open: open && loaded, meId, cheers, onSeen: thread.markLocal,
-  })
-
-  useEffect(() => {
-    if (!open || !focusMessage || !loaded) return
-    const timer = window.setTimeout(() => taRef.current?.focus(), 60)
-    return () => window.clearTimeout(timer)
-  }, [open, focusMessage, loaded])
-
-  async function send(e: React.FormEvent) {
-    e.preventDefault()
-    const text = message.trim()
-    if (!text || busy) return
-    setBusy(true)
-    setError(null)
-    setSent(false)
-    try {
-      await thread.send(text)
-      setMessage('')
-      setSent(true)
-      setSentSeq((n) => n + 1)
-    } catch (err) {
-      // The typed text stays in the field so trying again needs no retyping.
-      if (!isAbort(err)) setError('Couldn’t send. Try again.')
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  const title = day.date === day.me.today ? `${nickname} today` : `${nickname} · ${formatLongDate(day.date)}`
+export function PartnerSheet({ day, open, onClose }: { day: Day; open: boolean; onClose: () => void }) {
+  const name = day.me.partner.nickname
+  const title = day.date === day.me.today ? `${name} today` : `${name} · ${formatLongDate(day.date)}`
 
   return (
-    <Sheet open={open} title={title} onClose={onClose} busy={busy}>
-      <div className="space-y-4">
-        <PartnerSummary day={day} />
-        <hr className="rule" />
-        <form onSubmit={send} className="space-y-2">
-          <label className="field-label" htmlFor="cheer-msg">Say hi</label>
-          <textarea
-            ref={taRef}
-            id="cheer-msg"
-            className="field min-h-[88px]"
-            value={message}
-            onChange={(e) => {
-              setMessage(e.target.value)
-              setSent(false)
-            }}
-            maxLength={280}
-            readOnly={busy}
-          />
-          {message.trim() === '' ? (
-            <Suggestions
-              onPick={(text) => {
-                setMessage(text)
-                setSent(false)
-                taRef.current?.focus()
-              }}
-            />
-          ) : null}
-          <div className="sheet-actions items-center justify-between">
-            <p className="meta">{message.length}/280</p>
-            <span className="relative inline-flex">
-              <button className="btn-primary" type="submit" disabled={busy || !message.trim()}>
-                {busy ? 'Sending…' : 'Send'}
-              </button>
-              <SendHearts seq={sentSeq} reduced={reduced} />
-            </span>
-          </div>
-          <p role="status" className="meta text-pine">{sent ? 'Sent.' : ''}</p>
-        </form>
-        {error ? <p role="alert" className="error-text">{error}</p> : null}
-        {thread.loadError ? (
-          <p role="alert" className="error-text">
-            {thread.loadError} <button type="button" className="btn-link" onClick={thread.retryLoad}>Try again</button>
-          </p>
-        ) : null}
-        {failed.length > 0 ? (
-          <div className="flex items-center gap-2">
-            <p className="meta">Some messages were not marked seen.</p>
-            <button type="button" className="btn-link" onClick={retry}>Try again</button>
-          </div>
-        ) : null}
-        <div ref={listRef} className="space-y-2">
-          {!loaded ? (
-            <p className="meta">Loading…</p>
-          ) : cheers.length === 0 ? (
-            <p className="meta">No messages yet.</p>
-          ) : (
-            cheers.map((c) => (
-              <div key={c.id} data-cheer-id={c.id} className="border-t border-rule pt-2">
-                <p className="meta flex items-center gap-1">
-                  <span>{c.fromUser === meId ? 'You' : nickname}</span>
-                  {c.fromUser !== meId && popped.includes(c.id) ? <MailHeart id={c.id} reduced={reduced} /> : null}
-                </p>
-                <p className="mt-1 whitespace-pre-wrap text-[0.9375rem] text-ink">{c.message}</p>
-              </div>
-            ))
-          )}
-          {thread.hasOlder ? (
-            <button type="button" className="btn-link" disabled={thread.loadingMore} onClick={() => void thread.loadMore()}>
-              {thread.loadingMore ? 'Loading…' : 'Load more'}
-            </button>
-          ) : null}
-        </div>
-      </div>
+    <Sheet open={open} title={title} onClose={onClose}>
+      <div className="space-y-4"><PartnerSummary day={day} /></div>
     </Sheet>
   )
 }

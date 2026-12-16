@@ -19,11 +19,13 @@ const BODY = 'min-h-0 overflow-y-auto overscroll-contain px-4 py-4 sm:px-6 [--sh
  * A modal sheet. While `busy` (a write is in flight) every way of closing it is
  * refused, so a late response can never land in a sheet opened after this one.
  */
-export function Sheet({ open, title, onClose, busy = false, children }: {
+export function Sheet({ open, title, onClose, busy = false, variant = 'sheet', titleIcon, children }: {
   open: boolean
   title: string
   onClose: () => void
   busy?: boolean
+  variant?: 'sheet' | 'drawer'
+  titleIcon?: React.ReactNode
   children: React.ReactNode
 }) {
   const ref = useRef<HTMLDialogElement>(null)
@@ -31,6 +33,9 @@ export function Sheet({ open, title, onClose, busy = false, children }: {
   const onCloseRef = useRef(onClose)
   const busyRef = useRef(busy)
   const { reduced } = useCalmMotion()
+  const drawer = variant === 'drawer'
+  const panel = drawer ? 'flex h-full flex-col overflow-hidden' : PANEL
+  const animation = reduced ? '' : 'motion-safe:animate-[sheet-in_180ms_ease-out]'
 
   useEffect(() => {
     onCloseRef.current = onClose
@@ -78,27 +83,31 @@ export function Sheet({ open, title, onClose, busy = false, children }: {
     <dialog
       ref={ref}
       aria-labelledby={titleId}
-      className={DIALOG}
+      className={drawer
+        ? 'm-0 ml-auto h-dvh max-h-dvh w-full max-w-full bg-paper p-0 backdrop:bg-ink/25 md:w-[28rem]'
+        : DIALOG}
       onClick={(e) => {
         if (e.target === ref.current) requestClose()
       }}
     >
       {open ? (
-        <div className="flex min-h-full items-end sm:items-center">
-          <div className={`${PANEL} ${reduced ? '' : 'motion-safe:animate-[sheet-in_180ms_ease-out]'}`}>
+        <div className={drawer ? 'h-full' : 'flex min-h-full items-end sm:items-center'}>
+          <div className={`${panel} ${animation}`}>
             <div className="flex items-center justify-between gap-3 border-b border-rule px-4 py-3 sm:px-6">
-              <h2 id={titleId} className="text-[1.25rem] leading-[1.625rem] font-semibold text-ink">{title}</h2>
+              <h2 id={titleId} className="flex items-center gap-2 text-[1.25rem] leading-[1.625rem] font-semibold text-ink">
+                {titleIcon}{title}
+              </h2>
               <button
                 type="button"
                 className="btn-ghost min-w-[44px] px-2"
-                aria-label="Close"
+                aria-label={drawer ? 'Back' : 'Close'}
                 disabled={busy}
                 onClick={requestClose}
               >
-                Close
+                {drawer ? 'Back' : 'Close'}
               </button>
             </div>
-            <div className={BODY}>{children}</div>
+            <div className={drawer ? 'flex min-h-0 flex-1 flex-col px-4 py-4 sm:px-6' : BODY}>{children}</div>
           </div>
         </div>
       ) : null}

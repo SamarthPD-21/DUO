@@ -59,7 +59,7 @@ function Wave({ owner, today }: { owner: U; today: string }) {
   )
 }
 
-export function TodayHeader({ owner, date, today, marked, inkSeq, hasMission, canCheckin, onIntention, onCheckin }: {
+export function TodayHeader({ owner, date, today, marked, inkSeq, hasMission, canCheckin, onIntention, onCheckin, onChat, unread }: {
   owner: U
   date: string
   today: string
@@ -70,6 +70,8 @@ export function TodayHeader({ owner, date, today, marked, inkSeq, hasMission, ca
   canCheckin: boolean
   onIntention: () => void
   onCheckin: () => void
+  onChat: () => void
+  unread: number
 }) {
   const router = useRouter()
   const dateRef = useRef<HTMLInputElement>(null)
@@ -136,14 +138,27 @@ export function TodayHeader({ owner, date, today, marked, inkSeq, hasMission, ca
           <div className="mt-1 h-[10px]" aria-hidden="true" />
         )}
       </div>
+      <div className="flex shrink-0 flex-row-reverse items-center gap-1">
+      <button type="button" className="btn-ghost gap-2" aria-haspopup="dialog" onClick={onChat}>
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7"
+          strokeLinejoin="round" aria-hidden="true">
+          <path d="M4 4h16v12H9l-5 4V4Z" />
+        </svg>
+        Chat
+        {unread > 0 ? <span className="text-pine" role="img" aria-label={`${unread} unread messages`}>{unread}</span> : null}
+      </button>
       <details ref={optionsRef} className="relative">
         <summary
           className={
-            'flex min-h-[44px] cursor-pointer list-none items-center px-2 text-[0.875rem] text-graphite '
-            + 'underline underline-offset-2'
+            'flex min-h-[44px] cursor-pointer list-none items-center gap-1 rounded-[var(--radius-action,10px)] '
+            + 'px-3 text-[0.875rem] font-semibold text-graphite hover:text-ink'
           }
         >
           Date options
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
+            strokeLinecap="round" aria-hidden="true">
+            <path d="m6 9 6 6 6-6" />
+          </svg>
         </summary>
         <div className="absolute right-0 z-10 mt-1 w-44 border border-rule bg-paper p-2 shadow-sm">
           <button type="button" className="btn-link w-full justify-start" onClick={() => choose(onIntention)}>
@@ -156,6 +171,7 @@ export function TodayHeader({ owner, date, today, marked, inkSeq, hasMission, ca
           ) : null}
         </div>
       </details>
+      </div>
     </div>
   )
 }

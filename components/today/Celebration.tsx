@@ -58,28 +58,3 @@ export function MeetingHeart({ animate }: { animate: boolean }) {
     </span>
   )
 }
-
-/**
- * The two signature lines from the wordmark, running under the wall and
- * curling up at their tips. Decorative only.
- */
-export function SignatureStrokes() {
-  return (
-    <svg aria-hidden="true" focusable="false" width="48" height="16" viewBox="0 0 48 16" className="mx-auto block">
-      <path
-        d="M4 7 C4 10 6 10 9 10 H36 C40 10 42 9 43 5"
-        stroke="var(--color-samu, #206149)"
-        strokeWidth="1.8"
-        strokeLinecap="round"
-        fill="none"
-      />
-      <path
-        d="M8 11 C8 14 10 14 13 14 H38 C42 14 44 13 45 9"
-        stroke="var(--color-sansu, #963F30)"
-        strokeWidth="1.8"
-        strokeLinecap="round"
-        fill="none"
-      />
-    </svg>
-  )
-}

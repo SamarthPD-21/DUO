@@ -4,19 +4,8 @@ import { useSyncExternalStore } from 'react'
 import type { U } from '@/lib/types'
 import { sendFocusOnce } from './focusSend'
 import { notifyDataChanged } from './live'
-import {
-  TIMER_CHANGE_EVENT,
-  elapsedMinutes,
-  loadPending,
-  loadTimer,
-  pause,
-  resume,
-  savePending,
-  saveTimer,
-  timerIsVolatile,
-  type PendingFocusSave,
-  type TimerState,
-} from './timer'
+import { TIMER_CHANGE_EVENT, elapsedMinutes, loadPending, loadTimer, pause, remainingNow, resume } from './timer'
+import { savePending, saveTimer, timerIsVolatile, type PendingFocusSave, type PomoInfo, type TimerState } from './timer'
 
 /**
  * One focus timer per tab, shared by the shell banner and the Focus sheet.
@@ -48,6 +37,13 @@ function compute(): FocusTimerSnapshot {
   const timer = loadTimer()
   const stored = timer ? loadPending('timer', timer.owner) : null
   const pending = timer && stored && stored.requestId === timer.requestId ? stored : null
+  // Backwards compatible: if no mode field, default to countdown
+  if (timer && timer.mode === undefined) timer.mode = 'countdown'
+  if (timer && timer.mode === 'countup') {
+    // Ensure elapsedOffset and runningTimestamp are initialized
+    timer.elapsedOffset ??= 0
+    timer.runningTimestamp ??= timer.startedAt ?? Date.now()
+  }
   return { ...status, timer, pending, volatile: Boolean(timer) && timerIsVolatile() }
 }
 
@@ -61,13 +57,9 @@ function setStatus(next: Partial<Status>) {
   emit()
 }
 
-function onStorage(e: StorageEvent) {
-  if (e.key === null || e.key.startsWith('duo.')) emit()
-}
+const onStorage = (e: StorageEvent) => { if (e.key === null || e.key.startsWith('duo.')) emit() }
 
-function onVisible() {
-  if (document.visibilityState === 'visible') emit()
-}
+const onVisible = () => { if (document.visibilityState === 'visible') emit() }
 
 function subscribe(cb: () => void) {
   if (listeners.size === 0) {
@@ -91,9 +83,7 @@ function getSnapshot(): FocusTimerSnapshot {
   return snapshot
 }
 
-function getServerSnapshot(): FocusTimerSnapshot {
-  return EMPTY
-}
+const getServerSnapshot = (): FocusTimerSnapshot => EMPTY
 
 export function useFocusTimer(owner: U): FocusTimerSnapshot {
   const s = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot)
@@ -107,12 +97,14 @@ export function startTimer(input: {
   trackId: number | null
   taskId: number | null
   minutes: number
+  mode?: 'countup' | 'countdown'
+  pomo?: PomoInfo
 }): boolean {
   const current = loadTimer()
   if (current && current.owner === input.owner) return false
   const dur = input.minutes * 60
   setStatus(CLEAR)
-  saveTimer({
+  const timerState: TimerState = {
     requestId: crypto.randomUUID(),
     owner: input.owner,
     date: input.date,
@@ -122,7 +114,10 @@ export function startTimer(input: {
     remainingSec: dur,
     running: true,
     startedAt: Date.now(),
-  })
+    ...(input.mode === 'countup' ? { mode: 'countup', elapsedOffset: 0, runningTimestamp: Date.now() } : {}),
+    ...(input.pomo ? { pomo: input.pomo } : {}),
+  }
+  saveTimer(timerState)
   return true
 }
 
@@ -142,6 +137,12 @@ export function pauseTimer() {
 export function resumeTimer() {
   const timer = lockedTimer()
   if (timer && !timer.running) saveTimer(resume(timer))
+}
+
+/** Stops a running timer whose time is up, so it waits at zero instead of ending again on reload. */
+export function finishTimer() {
+  const timer = lockedTimer()
+  if (timer && timer.running && remainingNow(timer) <= 0) saveTimer(pause(timer))
 }
 
 async function send(payload: PendingFocusSave): Promise<boolean> {
@@ -173,7 +174,8 @@ async function send(payload: PendingFocusSave): Promise<boolean> {
 export async function saveTimerFocus(): Promise<boolean> {
   if (status.savingId) return false
   const timer = loadTimer()
-  if (!timer) return false
+  // A Pomodoro break is rest, never focus: it has nothing to save.
+  if (!timer || timer.pomo?.phase === 'break') return false
   if (status.conflict) return false
   let pending = loadPending('timer', timer.owner)
   if (!pending || pending.requestId !== timer.requestId) {

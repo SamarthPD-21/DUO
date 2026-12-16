@@ -133,6 +133,8 @@ export type Agenda = {
   contests: Contest[];
   goals: Goal[];
 };
+export type WorkCount = { tasks: number; focusMinutes: number; solved: number };
+export type WorkDay = { date: D; members: Pair<WorkCount> };
 export type Day = {
   me: Me;
   date: D;
@@ -145,6 +147,7 @@ export type Day = {
   connected: J[];
   marked: boolean;
   yesterdayOpen: Task[];
+  work: WorkDay[];
 };
 export type Week = { me: Me; days: Agenda[]; tracks: Track[] };
 type Feed = { platform: J; goodAt: Maybe; error: string | null };

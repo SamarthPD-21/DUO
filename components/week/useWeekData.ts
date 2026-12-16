@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import type { Deadline, Goal, Note, Slot, Week } from '@/lib/types'
 import { api, isAbort } from '@/lib/client/api'
 import { mondayOf } from '@/lib/client/dates'
+import { DATA_CHANGED_EVENT } from '@/lib/client/live'
 
 /**
  * Loads the week and its shared lists, refreshing on focus and every minute. When the day
@@ -63,13 +64,16 @@ export function useWeekData(initial: Week, selectedDate: string, explicitDate: b
     const refreshIfVisible = () => {
       if (document.visibilityState === 'visible') void refresh()
     }
-    const t = window.setTimeout(() => void refresh(), 0)
+    const onChanged = () => void refresh()
+    const t = window.setTimeout(onChanged, 0)
     const tick = window.setInterval(refreshIfVisible, 60000)
     document.addEventListener('visibilitychange', refreshIfVisible)
+    window.addEventListener(DATA_CHANGED_EVENT, onChanged)
     return () => {
       window.clearTimeout(t)
       window.clearInterval(tick)
       document.removeEventListener('visibilitychange', refreshIfVisible)
+      window.removeEventListener(DATA_CHANGED_EVENT, onChanged)
       req.current?.abort()
     }
   }, [refresh])

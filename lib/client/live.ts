@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { isAbort } from './api'
 
-const DATA_CHANGED_EVENT = 'duo:data-changed'
+export const DATA_CHANGED_EVENT = 'duo:data-changed'
 const REFRESH_MS = 60_000
 
 /** Tells open planner pages that shared data changed in this tab. */

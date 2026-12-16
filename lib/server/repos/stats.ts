@@ -13,6 +13,7 @@ import { countSolved, dailySolves } from "./dsa";
 import { listJudgeStats } from "./judges";
 import { listContests } from "./contests";
 import { listDueProblems } from "./problems";
+import { workHistory } from "./work";
 
 export function getDay(user: U, date: string, now = Date.now()): Day {
   const me = meFor(user, now);
@@ -48,6 +49,7 @@ export function getDay(user: U, date: string, now = Date.now()): Day {
     connected: listJudgeStats(user).map((s) => s.platform),
     marked,
     yesterdayOpen: date === me.today ? yesterday : [],
+    work: workHistory(me.today),
   };
 }
 export function getWeek(user: U, from: string, now = Date.now()): Week {

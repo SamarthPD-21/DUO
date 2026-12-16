@@ -26,25 +26,28 @@ test.describe('v5 flows', () => {
     await expect(samuPage.getByRole('checkbox', { name: `Mark ${title} as not done` })).toBeChecked()
 
     await sansuPage.goto('/')
-    await sansuPage.getByRole('button', { name: /Samu/ }).click()
+    await sansuPage.getByRole('button', { name: 'Samu’s day' }).click()
     const dialog = sansuPage.getByRole('dialog', { name: /Samu today/ })
     await expect(dialog.getByText(title)).toBeVisible()
     await expect(dialog.getByText('Tasks done')).toBeVisible()
-    const msg = uniqueTitle('Hi')
-    await dialog.getByLabel('Say hi').fill(msg)
-    await dialog.getByRole('button', { name: 'Send' }).click()
-    await expect(dialog.getByText(msg)).toBeVisible()
     await dialog.getByLabel('Close').click()
+    await sansuPage.getByRole('button', { name: /^Chat/ }).click()
+    const chat = sansuPage.getByRole('dialog', { name: 'Chat with Samu' })
+    const msg = uniqueTitle('Hi')
+    await chat.getByRole('textbox', { name: 'Chat message' }).fill(msg)
+    await chat.getByRole('button', { name: 'Send' }).click()
+    await expect(chat.getByText(msg)).toBeVisible()
+    await chat.getByRole('button', { name: 'Back' }).click()
 
     await samuPage.goto('/')
     await expect(samuPage.getByLabel(/unread messages/)).toBeVisible()
-    await samuPage.getByRole('button', { name: /Sansu/ }).click()
-    const samuDialog = samuPage.getByRole('dialog', { name: /Sansu today/ })
+    await samuPage.getByRole('button', { name: /^Chat/ }).click()
+    const samuDialog = samuPage.getByRole('dialog', { name: 'Chat with Sansu' })
     await expect(samuDialog.getByText(msg)).toBeVisible()
     // Messages are marked seen only once displayed: bring every message (including
     // older unread ones left by other specs) into view before closing.
     const messages = samuDialog.locator('[data-cheer-id]')
-    await expect(messages.first()).toContainText(msg)
+    await expect(messages.last()).toContainText(msg)
     for (const item of await messages.all()) {
       await item.scrollIntoViewIfNeeded()
       // Let the visibility observer see this position before moving on.
@@ -53,7 +56,7 @@ test.describe('v5 flows', () => {
       )
     }
     await samuPage.waitForLoadState('networkidle')
-    await samuDialog.getByLabel('Close').click()
+    await samuDialog.getByRole('button', { name: 'Back' }).click()
     await expect(async () => {
       await samuPage.reload()
       await expect(samuPage.getByLabel(/unread messages/)).toHaveCount(0, { timeout: 2_000 })

@@ -1,9 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { NextRequest } from "next/server";
-import { autoImplementMethods } from "next/dist/server/route-modules/app-route/helpers/auto-implement-methods.js";
 import { call, request } from "../harness";
-import { today, future, first, second, post, patch, get, problem, slot } from "./context";
+import { today, future, first, second, post, patch, get, problem, slot, task, block, db } from "./context";
 
 // Shared records, tracks and strict input checks.
 test("Shared notes reject stale saves and deletes", async () => {
@@ -39,19 +37,35 @@ test("Shared notes reject stale saves and deletes", async () => {
   await call(name + "?version=3", "DELETE", first);
   await call(name + "?version=3", "DELETE", first, undefined, 404);
 });
-test("Referenced tracks reject deletion", async () => {
-  const route = "tracks/1";
-  const handlers = await import("../../../app/api/tracks/[id]/route");
-  const methods = autoImplementMethods({
-    ...handlers,
-    PATCH: (req) => handlers.PATCH(req, { params: Promise.resolve({ id: "1" }) }),
-  });
-  const response = await methods.DELETE(new NextRequest(request(route, "DELETE", first)), {});
-  assert.ok(response instanceof Response);
-  assert.equal(response.status, 405);
+test("Track deletion is owner-only and keeps linked records", async () => {
+  const track = (await post("tracks", { name: "Track to remove" })).data;
+  const trackId = track.id;
+  const route = "tracks/" + trackId;
   await patch(route, { name: "renamed" });
   await call(route, "PATCH", second, { name: "foreign" }, 404);
-  assert.equal((await get("tracks")).data[0].name, "renamed");
+  assert.equal((await get("tracks")).data.find((row: { id: number }) => row.id === trackId).name, "renamed");
+
+  const linkedTask = (await post("tasks", { ...task, pinned: false, trackId })).data;
+  const goal = (await post("goals", { title: "Keep", description: "", targetDate: null, trackId, status: "active" })).data;
+  const focus = (await post("focus", {
+    date: today, trackId, taskId: linkedTask.id, minutes: 20, note: "", requestId: crypto.randomUUID(),
+  })).data;
+  const linkedBlock = (await post("blocks", { ...block, trackId })).data;
+  const linked = { tasks: linkedTask.id, goals: goal.id, focus: focus.id, blocks: linkedBlock.id };
+  for (const [table, id] of Object.entries(linked)) {
+    assert.equal(db.prepare(`SELECT track_id FROM ${table} WHERE id=?`).get(id)?.track_id, trackId);
+  }
+
+  await call(route, "DELETE", "", undefined, 401);
+  await call(route, "DELETE", second, undefined, 404);
+  assert.equal(db.prepare("SELECT track_id FROM tasks WHERE id=?").get(linkedTask.id)?.track_id, trackId);
+  await call(route, "DELETE", first);
+  await call(route, "DELETE", first, undefined, 404);
+
+  for (const [table, id] of Object.entries(linked)) {
+    assert.equal(db.prepare(`SELECT track_id FROM ${table} WHERE id=?`).get(id)?.track_id, null);
+  }
+  assert.equal(db.prepare("SELECT task_id FROM focus WHERE id=?").get(focus.id)?.task_id, linkedTask.id);
 });
 test("Strict queries, Unicode and duplicate links", async () => {
   for (const url of [

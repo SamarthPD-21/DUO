@@ -5,17 +5,17 @@ import type { Me } from '@/lib/types'
 import { isAbort } from '@/lib/client/api'
 import { useDraftGuard } from '@/lib/client/live'
 import { useCalmMotion } from '@/lib/client/motion'
-import { SendHearts } from './CheerParts'
+import { Sheet } from '@/components/ui/Sheet'
+import { MailHeart, SendHearts, Suggestions } from './CheerParts'
 import { useCheerReceipts } from './useCheerReceipts'
 import { useConversation } from './useConversation'
 
-export function HomeChat({ me, unread, onClose }: {
+export function HomeChat({ me, open, onClose }: {
   me: Me
-  unread: number
+  open: boolean
   onClose: () => void
 }) {
   const id = useId()
-  const [open, setOpen] = useState(false)
   const [message, setMessage] = useState('')
   const [sending, setSending] = useState(false)
   const [sendError, setSendError] = useState(false)
@@ -23,7 +23,11 @@ export function HomeChat({ me, unread, onClose }: {
   const thread = useConversation(open)
   const { reduced } = useCalmMotion()
   const follow = useRef(true)
-  const { listRef, failed, retry } = useCheerReceipts({
+  const scrollTop = useRef(0)
+  const wasOpen = useRef(false)
+  const composer = useRef<HTMLTextAreaElement>(null)
+  const [sent, setSent] = useState(false)
+  const { listRef, popped, failed, retry } = useCheerReceipts({
     open: open && thread.loaded, meId: me.id, cheers: thread.cheers, onSeen: thread.markLocal,
   })
   useDraftGuard(Boolean(message.trim()))
@@ -31,7 +35,11 @@ export function HomeChat({ me, unread, onClose }: {
   const newest = thread.cheers[0]?.id
   useEffect(() => {
     const list = listRef.current
-    if (open && follow.current && list) list.scrollTop = list.scrollHeight
+    if (open && list) {
+      if (follow.current) list.scrollTop = list.scrollHeight
+      else if (!wasOpen.current) list.scrollTop = scrollTop.current
+    }
+    wasOpen.current = open
   }, [open, newest, listRef])
 
   const time = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: me.timeZone })
@@ -46,6 +54,7 @@ export function HomeChat({ me, unread, onClose }: {
       follow.current = true
       await thread.send(text)
       setMessage('')
+      setSent(true)
       setSentSeq((value) => value + 1)
     } catch (error) {
       if (!isAbort(error)) setSendError(true)
@@ -54,32 +63,18 @@ export function HomeChat({ me, unread, onClose }: {
     }
   }
 
-  function toggle() {
-    if (open) onClose()
-    else follow.current = true
-    setOpen(!open)
-  }
+  const partnerMark = me.partner.id === 'samu' ? 'rounded-md bg-pine' : 'rounded-full bg-clay'
 
   return (
-    <section aria-labelledby={`${id}-heading`} className="raised mt-4 px-4">
-      <div className="flex min-h-[56px] items-center justify-between gap-3">
-        <h2 id={`${id}-heading`} className="font-semibold text-ink">
-          <span aria-hidden="true" className="mr-2 text-rose">♥</span>
-          Chat with {me.partner.nickname}
-        </h2>
-        <button
-          type="button"
-          className="btn-ghost shrink-0"
-          aria-expanded={open}
-          aria-controls={id}
-          onClick={toggle}
-        >
-          {open ? 'Hide chat' : 'Open chat'}
-          {!open && unread > 0 ? <span className="ml-2 text-pine">({unread})</span> : null}
-        </button>
-      </div>
-
-      <div id={id} hidden={!open} className="space-y-3 border-t border-rule pb-4 pt-3">
+    <Sheet
+      open={open}
+      title={`Chat with ${me.partner.nickname}`}
+      titleIcon={<span aria-hidden="true" className={`size-3 ${partnerMark}`} />}
+      onClose={onClose}
+      busy={sending}
+      variant="drawer"
+    >
+      <div className="flex min-h-0 flex-1 flex-col gap-3 pb-[env(safe-area-inset-bottom)]">
         {thread.hasOlder ? (
           <button
             type="button"
@@ -95,9 +90,10 @@ export function HomeChat({ me, unread, onClose }: {
           role="log"
           aria-label="Chat messages"
           tabIndex={0}
-          className="max-h-[19rem] space-y-2 overflow-y-auto overscroll-contain px-1 py-1"
+          className="min-h-0 flex-1 space-y-2 overflow-y-auto overscroll-contain px-1 py-1"
           onScroll={(event) => {
             const list = event.currentTarget
+            scrollTop.current = list.scrollTop
             follow.current = list.scrollHeight - list.scrollTop - list.clientHeight < 48
           }}
         >
@@ -115,6 +111,7 @@ export function HomeChat({ me, unread, onClose }: {
               >
                 <p className="meta flex flex-wrap gap-x-2">
                   <span>{mine ? 'You' : me.partner.nickname}</span>
+                  {!mine && popped.includes(item.id) ? <MailHeart id={item.id} reduced={reduced} /> : null}
                   <time dateTime={new Date(item.createdAt).toISOString()}>{time.format(item.createdAt)}</time>
                   {mine && item.seen ? <span>Seen</span> : null}
                 </p>
@@ -124,9 +121,17 @@ export function HomeChat({ me, unread, onClose }: {
           })}
         </div>
 
+        {!message.trim() ? (
+          <Suggestions onPick={(text) => {
+            setMessage(text)
+            setSent(false)
+            composer.current?.focus()
+          }} />
+        ) : null}
         <form onSubmit={send} className="flex items-end gap-2">
           <label htmlFor={`${id}-message`} className="sr-only">Chat message</label>
           <textarea
+            ref={composer}
             id={`${id}-message`}
             className="field min-h-[44px] min-w-0 flex-1 resize-y"
             rows={1}
@@ -134,7 +139,10 @@ export function HomeChat({ me, unread, onClose }: {
             value={message}
             maxLength={280}
             readOnly={sending}
-            onChange={(event) => setMessage(event.target.value)}
+            onChange={(event) => {
+              setMessage(event.target.value)
+              setSent(false)
+            }}
           />
           <span className="relative">
             <button type="submit" className="btn-primary" disabled={sending || !message.trim()}>
@@ -143,6 +151,7 @@ export function HomeChat({ me, unread, onClose }: {
             <SendHearts seq={sentSeq} reduced={reduced} />
           </span>
         </form>
+        {sent ? <p role="status" className="meta text-pine">Sent.</p> : null}
         {sendError ? <p role="alert" className="error-text">Couldn’t send. Your message is still here.</p> : null}
         {thread.loadError ? (
           <p role="alert" className="error-text">
@@ -153,6 +162,6 @@ export function HomeChat({ me, unread, onClose }: {
           <button type="button" className="btn-link" onClick={retry}>Retry marking messages seen</button>
         ) : null}
       </div>
-    </section>
+    </Sheet>
   )
 }

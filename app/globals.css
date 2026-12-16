@@ -149,3 +149,17 @@
   from { opacity: 0; transform: translateY(8px); }
   to { opacity: 1; transform: translateY(0); }
 }
+
+@keyframes work-fade {
+  from { opacity: 0.65; }
+  to { opacity: 1; }
+}
+
+@keyframes timer-breathe {
+  0%, 100% { opacity: 0.14; transform: scale(0.94); }
+  50% { opacity: 0.32; transform: scale(1.03); }
+}
+.timer-glow { animation: timer-breathe 4.4s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .timer-glow { animation: none; opacity: 0; }
+}

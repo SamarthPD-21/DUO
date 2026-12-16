@@ -46,7 +46,7 @@ export function useConversation(open: boolean) {
         setLoaded(true)
         setLoadError(null)
       } catch (error) {
-        if (!isAbort(error)) setLoadError('Couldn’t load messages.')
+        if (!isAbort(error)) setLoadError('Couldn’t load messages. Reconnecting…')
       } finally {
         pending = false
       }

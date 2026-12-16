@@ -1,6 +1,9 @@
 import type { U } from '@/lib/types'
 import { memoryKeys, readStored, storageIsVolatile, storedKeys, writeStored } from './storage'
 
+/** A Pomodoro timer's phase; `round` is the focus round, or the rounds finished before a break. */
+export type PomoInfo = { phase: 'focus' | 'break'; round: number }
+
 export type TimerState = {
   requestId: string
   owner: U
@@ -11,6 +14,10 @@ export type TimerState = {
   remainingSec: number
   running: boolean
   startedAt: number | null
+  mode?: 'countup' | 'countdown'
+  elapsedOffset?: number
+  runningTimestamp?: number
+  pomo?: PomoInfo
 }
 
 /**
@@ -44,6 +51,13 @@ function isNullableNumber(v: unknown): v is number | null {
 
 function isOwner(v: unknown): v is U {
   return v === 'samu' || v === 'sansu'
+}
+
+function parsePomo(v: unknown): PomoInfo | undefined {
+  if (!v || typeof v !== 'object') return undefined
+  const p = v as Record<string, unknown>
+  if ((p.phase !== 'focus' && p.phase !== 'break') || typeof p.round !== 'number') return undefined
+  return { phase: p.phase, round: Math.max(0, Math.floor(p.round)) }
 }
 
 function parse(key: string): Record<string, unknown> | null {
@@ -94,7 +108,7 @@ export function loadTimer(): TimerState | null {
   if (typeof v.date !== 'string' || typeof v.durationSec !== 'number' || typeof v.remainingSec !== 'number') return null
   if (typeof v.running !== 'boolean') return null
   if (!isNullableNumber(v.trackId) || !isNullableNumber(v.taskId) || !isNullableNumber(v.startedAt)) return null
-  return {
+  const timer: TimerState = {
     requestId: v.requestId,
     owner: v.owner,
     date: v.date,
@@ -104,7 +118,13 @@ export function loadTimer(): TimerState | null {
     remainingSec: Math.max(0, Math.ceil(v.remainingSec)),
     running: v.running,
     startedAt: v.startedAt,
+    // Backwards compatible: older stored timers have no mode and count down.
+    mode: v.mode === 'countup' || v.mode === 'countdown' ? v.mode : undefined,
+    elapsedOffset: typeof v.elapsedOffset === 'number' ? v.elapsedOffset : undefined,
+    runningTimestamp: typeof v.runningTimestamp === 'number' ? v.runningTimestamp : undefined,
+    pomo: parsePomo(v.pomo),
   }
+  return timer
 }
 
 /** Returns false when the browser refused to keep it; it then lasts only until reload. */
@@ -168,22 +188,43 @@ export function remainingNow(state: TimerState, now = Date.now()): number {
   return Math.max(0, Math.ceil(state.remainingSec - elapsed))
 }
 
+/**
+ * The seconds a timer shows: elapsed for count-up, remaining otherwise. Count-up
+ * reads the same clock the save uses, so the shown and saved minutes agree.
+ */
+export function displayNow(state: TimerState, now = Date.now()): number {
+  const rem = remainingNow(state, now)
+  return state.mode === 'countup' ? Math.max(0, state.durationSec - rem) : rem
+}
+
 export function elapsedMinutes(state: TimerState, now = Date.now()): number {
   return Math.floor((state.durationSec - remainingNow(state, now)) / 60)
 }
 
 export function pause(state: TimerState, now = Date.now()): TimerState {
-  return { ...state, running: false, startedAt: null, remainingSec: remainingNow(state, now) }
+  const rem = remainingNow(state, now)
+  if (state.mode === 'countup') {
+    // The elapsed time so far is kept beside the remaining time it is derived from.
+    return { ...state, running: false, startedAt: null, remainingSec: rem, elapsedOffset: state.durationSec - rem }
+  }
+  return { ...state, running: false, startedAt: null, remainingSec: rem }
 }
 
 export function resume(state: TimerState, now = Date.now()): TimerState {
   const rem = remainingNow(state, now)
-  if (rem <= 0) return { ...state, running: false, startedAt: null, remainingSec: 0 }
+  if (rem <= 0) return { ...state, running: false, startedAt: null, remainingSec: 0, runningTimestamp: undefined }
+  if (state.mode === 'countup') {
+    return { ...state, running: true, startedAt: now, runningTimestamp: now, remainingSec: rem }
+  }
   return { ...state, running: true, startedAt: now, remainingSec: rem }
 }
 
 export function formatClock(totalSec: number): string {
-  const m = Math.floor(totalSec / 60)
+  const h = Math.floor(totalSec / 3600)
+  const m = Math.floor((totalSec % 3600) / 60)
   const s = totalSec % 60
+  if (h > 0) {
+    return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`
+  }
   return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`
 }

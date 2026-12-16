@@ -94,6 +94,7 @@ export const api = {
   tracks: (signal?: AbortSignal) => request<Track[]>('/api/tracks', 'GET', undefined, { signal }),
   createTrack: (name: string) => request<Track>('/api/tracks', 'POST', { name }),
   renameTrack: (id: number, name: string) => request<Track>(`/api/tracks/${id}`, 'PATCH', { name }),
+  deleteTrack: (id: number) => request<Ok>(`/api/tracks/${id}`, 'DELETE'),
   setIntention: (date: string, mission: string) =>
     request<Ok>(`/api/intentions/${encodeURIComponent(date)}`, 'PUT', { mission }),
   createTask: (input: TaskIn) => request<Task>('/api/tasks', 'POST', input),

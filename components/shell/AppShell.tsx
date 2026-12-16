@@ -12,6 +12,7 @@ import { claimSignedInOwner, setSignedInOwner } from '@/lib/client/identity'
 import { AccountSheet } from './AccountSheet'
 import { Mark, NavLinks } from './ShellNav'
 import { TimerBanner } from './TimerBanner'
+import { TimerEffects } from './TimerEffects'
 
 const SKIP_LINK = cn(
   'sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50',
@@ -163,7 +164,9 @@ export function AppShell({ me, children }: { me: Me; children: React.ReactNode }
         </header>
 
         <main id="main" className={MAIN}>
-          <TimerBanner me={me} />
+          {/* Today has its own quick timer in My list, so the banner only appears elsewhere. */}
+          {pathname !== '/' ? <TimerBanner me={me} /> : null}
+          <TimerEffects me={me} />
           {children}
         </main>
 

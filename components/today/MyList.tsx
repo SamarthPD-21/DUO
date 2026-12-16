@@ -6,6 +6,7 @@ import { useDraftGuard } from '@/lib/client/live'
 import { TaskRows } from './TaskRows'
 import { TaskEditSheet } from './TaskEditSheet'
 import { CarrySheet } from './CarrySheet'
+import { QuickTimer } from './QuickTimer'
 import { useTaskActions } from './useTaskActions'
 import type { Notice } from './todayShared'
 import type { ConfirmedTick } from './useFlourish'
@@ -55,19 +56,13 @@ function AddTask({ disabled, onAdd }: { disabled: boolean; onAdd: (title: string
   )
 }
 
-/**
- * The viewer's list. Entry sits right after the first two open tasks, or
- * before every task when something else competes for the first screen.
- */
-export function MyList({ day, refresh, notify, onTick, onReopen, onFocus, entryFirst, belowEntry }: {
+export function MyList({ day, refresh, notify, onTick, onReopen, onFocus }: {
   day: Day
   refresh: () => Promise<unknown>
   notify: (n: Notice | null) => void
   onTick: (tick: ConfirmedTick) => void
   onReopen: () => void
   onFocus: () => void
-  entryFirst: boolean
-  belowEntry?: React.ReactNode
 }) {
   const meId = day.me.id
   const isToday = day.date === day.me.today
@@ -80,7 +75,6 @@ export function MyList({ day, refresh, notify, onTick, onReopen, onFocus, entryF
   const [editTask, setEditTask] = useState<Task | null>(null)
   const [carryOpen, setCarryOpen] = useState(false)
   const actions = useTaskActions({ day, refresh, notify, onTick, onReopen })
-  const lead = entryFirst ? 0 : 2
 
   const rowProps = {
     tracks,
@@ -103,6 +97,8 @@ export function MyList({ day, refresh, notify, onTick, onReopen, onFocus, entryF
         )}
       </div>
 
+      {!isFuture ? <QuickTimer day={day} onOpenFocus={onFocus} /> : null}
+
       {actions.undo && canComplete ? (
         <div className="flex items-center justify-between gap-3 border border-rule px-3">
           <p className="text-[0.875rem] text-graphite">Task completed.</p>
@@ -110,15 +106,17 @@ export function MyList({ day, refresh, notify, onTick, onReopen, onFocus, entryF
         </div>
       ) : null}
 
-      <TaskRows tasks={open.slice(0, lead)} {...rowProps} />
-      <AddTask disabled={actions.busy === 'add'} onAdd={actions.add} />
-      {belowEntry}
-      <TaskRows tasks={open.slice(lead)} {...rowProps} />
+      {/* All open tasks in one uninterrupted list */}
+      <TaskRows tasks={open} {...rowProps} />
 
-      {open.length === 0 ? (
-        <p className="meta">{isFuture ? 'No tasks planned for this day.' : 'No open tasks.'}</p>
+      <AddTask disabled={actions.busy === 'add'} onAdd={actions.add} />
+
+      {/* Contest reminders and other agenda items have a stable home here */}
+      {day.focus.length > 0 ? (
+        <p className="meta text-pine">Focus sessions saved: {day.focus.length}</p>
       ) : null}
 
+      {/* Done disclosure and the existing carry-over controls */}
       {done.length > 0 ? (
         <details>
           <summary className={DONE_SUMMARY}>

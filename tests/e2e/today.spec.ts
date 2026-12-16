@@ -28,11 +28,11 @@ test('today flow: carry-over, add/edit/delete, intention, partner message, check
   await expect(page.getByRole('checkbox', { name: `Mark ${title} edited as done` })).toBeVisible()
 
   // Partner message
-  await page.getByRole('button', { name: /Sansu/ }).click()
-  await page.getByLabel('Say hi').fill('Keep going.')
+  await page.getByRole('button', { name: /^Chat/ }).click()
+  await page.getByRole('textbox', { name: 'Chat message' }).fill('Keep going.')
   await page.getByRole('button', { name: 'Send' }).click()
   await expect(page.getByText('Keep going.')).toBeVisible()
-  await page.getByRole('dialog').getByLabel('Close').click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Back' }).click()
 
   // Check-in
   await dateOptions.getByText('Date options').click()
@@ -57,7 +57,7 @@ test('today flow: carry-over, add/edit/delete, intention, partner message, check
   await page.getByRole('button', { name: 'Focus', exact: true }).click()
   const focusDialog2 = page.getByRole('dialog', { name: 'Focus' })
   await focusDialog2.getByText('Saved sessions').click()
-  await expect(focusDialog2.getByText(/25 min/)).toBeVisible()
+  await expect(focusDialog2.getByText('25 min · Deep work')).toBeVisible()
   await focusDialog2.getByLabel('Close').click()
 
   // Delete task

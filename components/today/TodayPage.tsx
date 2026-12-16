@@ -8,20 +8,18 @@ import { useNow } from '@/lib/client/useNow'
 import { zoneClock } from '@/lib/client/dates'
 import { useFocusTimer } from '@/lib/client/focusTimer'
 import { TodayHeader } from './TodayHeader'
-import { ContestLine, TodaySummary, extraContests } from './TodaySummary'
+import { TodaySummary, extraContests } from './TodaySummary'
 import { TodayWall } from './TodayWall'
 import { IntentionSection } from './IntentionSection'
 import { MyList } from './MyList'
 import { FocusSheet } from './FocusSheet'
+import { OurWeek } from './OurWeek'
 import { HomeChat } from './HomeChat'
 import { PartnerSheet } from './PartnerSheet'
 import { CheckinSheet } from './CheckinSheet'
 import { dueOn } from './agenda'
 import { useFlourish } from './useFlourish'
 import type { Notice } from './todayShared'
-
-const LEFT = 'min-[1180px]:col-start-1'
-const RIGHT = 'min-[1180px]:col-start-2 min-[1180px]:row-span-6 min-[1180px]:row-start-1 min-[1180px]:self-start'
 
 function focusEntry() {
   document.getElementById('new-task')?.focus()
@@ -33,7 +31,8 @@ export function TodayPage({ initialDay }: { initialDay: Day }) {
   const { data: day, stale, refresh } = useLiveResource(initialDay, load)
   const [notice, setNotice] = useState<Notice | null>(null)
   const [editingIntention, setEditingIntention] = useState(false)
-  const [partnerOpen, setPartnerOpen] = useState<null | { focusMessage: boolean }>(null)
+  const [partnerOpen, setPartnerOpen] = useState(false)
+  const [chatOpen, setChatOpen] = useState(false)
   const [checkinOpen, setCheckinOpen] = useState(false)
   const [focusOpen, setFocusOpen] = useState(false)
   const { flourish, onTick, cancel } = useFlourish(day)
@@ -56,93 +55,95 @@ export function TodayPage({ initialDay }: { initialDay: Day }) {
     <div
       className={
         'flex flex-col gap-4 min-[1180px]:grid min-[1180px]:grid-cols-[minmax(0,560px)_minmax(0,368px)] '
-        + 'min-[1180px]:content-start min-[1180px]:gap-x-8'
+        + 'min-[1180px]:items-start min-[1180px]:gap-x-8'
       }
     >
-      <div className={LEFT}>
-        <TodayHeader
-          owner={day.me.id}
-          date={date}
-          today={day.me.today}
-          marked={day.marked}
-          inkSeq={flourish?.kind === 'ink' ? flourish.seq : null}
-          hasMission={Boolean(mine.mission)}
-          canCheckin={canCheckin}
-          onIntention={() => setEditingIntention(true)}
-          onCheckin={() => setCheckinOpen(true)}
-        />
+      <div className="min-w-0 space-y-4">
+        <div>
+          <TodayHeader
+            owner={day.me.id}
+            date={date}
+            today={day.me.today}
+            marked={day.marked}
+            inkSeq={flourish?.kind === 'ink' ? flourish.seq : null}
+            hasMission={Boolean(mine.mission)}
+            canCheckin={canCheckin}
+            onIntention={() => setEditingIntention(true)}
+            onCheckin={() => setCheckinOpen(true)}
+            onChat={() => setChatOpen(true)}
+            unread={day.unread}
+          />
+        </div>
+
+        <div className="empty:hidden">
+          <TodaySummary day={day} contestsHere={!crowded} />
+        </div>
+
+        <div className="empty:hidden">
+          <IntentionSection
+            date={date}
+            mission={mine.mission}
+            editing={editingIntention}
+            setEditing={setEditingIntention}
+            onSaved={refresh}
+            notify={setNotice}
+          />
+        </div>
+
+        <div>
+          <MyList
+            day={day}
+            refresh={refresh}
+            notify={setNotice}
+            onTick={onTick}
+            onReopen={cancel}
+            onFocus={() => setFocusOpen(true)}
+          />
+        </div>
+
+        <div className="space-y-3 empty:hidden">
+          {showCheckinShortcut ? (
+            <button type="button" className="btn-ghost" onClick={() => setCheckinOpen(true)}>
+              {day.checkin ? 'View check-in' : 'Check in'}
+            </button>
+          ) : isFuture ? (
+            <p className="meta">Planning only for future days.</p>
+          ) : null}
+
+          {notice ? (
+            <p
+              role={notice.kind === 'err' ? 'alert' : 'status'}
+              className={notice.kind === 'err' ? 'error-text' : 'meta text-pine'}
+            >
+              {notice.text}
+            </p>
+          ) : null}
+          {stale ? (
+            <p role="status" className="meta">
+              Couldn’t refresh. Showing the last saved data.{' '}
+              <button type="button" className="btn-link" onClick={() => void refresh()}>Try again</button>
+            </p>
+          ) : null}
+        </div>
       </div>
 
-      <div className={`${LEFT} empty:hidden`}>
-        <TodaySummary day={day} contestsHere={!crowded} />
-      </div>
-
-      <div className={RIGHT}>
+      <div className="space-y-4">
         <TodayWall
           day={day}
           flourish={flourish}
-          onPartner={(focusMessage) => setPartnerOpen({ focusMessage })}
+          onPartner={() => setPartnerOpen(true)}
           onFirst={focusEntry}
           onRefresh={refreshQuietly}
         />
-        <HomeChat me={day.me} unread={day.unread} onClose={() => void refresh()} />
+        <OurWeek work={day.work} />
       </div>
 
-      <div className={`${LEFT} empty:hidden`}>
-        <IntentionSection
-          date={date}
-          mission={mine.mission}
-          editing={editingIntention}
-          setEditing={setEditingIntention}
-          onSaved={refresh}
-          notify={setNotice}
-        />
-      </div>
-
-      <div className={LEFT}>
-        <MyList
-          day={day}
-          refresh={refresh}
-          notify={setNotice}
-          onTick={onTick}
-          onReopen={cancel}
-          onFocus={() => setFocusOpen(true)}
-          entryFirst={crowded}
-          belowEntry={crowded ? <ContestLine day={day} now={now} /> : null}
-        />
-      </div>
-
-      <div className={`${LEFT} space-y-3 empty:hidden`}>
-        {showCheckinShortcut ? (
-          <button type="button" className="btn-ghost" onClick={() => setCheckinOpen(true)}>
-            {day.checkin ? 'View check-in' : 'Check in'}
-          </button>
-        ) : isFuture ? (
-          <p className="meta">Planning only for future days.</p>
-        ) : null}
-
-        {notice ? (
-          <p
-            role={notice.kind === 'err' ? 'alert' : 'status'}
-            className={notice.kind === 'err' ? 'error-text' : 'meta text-pine'}
-          >
-            {notice.text}
-          </p>
-        ) : null}
-        {stale ? (
-          <p role="status" className="meta">
-            Couldn’t refresh. Showing the last saved data.{' '}
-            <button type="button" className="btn-link" onClick={() => void refresh()}>Try again</button>
-          </p>
-        ) : null}
-      </div>
-
-      <PartnerSheet
-        day={day}
-        open={partnerOpen !== null}
-        focusMessage={partnerOpen?.focusMessage ?? false}
+      <PartnerSheet day={day} open={partnerOpen} onClose={() => setPartnerOpen(false)} />
+      <HomeChat
+        me={day.me}
+        open={chatOpen}
         onClose={() => {
-          setPartnerOpen(null)
+          setChatOpen(false)
           void refresh()
         }}
       />

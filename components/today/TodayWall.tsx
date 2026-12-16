@@ -2,7 +2,7 @@
 
 import type { Day } from '@/lib/types'
 import { useCalmMotion } from '@/lib/client/motion'
-import { MeetingHeart, SignatureStrokes } from './Celebration'
+import { MeetingHeart } from './Celebration'
 import { PracticeRow } from './PracticeRow'
 import { WallRow } from './WallRow'
 import type { Flourish } from './useFlourish'
@@ -28,7 +28,7 @@ function Chevron() {
 export function TodayWall({ day, flourish, onPartner, onFirst, onRefresh }: {
   day: Day
   flourish: Flourish | null
-  onPartner: (focusMessage: boolean) => void
+  onPartner: () => void
   onFirst: () => void
   onRefresh: () => Promise<void>
 }) {
@@ -96,37 +96,16 @@ export function TodayWall({ day, flourish, onPartner, onFirst, onRefresh }: {
 
       <PracticeRow day={day} onSaved={onRefresh} />
 
-      <div className="grid grid-cols-[minmax(0,1fr)_3rem_minmax(0,1fr)] items-center gap-2">
+      <div className="flex items-center justify-between gap-2 border-t border-rule">
         <button
           type="button"
           className="flex min-h-[44px] min-w-0 items-center gap-1 text-left text-[1rem] font-semibold text-ink"
-          onClick={() => onPartner(false)}
+          onClick={onPartner}
         >
           <span className="truncate">{partner.nickname}’s day</span>
           <Chevron />
         </button>
-        <span aria-hidden="true" className="pointer-events-none flex h-[44px] items-center justify-center">
-          {both ? <MeetingHeart animate={meeting && !reduced} /> : <SignatureStrokes />}
-        </span>
-        <span className="flex justify-end">
-          <button
-            type="button"
-            className={
-              'inline-flex min-h-[44px] items-center gap-2 rounded-[10px] px-3 text-[1rem] font-semibold text-ink '
-              + 'bg-[var(--color-mint,#E4F1E8)] hover:brightness-[0.97]'
-            }
-            onClick={() => onPartner(true)}
-          >
-            {day.unread > 0 ? (
-              <span
-                className="inline-block h-2 w-2 rounded-full bg-pine"
-                role="img"
-                aria-label={`${day.unread} unread messages`}
-              />
-            ) : null}
-            Say hi
-          </button>
-        </span>
+        {both ? <MeetingHeart animate={meeting && !reduced} /> : null}
       </div>
     </section>
   )

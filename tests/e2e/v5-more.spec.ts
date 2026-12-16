@@ -32,10 +32,10 @@ test.describe('reduced motion', () => {
     await expect(samuPage.getByRole('button', { name: 'Undo' })).toBeVisible()
 
     await sansuPage.goto('/')
-    await sansuPage.getByRole('button', { name: /Samu/ }).click()
-    const dialog = sansuPage.getByRole('dialog', { name: /Samu today/ })
+    await sansuPage.getByRole('button', { name: /^Chat/ }).click()
+    const dialog = sansuPage.getByRole('dialog', { name: 'Chat with Samu' })
     const msg = uniqueTitle('Calm hi')
-    await dialog.getByLabel('Say hi').fill(msg)
+    await dialog.getByRole('textbox', { name: 'Chat message' }).fill(msg)
     await dialog.getByRole('button', { name: 'Send' }).click()
     await expect(dialog.getByText(msg)).toBeVisible()
   })
