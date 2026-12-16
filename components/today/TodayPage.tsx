@@ -38,6 +38,7 @@ export function TodayPage({ initialDay }: { initialDay: Day }) {
   const { flourish, onTick, cancel } = useFlourish(day)
   const timer = useFocusTimer(day.me.id)
   const now = useNow(60000)
+  const graphDate = day.work[day.work.length - 1]?.date ?? day.me.today
 
   const isToday = date === day.me.today
   const isFuture = date > day.me.today
@@ -72,6 +73,7 @@ export function TodayPage({ initialDay }: { initialDay: Day }) {
             onCheckin={() => setCheckinOpen(true)}
             onChat={() => setChatOpen(true)}
             unread={day.unread}
+            partnerName={day.me.partner.nickname}
           />
         </div>
 
@@ -99,6 +101,23 @@ export function TodayPage({ initialDay }: { initialDay: Day }) {
             onReopen={cancel}
             onFocus={() => setFocusOpen(true)}
           />
+        </div>
+
+        <div className="min-[1180px]:hidden">
+          <a
+            href="#our-week"
+            className="btn-link"
+            onClick={(event) => {
+              const target = document.getElementById('our-week')
+              if (!target) return
+              event.preventDefault()
+              target.scrollIntoView({ block: 'start' })
+              const heading = target.querySelector<HTMLElement>('h2')
+              heading?.focus({ preventScroll: true })
+            }}
+          >
+            Our week ↓
+          </a>
         </div>
 
         <div className="space-y-3 empty:hidden">
@@ -135,11 +154,24 @@ export function TodayPage({ initialDay }: { initialDay: Day }) {
           onFirst={focusEntry}
           onRefresh={refreshQuietly}
         />
-        <OurWeek work={day.work} />
+        {day.work.length === 7 ? (
+          <OurWeek key={graphDate} work={day.work} browsingAnotherDate={date !== day.me.today} />
+        ) : (
+          <section id="our-week" className="scroll-mt-20 space-y-2 pt-6" aria-labelledby="our-week-missing">
+            <hr className="rule" />
+            <h2 id="our-week-missing" tabIndex={-1}
+              className="text-[1.25rem] leading-[1.625rem] font-semibold text-ink">
+              Our week
+            </h2>
+            <p className="meta">Week unavailable.</p>
+            <button type="button" className="btn-link" onClick={() => void refresh()}>Try again</button>
+          </section>
+        )}
       </div>
 
       <PartnerSheet day={day} open={partnerOpen} onClose={() => setPartnerOpen(false)} />
       <HomeChat
+        key={day.me.id}
         me={day.me}
         open={chatOpen}
         onClose={() => {

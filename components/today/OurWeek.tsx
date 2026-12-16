@@ -2,173 +2,296 @@
 
 import { useEffect, useId, useRef, useState } from 'react'
 import { formatLongDate } from '@/lib/client/dates'
-import type { WorkCount, WorkDay } from '@/lib/types'
+import { useCalmMotion } from '@/lib/client/motion'
+import type { WorkDay } from '@/lib/types'
+import {
+  METRICS, PEOPLE, axisStep, pairsKey, personalBest, personTotals, totalLine, valuesFor, weekMessage,
+  type Metric,
+} from './workSummary'
 
-const METRICS = [
-  { id: 'tasks', label: 'Tasks done' },
-  { id: 'focusMinutes', label: 'Focus minutes' },
-  { id: 'solved', label: 'Solved' },
-] as const
-const PEOPLE = [
-  { id: 'samu', name: 'Samu', shape: 'rounded-sm bg-pine' },
-  { id: 'sansu', name: 'Sansu', shape: 'rounded-full bg-clay' },
-] as const
-
-type Metric = keyof WorkCount
 const METRIC_KEY = 'duo.work-metric'
+const PLOT = 112
+const GAP = 3
 
-function axisStep(peak: number) {
-  const minimum = Math.max(1, peak / 3)
-  const magnitude = 10 ** Math.floor(Math.log10(minimum))
-  const factor = [1, 2, 5, 10].find((value) => value * magnitude >= minimum) ?? 10
-  return factor * magnitude
+function readMetric(): Metric {
+  try {
+    const saved = localStorage.getItem(METRIC_KEY)
+    const found = METRICS.find((option) => option.id === saved)
+    return found?.id ?? 'tasks'
+  } catch {
+    return 'tasks'
+  }
 }
 
-export function OurWeek({ work }: { work: WorkDay[] }) {
+function Detail({ day, mine, theirs }: { day: string; mine: number; theirs: number }) {
+  return <>{formatLongDate(day)} · Samu {mine} · Sansu {theirs}</>
+}
+
+export function OurWeek({ work, browsingAnotherDate }: {
+  work: WorkDay[]
+  browsingAnotherDate: boolean
+}) {
   const heading = useId()
   const detail = useId()
+  const status = useId()
+  const tableId = useId()
   const buttons = useRef<(HTMLButtonElement | null)[]>([])
+  const prev = useRef<{ key: string; metric: Metric; heights: number[] } | null>(null)
+  const fadeTimer = useRef<number | null>(null)
+  const { reduced } = useCalmMotion()
+
   const [metric, setMetric] = useState<Metric>('tasks')
-  const [changed, setChanged] = useState(false)
-  const [selected, setSelected] = useState<number | null>(null)
+  const [selected, setSelected] = useState(work.length - 1)
   const [tabDay, setTabDay] = useState(work.length - 1)
+  const [bars, setBars] = useState<number[] | null>(null)
+  const [fading, setFading] = useState(false)
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
-      try {
-        const saved = METRICS.find((option) => option.id === localStorage.getItem(METRIC_KEY))
-        if (saved) setMetric(saved.id)
-      } catch { /* The graph still works when browser storage is disabled. */ }
+      const saved = readMetric()
+      setMetric((current) => (current === saved ? current : saved))
     }, 0)
     return () => window.clearTimeout(timer)
   }, [])
 
-  function choose(value: Metric) {
-    if (value === metric) return
-    setMetric(value)
-    setSelected(null)
-    setChanged(true)
-    try { localStorage.setItem(METRIC_KEY, value) } catch { /* Keep the choice for this view. */ }
-  }
+  useEffect(() => () => {
+    if (fadeTimer.current !== null) window.clearTimeout(fadeTimer.current)
+  }, [])
 
-  const values = work.map(({ members }) => PEOPLE.map(({ id }) => members[id][metric]))
+  const values = valuesFor(work, metric)
   const step = axisStep(Math.max(0, ...values.flat()))
   const peak = step * 3
-  const totals = PEOPLE.map((_, index) => values.reduce((total, day) => total + day[index], 0))
-  const together = values.filter(([mine, theirs]) => mine > 0 && theirs > 0).length
-  const active = selected === null ? undefined : work[selected]
-  const metricLabel = METRICS.find((option) => option.id === metric)?.label
-  const message = together > 0
-    ? `You both made progress on ${together} ${together === 1 ? 'day' : 'days'} this week.`
-    : totals.some(Boolean) ? 'Every little step adds up.' : 'A fresh week to build together.'
+  const totals = personTotals(values)
+  const key = pairsKey(metric, values)
+  const todayIndex = work.length - 1
+  const metricLabel = METRICS.find((option) => option.id === metric)?.label ?? 'Tasks done'
+  const range = work.length > 0 ? `${work[0].date.slice(5)}–${work[work.length - 1].date.slice(5)}` : ''
+
+  const heights = values.flat().map((value) => (value === 0 ? 0 : Math.max(3, (value / peak) * PLOT)))
+
+  useEffect(() => {
+    const previous = prev.current
+    prev.current = { key, metric, heights }
+    if (!previous || previous.key === key || reduced) return
+    if (previous.metric !== metric) return
+    if (previous.heights.length !== heights.length) return
+    const from = previous.heights
+    const raf = window.requestAnimationFrame(() => {
+      setBars(from)
+      window.requestAnimationFrame(() => setBars(heights))
+    })
+    return () => window.cancelAnimationFrame(raf)
+  }, [key, metric, heights, reduced])
+
+  const rendered = bars && bars.length === heights.length ? bars : heights
+
+  function choose(next: Metric) {
+    if (next === metric) return
+    if (!reduced) {
+      setFading(true)
+      if (fadeTimer.current !== null) window.clearTimeout(fadeTimer.current)
+      fadeTimer.current = window.setTimeout(() => {
+        setFading(false)
+        fadeTimer.current = null
+      }, 160)
+    }
+    setBars(null)
+    setMetric(next)
+    try { localStorage.setItem(METRIC_KEY, next) } catch { /* keep for this view */ }
+  }
 
   function move(event: React.KeyboardEvent<HTMLButtonElement>, index: number) {
     if (event.key === 'Escape') {
-      setSelected(null)
+      setSelected(todayIndex)
+      buttons.current[todayIndex]?.focus()
+      return
+    }
+    if (event.key === 'Home') {
+      event.preventDefault()
+      setSelected(0)
+      setTabDay(0)
+      buttons.current[0]?.focus()
+      return
+    }
+    if (event.key === 'End') {
+      event.preventDefault()
+      setSelected(todayIndex)
+      setTabDay(todayIndex)
+      buttons.current[todayIndex]?.focus()
       return
     }
     const offset = { ArrowLeft: -1, ArrowRight: 1 }[event.key]
     if (offset === undefined) return
     event.preventDefault()
-    buttons.current[Math.max(0, Math.min(index + offset, work.length - 1))]?.focus()
+    const next = Math.max(0, Math.min(index + offset, work.length - 1))
+    setSelected(next)
+    setTabDay(next)
+    buttons.current[next]?.focus()
   }
 
+  const selectedDay = work[Math.max(0, Math.min(selected, work.length - 1))]
+  const selectedValues = values[Math.max(0, Math.min(selected, work.length - 1))] ?? [0, 0]
+
   return (
-    <section className="raised space-y-3 p-4" aria-labelledby={heading}>
-      <div>
-        <h2 id={heading} className="text-lg font-semibold text-ink">Our week</h2>
-        <p className="meta">Little steps, together.</p>
+    <section id="our-week" className="scroll-mt-20 space-y-4 pt-6" aria-labelledby={heading}>
+      <hr className="rule" />
+      <div className="space-y-1">
+        <h2 id={heading} tabIndex={-1} className="text-[1.25rem] leading-[1.625rem] font-semibold text-ink">
+          Our week
+        </h2>
+        <p className="text-[1rem] text-ink">{totalLine(metric, values)}</p>
+        <p className="meta">
+          {range
+            ? `Seven days${browsingAnotherDate ? ' through today' : ''} · ${range}`
+            : `Seven days${browsingAnotherDate ? ' through today' : ''}`}
+        </p>
       </div>
-      <div role="group" aria-label="Work metric" className="grid grid-cols-3 rounded-xl bg-tint p-1">
+
+      <div role="group" aria-label="Work metric" className="flex flex-wrap gap-2">
         {METRICS.map(({ id, label }) => (
           <button
             key={id}
             type="button"
             aria-pressed={id === metric}
             onClick={() => choose(id)}
-            className={
-              'min-h-[44px] rounded-lg px-1 text-sm font-medium '
-              + (id === metric ? 'bg-sheet text-ink shadow-sm' : 'text-graphite')
-            }
+            className={id === metric ? 'btn-primary !min-h-[44px] !px-3 !py-2 text-[0.875rem]' : 'btn-ghost !min-h-[44px] !px-3 !py-2 text-[0.875rem]'}
           >
             {label}
           </button>
         ))}
       </div>
-      <div className="flex flex-wrap justify-between gap-3 text-sm">
+
+      <div className="flex flex-wrap gap-x-5 gap-y-2 text-sm text-graphite">
         {PEOPLE.map(({ id, name, shape }, index) => (
           <p key={id} className="inline-flex items-center gap-2">
-            <span aria-hidden="true" className={`size-2.5 ${shape}`} />
-            {name} <strong className="tabular-nums">{totals[index]}</strong>
+            <span aria-hidden="true" className={`inline-block h-2.5 w-2.5 ${shape}`} />
+            <span>{name}</span>
+            <strong className="tabular-nums text-ink">{totals[index]}</strong>
           </p>
         ))}
       </div>
-      <div
-        key={metric}
-        className={
-          'relative grid grid-cols-[auto_minmax(0,1fr)] gap-2 '
-          + (changed ? 'motion-safe:animate-[work-fade_160ms_ease-out]' : '')
-        }
-      >
-        <div aria-hidden="true" className="flex h-28 flex-col justify-between text-right text-xs tabular-nums text-graphite">
-          {[3, 2, 1, 0].map((scale) => <span key={scale}>{scale * step}</span>)}
-        </div>
-        <div className="relative grid grid-cols-7">
-          <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-1 flex h-26 flex-col justify-between">
-            {[0, 1, 2, 3].map((line) => <div key={line} className="border-t border-rule" />)}
+
+      <div className={fading ? 'motion-safe:animate-[work-fade_160ms_ease-out]' : ''}>
+        <p className="meta mb-2">Up to {peak} per day</p>
+        <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-2">
+          <div aria-hidden="true" className="flex h-[112px] flex-col justify-between text-right text-xs tabular-nums text-graphite">
+            {[3, 2, 1, 0].map((scale) => <span key={scale}>{scale * step}</span>)}
           </div>
-          {work.map(({ date }, index) => {
-            const label = formatLongDate(date)
-            return (
-              <button
-                key={date}
-                ref={(node) => { buttons.current[index] = node }}
-                type="button"
-                tabIndex={index === tabDay ? 0 : -1}
-                aria-label={`${label}, Samu ${values[index][0]}, Sansu ${values[index][1]}`}
-                aria-describedby={index === selected ? detail : undefined}
-                onFocus={() => { setSelected(index); setTabDay(index) }}
-                onClick={() => setSelected(index)}
-                onKeyDown={(event) => move(event, index)}
-                className={`relative min-w-0 rounded px-0.5 ${index === selected ? 'bg-tint/60' : ''}`}
-              >
-                <span aria-hidden="true" className="flex h-28 items-end justify-center gap-0.5 pb-1 pt-1">
-                  {PEOPLE.map(({ id, shape }, person) => (
+          <div className="relative">
+            <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 flex h-[112px] flex-col justify-between">
+              {[0, 1, 2, 3].map((line) => <div key={line} className="border-t border-rule" />)}
+            </div>
+            <div className="grid grid-cols-7 gap-x-1" role="group" aria-label="Seven day chart">
+              {work.map(({ date }, index) => {
+                const isToday = index === todayIndex
+                const isSelected = index === selected
+                const dayValues = values[index]
+                const label = formatLongDate(date)
+                const aria = `${label}, ${metricLabel}, Samu ${dayValues[0]}, Sansu ${dayValues[1]}${isToday ? ', today' : ''}`
+                return (
+                  <button
+                    key={date}
+                    ref={(node) => { buttons.current[index] = node }}
+                    type="button"
+                    tabIndex={index === tabDay ? 0 : -1}
+                    aria-label={aria}
+                    aria-describedby={isSelected ? detail : undefined}
+                    onFocus={() => { setSelected(index); setTabDay(index) }}
+                    onClick={() => { setSelected(index); setTabDay(index) }}
+                    onKeyDown={(event) => move(event, index)}
+                    className={`min-w-0 rounded px-0.5 pb-1 pt-1 ${isSelected ? 'bg-tint' : 'hover:bg-tint/60'}`}
+                  >
+                    <span aria-hidden="true" className="flex h-[112px] items-end justify-center" style={{ gap: GAP }}>
+                      {PEOPLE.map(({ id, shape }, person) => {
+                        const h = rendered[index * 2 + person] ?? 0
+                        const animate = bars !== null && bars.length === heights.length && !reduced
+                        return (
+                          <span
+                            key={id}
+                            className={`w-[10px] max-w-[40%] ${shape} ${h === 0 ? 'opacity-25' : ''}`}
+                            style={{
+                              height: h === 0 ? 2 : h,
+                              transformOrigin: 'bottom',
+                              transition: animate ? 'height 240ms ease-out' : undefined,
+                            }}
+                          />
+                        )
+                      })}
+                    </span>
                     <span
-                      key={id}
-                      className={`w-2.5 max-w-[40%] ${shape} ${values[index][person] === 0 ? 'opacity-35' : ''}`}
-                      style={{ height: values[index][person] === 0 ? 2 : `max(3px, ${values[index][person] / peak * 100}%)` }}
-                    />
-                  ))}
-                </span>
-                <span
-                  aria-hidden="true"
-                  className={`meta block py-1 text-xs ${index === work.length - 1 ? 'underline underline-offset-4' : ''}`}
-                >
-                  {label.split(' ')[0]}
-                </span>
-              </button>
-            )
-          })}
+                      aria-hidden="true"
+                      className={`meta mt-1 block text-center text-xs ${isToday ? 'font-semibold text-ink underline underline-offset-4' : ''}`}
+                    >
+                      {label.split(' ')[0]}
+                    </span>
+                  </button>
+                )
+              })}
+            </div>
+          </div>
         </div>
       </div>
+
       <p id={detail} className="meta min-h-5" aria-live="polite">
-        {active && selected !== null
-          ? `${formatLongDate(active.date)} · Samu ${values[selected][0]} · Sansu ${values[selected][1]}`
-          : message}
+        {selectedDay ? <Detail day={selectedDay.date} mine={selectedValues[0]} theirs={selectedValues[1]} /> : null}
       </p>
-      <details className="meta">
-        <summary className="cursor-pointer py-1">View data table</summary>
-        <table className="mt-2 w-full text-left">
-          <caption className="sr-only">{metricLabel} over the last seven days</caption>
-          <thead><tr><th scope="col">Day</th><th scope="col">Samu</th><th scope="col">Sansu</th></tr></thead>
-          <tbody>{work.map(({ date }, index) => (
-            <tr key={date} className="border-t border-rule">
-              <th scope="row" className="py-1 font-normal">{formatLongDate(date)}</th>
-              <td>{values[index][0]}</td><td>{values[index][1]}</td>
-            </tr>
-          ))}</tbody>
-        </table>
+      <p id={status} className="sr-only" aria-live="polite">{weekMessage(metric, values)}</p>
+      <p className="text-[0.9375rem] text-graphite">{weekMessage(metric, values)}</p>
+
+      <div className="grid grid-cols-1 gap-2 text-sm text-graphite sm:grid-cols-2">
+        {PEOPLE.map(({ id, name, shape }, index) => {
+          const best = personalBest(values, index)
+          return (
+            <p key={id} className="flex items-center gap-2">
+              <span aria-hidden="true" className={`inline-block h-2.5 w-2.5 ${shape}`} />
+              <span>{name}</span>
+              <span className="tabular-nums text-ink">{values[todayIndex]?.[index] ?? 0} today</span>
+              <span className="text-rule" aria-hidden="true">·</span>
+              <span className="tabular-nums">{best === null ? '—' : `${best} best`}</span>
+              {best === null ? <span className="sr-only">No earlier activity</span> : null}
+            </p>
+          )
+        })}
+      </div>
+
+      {metric === 'solved' ? (
+        <p className="meta">Solved includes logged and estimated contributions.</p>
+      ) : null}
+
+      <details className="border-t border-rule pt-2">
+        <summary className="btn-link min-h-[44px]">View data table</summary>
+        <div className="mt-2 overflow-x-auto">
+          <table className="w-full text-left text-sm text-graphite" aria-describedby={heading}>
+            <caption id={tableId} className="sr-only">
+              {metricLabel}, exact values for seven days ending {work[todayIndex]?.date ?? ''}.
+            </caption>
+            <thead>
+              <tr className="border-b border-rule text-ink">
+                <th scope="col" className="py-2 pr-3 font-semibold">Day</th>
+                <th scope="col" className="py-2 pr-3 font-semibold">Samu</th>
+                <th scope="col" className="py-2 font-semibold">Sansu</th>
+              </tr>
+            </thead>
+            <tbody>
+              {work.map(({ date }, index) => (
+                <tr key={date} className="border-b border-rule">
+                  <th scope="row" className="py-2 pr-3 font-normal text-ink">
+                    {formatLongDate(date)}{index === todayIndex ? ' (today)' : ''}
+                  </th>
+                  <td className="py-2 pr-3 tabular-nums">{values[index][0]}</td>
+                  <td className="py-2 tabular-nums">{values[index][1]}</td>
+                </tr>
+              ))}
+            </tbody>
+            <tfoot>
+              <tr className="text-ink">
+                <th scope="row" className="py-2 pr-3 font-semibold">Total</th>
+                <td className="py-2 pr-3 font-semibold tabular-nums">{totals[0]}</td>
+                <td className="py-2 font-semibold tabular-nums">{totals[1]}</td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
       </details>
     </section>
   )

@@ -102,7 +102,7 @@ export function WeekPage({ initial, selectedDate, explicitDate = false }: {
       title: 'Study together',
       start,
       end: clockLabel(clockMinutes(start) + 30),
-      note: `Only on your calendar. Invite ${me.partner.nickname} with Say hi on Today, `
+      note: `Only on your calendar. Invite ${me.partner.nickname} in Chat on Today, `
         + 'and you can each start your own Focus timer.',
     } : null)
     openSheet('block')

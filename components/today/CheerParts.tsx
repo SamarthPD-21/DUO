@@ -17,17 +17,28 @@ const SEND_HEARTS = [
 /** Two gentle starts that fill an empty draft. Nothing is sent until Send. */
 export function Suggestions({ onPick }: { onPick: (text: string) => void }) {
   return (
-    <div className="flex flex-wrap gap-2">
-      {SUGGESTIONS.map((text) => (
+    <div className="space-y-1">
+      <p className="meta">Quick replies</p>
+      <div className="flex flex-wrap gap-2">
+        {SUGGESTIONS.map((text) => (
+          <button
+            key={text}
+            type="button"
+            className="min-h-[44px] rounded-[10px] bg-[var(--color-mint,#E4F1E8)] px-3 text-[0.9375rem] text-ink"
+            onClick={() => onPick(text)}
+          >
+            {text}
+          </button>
+        ))}
         <button
-          key={text}
           type="button"
+          aria-label="Add a heart"
           className="min-h-[44px] rounded-[10px] bg-[var(--color-mint,#E4F1E8)] px-3 text-[0.9375rem] text-ink"
-          onClick={() => onPick(text)}
+          onClick={() => onPick('♥')}
         >
-          {text}
+          ♥
         </button>
-      ))}
+      </div>
     </div>
   )
 }

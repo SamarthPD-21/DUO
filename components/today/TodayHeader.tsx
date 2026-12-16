@@ -59,7 +59,7 @@ function Wave({ owner, today }: { owner: U; today: string }) {
   )
 }
 
-export function TodayHeader({ owner, date, today, marked, inkSeq, hasMission, canCheckin, onIntention, onCheckin, onChat, unread }: {
+export function TodayHeader({ owner, date, today, marked, inkSeq, hasMission, canCheckin, onIntention, onCheckin, onChat, unread, partnerName }: {
   owner: U
   date: string
   today: string
@@ -72,6 +72,7 @@ export function TodayHeader({ owner, date, today, marked, inkSeq, hasMission, ca
   onCheckin: () => void
   onChat: () => void
   unread: number
+  partnerName: string
 }) {
   const router = useRouter()
   const dateRef = useRef<HTMLInputElement>(null)
@@ -139,13 +140,19 @@ export function TodayHeader({ owner, date, today, marked, inkSeq, hasMission, ca
         )}
       </div>
       <div className="flex shrink-0 flex-row-reverse items-center gap-1">
-      <button type="button" className="btn-ghost gap-2" aria-haspopup="dialog" onClick={onChat}>
+      <button
+        type="button"
+        className="btn-ghost gap-2"
+        aria-haspopup="dialog"
+        aria-label={unread > 0 ? `Chat with ${partnerName}, ${unread} unread messages` : `Chat with ${partnerName}`}
+        onClick={onChat}
+      >
         <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7"
           strokeLinejoin="round" aria-hidden="true">
           <path d="M4 4h16v12H9l-5 4V4Z" />
         </svg>
         Chat
-        {unread > 0 ? <span className="text-pine" role="img" aria-label={`${unread} unread messages`}>{unread}</span> : null}
+        {unread > 0 ? <span className="text-pine" aria-hidden="true">{unread > 99 ? '99+' : unread}</span> : null}
       </button>
       <details ref={optionsRef} className="relative">
         <summary
