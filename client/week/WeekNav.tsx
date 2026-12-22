@@ -2,7 +2,7 @@
 
 import { motion } from "motion/react";
 import { useRouter } from "next/navigation";
-import type { Agenda, UserId } from "@/shared/types";
+import type { Agenda, Me, UserId } from "@/shared/types";
 import { addDays, formatLongDate } from "@/client/core/dates";
 import { calmTransition, useCalmMotion } from "@/client/core/motion";
 import { cn } from "@/client/core/cn";
@@ -101,27 +101,30 @@ function DayStrip({
 
 /** Week paging, the seven-day strip and the person filter at the top of Week. */
 export function WeekNav({
+  me,
   days,
-  from,
-  today,
+  monday,
   date,
   marks,
   onDate,
   who,
   onWho,
-  labelWho,
 }: {
+  me: Me;
   days: Agenda[];
-  from: string;
-  today: string;
+  monday: string;
   date: string;
   marks: DayMarks[];
   onDate: (date: string) => void;
   who: WhoFilter;
   onWho: (who: WhoFilter) => void;
-  labelWho: (w: WhoFilter) => string;
 }) {
   const router = useRouter();
+  const people: [WhoFilter, string][] = [
+    ["both", "Both"],
+    [me.id, "You"],
+    [me.partner.id, me.partner.nickname],
+  ];
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-2">
@@ -129,33 +132,31 @@ export function WeekNav({
           type="button"
           className={PAGE_BUTTON}
           aria-label="Previous week"
-          onClick={() => router.push(`/week?date=${addDays(from, -7)}`)}
+          onClick={() => router.push(`/week?date=${addDays(monday, -7)}`)}
         >
           <Chevron dir="left" />
         </button>
         <p className="min-w-0 flex-1 text-center text-[1rem] leading-6 font-semibold text-ink tabular-nums">
-          <span className="max-[374px]:hidden">{weekRange(from)}</span>
-          <span className="min-[375px]:hidden">{weekRange(from, true)}</span>
+          <span className="max-[374px]:hidden">{weekRange(monday)}</span>
+          <span className="min-[375px]:hidden">{weekRange(monday, true)}</span>
         </p>
-        <button
-          type="button"
-          className="btn-ghost shrink-0"
-          onClick={() => router.push(`/week?date=${today}`)}
-        >
-          Today
-        </button>
+        {date === me.today ? null : (
+          <button type="button" className="btn-ghost shrink-0" onClick={() => router.push("/week")}>
+            Today
+          </button>
+        )}
         <button
           type="button"
           className={PAGE_BUTTON}
           aria-label="Next week"
-          onClick={() => router.push(`/week?date=${addDays(from, 7)}`)}
+          onClick={() => router.push(`/week?date=${addDays(monday, 7)}`)}
         >
           <Chevron />
         </button>
       </div>
       <DayStrip
         days={days}
-        today={today}
+        today={me.today}
         date={date}
         marks={marks}
         onPick={(d) => {
@@ -164,8 +165,8 @@ export function WeekNav({
           window.history.replaceState(null, "", `/week?date=${d}`);
         }}
       />
-      <div role="group" aria-label="Filter by person" className="inline-flex rounded-[10px] bg-[#F0EEE7] p-1">
-        {(["both", "samu", "sansu"] as const).map((w) => {
+      <div role="group" aria-label="Filter by person" className="inline-flex rounded-[10px] bg-tint p-1">
+        {people.map(([w, name]) => {
           const tone =
             who === w ? "bg-sheet font-semibold text-ink shadow-[0_1px_0_#DADDD4]" : "text-graphite";
           return (
@@ -176,7 +177,7 @@ export function WeekNav({
               onClick={() => onWho(w)}
               className={`min-h-[44px] rounded-[8px] px-4 text-[0.875rem] hover:text-ink ${tone}`}
             >
-              {labelWho(w)}
+              {name}
             </button>
           );
         })}

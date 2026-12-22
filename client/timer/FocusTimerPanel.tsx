@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import type { Day } from "@/shared/types";
 import { formatClock } from "./timerState";
-import { pauseTimer, resumeTimer, unlinkTimerTask, useFocusTimer } from "./focusTimer";
+import { pauseTimer, resumeTimer, unlinkTimerTask } from "./focusTimer";
+import { useFocusTimer } from "./timerStore";
 import { POMO, endBreak, roundInSet } from "./pomodoro";
 import { TIMER_FINISH_EVENT } from "./alerts";
 import { modeLabel, timerView } from "./timerView";

@@ -23,6 +23,11 @@ export function listCheers(user: UserId, before = Number.MAX_SAFE_INTEGER): Page
   return { items, next: rows.length > PAGE_SIZE ? items[PAGE_SIZE - 1].id : null };
 }
 
+export function latestCheer(user: UserId): Cheer | null {
+  const row = one<Row>(`${SELECT} WHERE from_user=? OR to_user=? ORDER BY id DESC LIMIT 1`, user, user);
+  return row ? fromRow(row) : null;
+}
+
 export function countUnread(user: UserId): number {
   return one<{ n: number }>("SELECT COUNT(*) AS n FROM cheers WHERE to_user=? AND seen=0", user)!.n;
 }

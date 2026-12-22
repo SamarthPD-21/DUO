@@ -140,6 +140,8 @@ export type Day = {
   focus: FocusSession[];
   checkin: Checkin | null;
   unread: number;
+  /** The newest message between the two, whoever sent it. */
+  lastCheer: Cheer | null;
   tracks: Track[];
   agenda: Agenda;
   connected: Judge[];

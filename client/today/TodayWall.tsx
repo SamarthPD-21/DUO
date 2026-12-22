@@ -8,9 +8,6 @@ import { WallRow } from "./WallRow";
 import type { Flourish } from "./useFlourish";
 import { bothWon, dayKind, isDayWon, wallRow } from "./bricks";
 
-/** The shell's raised sheet: warm white, radius 16, Rule border, Ink lip and soft shadow. */
-const SHEET = "raised";
-
 const MEET_TEXT = "You both did it today.";
 
 function Chevron() {
@@ -28,8 +25,8 @@ function Chevron() {
 }
 
 /**
- * Today's single raised sheet: two staggered rows of bricks, the practice
- * count, and the partner actions with the heart's reserved place between them.
+ * Both people's day at a glance: two rows of bricks, the practice count and a way into the partner's
+ * list, with a heart once both lists are done.
  */
 export function TodayWall({
   day,
@@ -62,7 +59,7 @@ export function TodayWall({
       aria-label="Our day"
       data-testid="today-wall"
       data-moment={flourish?.kind ?? "none"}
-      className={`${SHEET} px-4 pt-3 pb-1`}
+      className="px-4 pt-3"
     >
       <div className="relative">
         {empty ? (
@@ -73,12 +70,11 @@ export function TodayWall({
             </button>
           </p>
         ) : (
-          <div className="space-y-1">
+          <div>
             <WallRow
               who={me}
               name="You"
               row={mine}
-              inset={false}
               won={scored && isDayWon(day.members[me].tasks)}
               stamp={flourish?.kind === "won"}
               drop={drop}
@@ -88,7 +84,6 @@ export function TodayWall({
               who={partner.id}
               name={partner.nickname}
               row={theirs}
-              inset
               won={scored && isDayWon(day.members[partner.id].tasks)}
               stamp={false}
               drop={null}
@@ -101,14 +96,16 @@ export function TodayWall({
           aria-live="polite"
           className={
             "pointer-events-none absolute inset-y-0 right-0 flex items-center text-right text-[0.875rem] leading-5 " +
-            `font-semibold text-ink ${meeting ? "bg-[var(--color-sheet,#FFFDF8)] pl-3" : ""}`
+            `font-semibold text-ink ${meeting ? "bg-sheet pl-3" : ""}`
           }
         >
           {meeting ? MEET_TEXT : ""}
         </p>
       </div>
 
-      <PracticeRow day={day} onSaved={onRefresh} />
+      <div className="mt-1 border-t border-rule py-1">
+        <PracticeRow day={day} onSaved={onRefresh} />
+      </div>
 
       <div className="flex items-center justify-between gap-2 border-t border-rule">
         <button

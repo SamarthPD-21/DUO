@@ -3,86 +3,72 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { isAbort } from "./api";
 
-export const DATA_CHANGED_EVENT = "duo:data-changed";
-const REFRESH_MS = 60_000;
+const DATA_CHANGED = "duo:data-changed";
+const EVERY_MINUTE = 60_000;
 
-/** Tells open planner pages that shared data changed in this tab. */
+/** Tells everything on screen that data changed in this tab. */
 export function notifyDataChanged() {
-  if (typeof window !== "undefined") window.dispatchEvent(new Event(DATA_CHANGED_EVENT));
+  window.dispatchEvent(new Event(DATA_CHANGED));
 }
 
 /**
- * Keeps server data fresh: on mount, every visible minute, on tab return and
- * after local mutations. The newest request wins; older ones are aborted.
- * Failures keep the last data and set `stale`.
+ * Runs `refresh` now, at an interval while the page is visible, when the tab is returned to and after
+ * data changes in this tab. It runs again at once when `refresh` itself changes.
  */
-export function useLiveResource<T>(initial: T, load: (signal: AbortSignal) => Promise<T>) {
-  const [data, setData] = useState(initial);
-  const [stale, setStale] = useState(false);
-  const loadRef = useRef(load);
-  const current = useRef<AbortController | null>(null);
-
+export function usePolling(refresh: () => void, every = EVERY_MINUTE, enabled = true) {
   useEffect(() => {
-    loadRef.current = load;
-  }, [load]);
-
-  const refresh = useCallback(async (): Promise<boolean> => {
-    current.current?.abort();
-    const ac = new AbortController();
-    current.current = ac;
-    try {
-      const next = await loadRef.current(ac.signal);
-      if (current.current !== ac) return false;
-      setData(next);
-      setStale(false);
-      return true;
-    } catch (err) {
-      if (isAbort(err) || current.current !== ac) return false;
-      setStale(true);
-      return false;
-    }
-  }, []);
-
-  useEffect(() => {
+    if (!enabled) return;
     const whenVisible = () => {
-      if (document.visibilityState === "visible") void refresh();
+      if (document.visibilityState === "visible") refresh();
     };
-    const onChanged = () => {
-      void refresh();
-    };
-    const first = window.setTimeout(onChanged, 0);
-    const tick = window.setInterval(whenVisible, REFRESH_MS);
+    const first = window.setTimeout(refresh, 0);
+    const interval = window.setInterval(whenVisible, every);
     document.addEventListener("visibilitychange", whenVisible);
-    window.addEventListener(DATA_CHANGED_EVENT, onChanged);
+    window.addEventListener(DATA_CHANGED, refresh);
     return () => {
       window.clearTimeout(first);
-      window.clearInterval(tick);
+      window.clearInterval(interval);
       document.removeEventListener("visibilitychange", whenVisible);
-      window.removeEventListener(DATA_CHANGED_EVENT, onChanged);
-      current.current?.abort();
+      window.removeEventListener(DATA_CHANGED, refresh);
     };
-  }, [refresh]);
-
-  return { data, stale, refresh };
+  }, [refresh, every, enabled]);
 }
 
-const dirtyDrafts = new Set<symbol>();
+/**
+ * Server data that stays fresh. The newest request wins and older ones are cancelled. A failed refresh
+ * keeps the last data and sets `stale`. Wrap `load` in useCallback: a new one loads straight away.
+ */
+export function useLive<T>(
+  initial: T,
+  load: (signal: AbortSignal) => Promise<T>,
+  { every, enabled }: { every?: number; enabled?: boolean } = {},
+) {
+  const [data, setData] = useState(initial);
+  const [stale, setStale] = useState(false);
+  const request = useRef<AbortController | null>(null);
 
-/** Marks an unsaved inline draft so date rollover waits instead of remounting the page. */
-export function useDraftGuard(dirty: boolean) {
-  useEffect(() => {
-    if (!dirty) return;
-    const token = Symbol("draft");
-    dirtyDrafts.add(token);
-    return () => {
-      dirtyDrafts.delete(token);
-    };
-  }, [dirty]);
-}
+  const refresh = useCallback(async () => {
+    request.current?.abort();
+    const mine = new AbortController();
+    request.current = mine;
+    try {
+      const next = await load(mine.signal);
+      if (request.current !== mine) return;
+      setData(next);
+      setStale(false);
+    } catch (error) {
+      if (request.current === mine && !isAbort(error)) setStale(true);
+    }
+  }, [load]);
 
-/** True while any inline draft is dirty or any sheet is open. */
-export function hasOpenDrafts(): boolean {
-  if (dirtyDrafts.size > 0) return true;
-  if (typeof document === "undefined") return false;
-  return document.querySelector("dialog[open]") !== null;
+  /** Shows data already known to be newer, dropping any answer still on its way. */
+  const replace = useCallback((next: T | ((current: T) => T)) => {
+    request.current?.abort();
+    request.current = null;
+    setData(next);
+  }, []);
+
+  usePolling(refresh, every, enabled);
+  useEffect(() => () => request.current?.abort(), []);
+  return { data, stale, refresh, replace };
 }

@@ -1,4 +1,4 @@
-import type { Agenda, Goal, Note, Milestone, Track, UserId } from "@/shared/types";
+import type { Agenda, Goal, Milestone, Track, UserId } from "@/shared/types";
 import { addDays, clockMinutes } from "@/client/core/dates";
 import type { AgendaItem } from "./weekAgenda";
 
@@ -116,8 +116,3 @@ export function goalGlimpse(goals: Goal[], owner: UserId, tracks: Track[]): Goal
 }
 
 export const allStepsDone = (g: GoalGlimpse | null) => g !== null && g.total > 0 && g.done === g.total;
-
-/** The most recently changed pinned note. */
-export function pinnedNote(notes: Note[]): Note | null {
-  return notes.filter((n) => n.pinned).sort((a, b) => b.updatedAt - a.updatedAt || b.id - a.id)[0] ?? null;
-}

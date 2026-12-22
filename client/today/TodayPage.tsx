@@ -1,134 +1,85 @@
 "use client";
 
 import { useCallback, useState } from "react";
-import type { Day } from "@/shared/types";
+import { ChatPreview } from "@/client/chat/ChatPreview";
+import { ChatSheet } from "@/client/chat/ChatSheet";
 import { api } from "@/client/core/api";
-import { useLiveResource } from "@/client/core/live";
-import { useNow } from "@/client/core/useNow";
 import { zoneClock } from "@/client/core/dates";
-import { useFocusTimer } from "@/client/timer/focusTimer";
-import { TodayHeader } from "./TodayHeader";
-import { TodaySummary, extraContests } from "./TodaySummary";
-import { TodayWall } from "./TodayWall";
+import { useLive } from "@/client/core/live";
+import { useNow } from "@/client/core/useNow";
+import { FocusSheet } from "@/client/timer/FocusSheet";
+import { StaleNotice } from "@/client/ui/StaleNotice";
+import type { Day } from "@/shared/types";
+import { CheckinSheet } from "./CheckinSheet";
+import type { Notice } from "./flags";
 import { IntentionSection } from "./IntentionSection";
 import { MyList } from "./MyList";
-import { FocusSheet } from "@/client/timer/FocusSheet";
 import { OurWeek } from "./OurWeek";
-import { HomeChat } from "@/client/chat/ChatSheet";
 import { PartnerSheet } from "./PartnerSheet";
-import { CheckinSheet } from "./CheckinSheet";
-import { dueOn } from "./agenda";
+import { TodayHeader } from "./TodayHeader";
+import { TodaySummary } from "./TodaySummary";
+import { TodayWall } from "./TodayWall";
 import { useFlourish } from "./useFlourish";
-import type { Notice } from "./flags";
 
-function focusEntry() {
-  document.getElementById("new-task")?.focus();
-}
+/** Often enough that a note from the other person shows up while the page is open. */
+const REFRESH_MS = 20_000;
+const EVENING = "18:00";
+
+/*
+ * One column on phones, ordered: date, our day, my list, our week. On wide screens the same parts become
+ * two columns, with everything shared on the right.
+ */
+const PAGE =
+  "flex flex-col gap-5 min-[1180px]:grid min-[1180px]:grid-cols-[minmax(0,560px)_minmax(0,368px)] min-[1180px]:gap-x-8";
+const COLUMN = "contents min-[1180px]:flex min-[1180px]:min-w-0 min-[1180px]:flex-col min-[1180px]:gap-5";
+
+type OpenSheet = "partner" | "chat" | "checkin" | "focus" | null;
 
 export function TodayPage({ initialDay }: { initialDay: Day }) {
-  const date = initialDay.date;
+  const { date } = initialDay;
   const load = useCallback((signal: AbortSignal) => api.day(date, signal), [date]);
-  const { data: day, stale, refresh } = useLiveResource(initialDay, load);
+  const { data: day, stale, refresh } = useLive(initialDay, load, { every: REFRESH_MS });
+  const { flourish, onTick, cancel } = useFlourish(day);
   const [notice, setNotice] = useState<Notice | null>(null);
   const [editingIntention, setEditingIntention] = useState(false);
-  const [partnerOpen, setPartnerOpen] = useState(false);
-  const [chatOpen, setChatOpen] = useState(false);
-  const [checkinOpen, setCheckinOpen] = useState(false);
-  const [focusOpen, setFocusOpen] = useState(false);
-  const { flourish, onTick, cancel } = useFlourish(day);
-  const timer = useFocusTimer(day.me.id);
-  const now = useNow(60000);
-  const graphDate = day.work[day.work.length - 1]?.date ?? day.me.today;
+  const [sheet, setSheet] = useState<OpenSheet>(null);
+  const clock = zoneClock(useNow(60_000), day.me.timeZone).time;
 
-  const isToday = date === day.me.today;
-  const isFuture = date > day.me.today;
-  const canCheckin = !isFuture;
-  const hour = Number(zoneClock(now, day.me.timeZone).time.slice(0, 2));
-  const showCheckinShortcut = canCheckin && (!isToday || hour >= 18 || Boolean(day.checkin));
-  const mine = day.members[day.me.id];
-  const contestsBelow = extraContests(day, now).length > 0;
-  const crowded = dueOn(day).length > 0 || contestsBelow || Boolean(mine.mission) || timer.timer !== null;
-  const refreshQuietly = useCallback(async () => {
-    await refresh();
-  }, [refresh]);
+  const { today } = day.me;
+  const isFuture = date > today;
+  const offerCheckin = !isFuture && (date < today || clock >= EVENING || day.checkin !== null);
+  const closeSheet = () => {
+    setSheet(null);
+    void refresh();
+  };
 
   return (
-    <div
-      className={
-        "flex flex-col gap-4 min-[1180px]:grid min-[1180px]:grid-cols-[minmax(0,560px)_minmax(0,368px)] " +
-        "min-[1180px]:items-start min-[1180px]:gap-x-8"
-      }
-    >
-      <div className="min-w-0 space-y-4">
-        <div>
-          <TodayHeader
-            owner={day.me.id}
-            date={date}
-            today={day.me.today}
-            marked={day.marked}
-            inkSeq={flourish?.kind === "ink" ? flourish.seq : null}
-            hasMission={Boolean(mine.mission)}
-            canCheckin={canCheckin}
-            onIntention={() => setEditingIntention(true)}
-            onCheckin={() => setCheckinOpen(true)}
-            onChat={() => setChatOpen(true)}
-            unread={day.unread}
-            partnerName={day.me.partner.nickname}
-          />
-        </div>
-
-        <div className="empty:hidden">
-          <TodaySummary day={day} contestsHere={!crowded} />
-        </div>
-
-        <div className="empty:hidden">
+    <div className={PAGE}>
+      <div className={COLUMN}>
+        <TodayHeader
+          day={day}
+          ink={flourish?.kind === "ink" ? flourish.seq : null}
+          onIntention={() => setEditingIntention(true)}
+          onCheckin={() => setSheet("checkin")}
+        />
+        <div className="order-3 space-y-5 min-[1180px]:order-none">
           <IntentionSection
             date={date}
-            mission={mine.mission}
+            mission={day.members[day.me.id].mission}
             editing={editingIntention}
             setEditing={setEditingIntention}
             onSaved={refresh}
             notify={setNotice}
           />
-        </div>
-
-        <div>
+          <TodaySummary day={day} />
           <MyList
             day={day}
             refresh={refresh}
             notify={setNotice}
             onTick={onTick}
             onReopen={cancel}
-            onFocus={() => setFocusOpen(true)}
+            onFocus={() => setSheet("focus")}
           />
-        </div>
-
-        <div className="min-[1180px]:hidden">
-          <a
-            href="#our-week"
-            className="btn-link"
-            onClick={(event) => {
-              const target = document.getElementById("our-week");
-              if (!target) return;
-              event.preventDefault();
-              target.scrollIntoView({ block: "start" });
-              const heading = target.querySelector<HTMLElement>("h2");
-              heading?.focus({ preventScroll: true });
-            }}
-          >
-            Our week ↓
-          </a>
-        </div>
-
-        <div className="space-y-3 empty:hidden">
-          {showCheckinShortcut ? (
-            <button type="button" className="btn-ghost" onClick={() => setCheckinOpen(true)}>
-              {day.checkin ? "View check-in" : "Check in"}
-            </button>
-          ) : isFuture ? (
-            <p className="meta">Planning only for future days.</p>
-          ) : null}
-
           {notice ? (
             <p
               role={notice.kind === "err" ? "alert" : "status"}
@@ -137,71 +88,41 @@ export function TodayPage({ initialDay }: { initialDay: Day }) {
               {notice.text}
             </p>
           ) : null}
-          {stale ? (
-            <p role="status" className="meta">
-              Couldn’t refresh. Showing the last saved data.{" "}
-              <button type="button" className="btn-link" onClick={() => void refresh()}>
-                Try again
-              </button>
-            </p>
+          <StaleNotice stale={stale} onRetry={refresh} />
+          {offerCheckin ? (
+            <button type="button" className="btn-ghost w-full" onClick={() => setSheet("checkin")}>
+              {day.checkin ? "View check-in" : "Check in"}
+            </button>
           ) : null}
         </div>
       </div>
 
-      <div className="space-y-4">
-        <TodayWall
-          day={day}
-          flourish={flourish}
-          onPartner={() => setPartnerOpen(true)}
-          onFirst={focusEntry}
-          onRefresh={refreshQuietly}
-        />
-        {day.work.length === 7 ? (
-          <OurWeek key={graphDate} work={day.work} browsingAnotherDate={date !== day.me.today} />
-        ) : (
-          <section id="our-week" className="scroll-mt-20 space-y-2 pt-6" aria-labelledby="our-week-missing">
-            <hr className="rule" />
-            <h2
-              id="our-week-missing"
-              tabIndex={-1}
-              className="text-[1.25rem] leading-[1.625rem] font-semibold text-ink"
-            >
-              Our week
-            </h2>
-            <p className="meta">Week unavailable.</p>
-            <button type="button" className="btn-link" onClick={() => void refresh()}>
-              Try again
-            </button>
-          </section>
-        )}
+      <div className={COLUMN}>
+        <div className="raised order-2 min-[1180px]:order-none">
+          <TodayWall
+            day={day}
+            flourish={flourish}
+            onPartner={() => setSheet("partner")}
+            onFirst={() => document.getElementById("new-task")?.focus()}
+            onRefresh={refresh}
+          />
+          <ChatPreview
+            me={day.me}
+            last={day.lastCheer}
+            unread={day.unread}
+            onOpen={() => setSheet("chat")}
+            onSent={refresh}
+          />
+        </div>
+        <div className="order-4 min-[1180px]:order-none">
+          <OurWeek key={today} work={day.work} />
+        </div>
       </div>
 
-      <PartnerSheet day={day} open={partnerOpen} onClose={() => setPartnerOpen(false)} />
-      <HomeChat
-        key={day.me.id}
-        me={day.me}
-        open={chatOpen}
-        onClose={() => {
-          setChatOpen(false);
-          void refresh();
-        }}
-      />
-      <CheckinSheet
-        day={day}
-        open={checkinOpen}
-        onClose={() => {
-          setCheckinOpen(false);
-          void refresh();
-        }}
-      />
-      <FocusSheet
-        day={day}
-        open={focusOpen}
-        onClose={() => {
-          setFocusOpen(false);
-          void refresh();
-        }}
-      />
+      <PartnerSheet day={day} open={sheet === "partner"} onClose={() => setSheet(null)} />
+      <ChatSheet me={day.me} open={sheet === "chat"} onClose={closeSheet} />
+      <CheckinSheet day={day} open={sheet === "checkin"} onClose={closeSheet} />
+      <FocusSheet day={day} open={sheet === "focus"} onClose={closeSheet} />
     </div>
   );
 }

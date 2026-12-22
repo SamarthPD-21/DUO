@@ -1,173 +1,99 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
-import type { Cheer } from "@/shared/types";
+import { useCallback, useRef, useState } from "react";
 import { api, isAbort } from "@/client/core/api";
+import { usePolling } from "@/client/core/live";
+import type { Cheer } from "@/shared/types";
 
-const REFRESH_MS = 4_000;
+const EVERY_MS = 4_000;
+/** The most pages read in one go when catching up after a long absence. */
+const MAX_PAGES = 20;
 
-function byIdAsc(a: Cheer, b: Cheer) {
-  return a.id - b.id;
-}
-
-function merge(previous: Cheer[], incoming: Cheer[]): Cheer[] {
-  if (incoming.length === 0) return previous;
-  const map = new Map(previous.map((item) => [item.id, item]));
-  let changed = previous.length === 0;
+/** Adds messages by id, oldest first. A message once seen stays seen, even if an older answer says otherwise. */
+function merge(current: Cheer[], incoming: Cheer[]): Cheer[] {
+  const byId = new Map(current.map((item) => [item.id, item]));
+  let changed = false;
   for (const item of incoming) {
-    const existing = map.get(item.id);
-    if (!existing) {
-      map.set(item.id, item);
-      changed = true;
-      continue;
-    }
-    // Preserve a confirmed seen over a stale false.
-    const next = existing.seen ? { ...item, seen: true } : item;
-    if (
-      next.seen !== existing.seen ||
-      next.message !== existing.message ||
-      next.createdAt !== existing.createdAt
-    ) {
-      map.set(item.id, next);
-      changed = true;
-    }
+    const known = byId.get(item.id);
+    if (known && (known.seen || !item.seen)) continue;
+    byId.set(item.id, item);
+    changed = true;
   }
-  if (!changed) return previous;
-  return [...map.values()].sort(byIdAsc);
+  return changed ? [...byId.values()].sort((a, b) => a.id - b.id) : current;
 }
 
-function newestId(items: Cheer[]) {
-  return items.length > 0 ? items[items.length - 1].id : null;
-}
-
-export function useConversation(open: boolean, ownerId: string) {
-  const [cheers, setCheers] = useState<Cheer[]>([]);
+/** The conversation between the two, kept up to date while `active`. */
+export function useConversation(active: boolean) {
+  const [items, setItems] = useState<Cheer[]>([]);
   const [loaded, setLoaded] = useState(false);
-  const [nextBefore, setNextBefore] = useState<number | null | undefined>(undefined);
-  const [loadingMore, setLoadingMore] = useState(false);
-  const [loadError, setLoadError] = useState<string | null>(null);
-  const [retryCount, setRetryCount] = useState(0);
-  const lastHead = useRef<number | null>(null);
-  const ownerRef = useRef(ownerId);
+  const [olderCursor, setOlderCursor] = useState<number | null>(null);
+  const [loadingOlder, setLoadingOlder] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const newest = useRef<number | null>(null);
+  const reading = useRef(false);
 
-  useEffect(() => {
-    if (ownerRef.current === ownerId) return;
-    ownerRef.current = ownerId;
-    setCheers([]);
-    setLoaded(false);
-    setNextBefore(undefined);
-    setLoadingMore(false);
-    setLoadError(null);
-    lastHead.current = null;
-  }, [ownerId]);
-
-  useEffect(() => {
-    if (!open) return;
-    const controller = new AbortController();
-    let pending = false;
-    let first = true;
-
-    async function refresh() {
-      if (pending || document.visibilityState === "hidden") return;
-      pending = true;
-      try {
-        let before: number | undefined = undefined;
-        const pages: Cheer[][] = [];
-        let cursor: number | null = null;
-        let reachedOverlap = false;
-        let loops = 0;
-        const priorHead = lastHead.current;
-        while (loops < 20) {
-          loops++;
-          const page = await api.cheers(before, controller.signal);
-          if (controller.signal.aborted) return;
-          pages.push(page.items);
-          cursor = page.next;
-          const ids = page.items.map((item) => item.id);
-          if (priorHead === null || ids.includes(priorHead) || cursor == null) {
-            reachedOverlap = ids.includes(priorHead ?? -1) || priorHead === null || cursor == null;
-            break;
-          }
-          // New head missed prior fetched head after long absence: keep walking back.
-          before = cursor ?? undefined;
-        }
-        if (controller.signal.aborted) return;
-        const incoming = pages.flat();
-        setCheers((previous) => {
-          const next = merge(previous, incoming);
-          const head = newestId(next);
-          if (head !== null) lastHead.current = head;
-          return next;
-        });
-        if (first) {
-          setNextBefore((previous) => (previous === undefined ? cursor : previous));
-          first = false;
-        }
-        setLoaded(true);
-        setLoadError(null);
-        if (!reachedOverlap) {
-          // keep cursor as-is; we merged what we saw
-        }
-      } catch (error) {
-        if (!isAbort(error)) setLoadError("Couldn’t load messages. Reconnecting…");
-      } finally {
-        pending = false;
+  const refresh = useCallback(async () => {
+    if (reading.current) return;
+    reading.current = true;
+    const known = newest.current;
+    try {
+      const found: Cheer[] = [];
+      let cursor: number | null = null;
+      // Keep reading back until the new messages meet the ones already here.
+      for (let page = 0; page < MAX_PAGES; page++) {
+        const answer = await api.cheers(cursor ?? undefined);
+        found.push(...answer.items);
+        cursor = answer.next;
+        if (known === null || cursor === null || found.some((item) => item.id <= known)) break;
       }
+      newest.current = Math.max(known ?? 0, ...found.map((item) => item.id));
+      if (known === null) setOlderCursor(cursor);
+      setItems((current) => merge(current, found));
+      setLoaded(true);
+      setError(null);
+    } catch (failure) {
+      if (!isAbort(failure)) setError("Couldn’t load messages. Reconnecting…");
+    } finally {
+      reading.current = false;
     }
+  }, []);
+  usePolling(refresh, EVERY_MS, active);
 
-    void refresh();
-    const timer = window.setInterval(() => void refresh(), REFRESH_MS);
-    document.addEventListener("visibilitychange", refresh);
-    return () => {
-      controller.abort();
-      window.clearInterval(timer);
-      document.removeEventListener("visibilitychange", refresh);
-    };
-  }, [open, retryCount]);
-
-  const markLocal = useCallback((id: number) => {
-    setCheers((previous) => {
-      let changed = false;
-      const next = previous.map((item) => {
-        if (item.id !== id || item.seen) return item;
-        changed = true;
-        return { ...item, seen: true };
-      });
-      return changed ? next : previous;
-    });
+  const markSeen = useCallback((id: number) => {
+    setItems((current) => current.map((item) => (item.id === id ? { ...item, seen: true } : item)));
   }, []);
 
   async function send(text: string) {
-    const cheer = await api.sendCheer(text);
-    setCheers((previous) => merge(previous, [cheer]));
-    lastHead.current = Math.max(lastHead.current ?? 0, cheer.id);
-    return cheer;
+    const sent = await api.sendCheer(text);
+    setItems((current) => merge(current, [sent]));
   }
 
-  async function loadMore() {
-    if (nextBefore == null || loadingMore) return;
-    setLoadingMore(true);
-    setLoadError(null);
+  async function loadOlder() {
+    if (olderCursor === null || loadingOlder) return;
+    setLoadingOlder(true);
     try {
-      const page = await api.cheers(nextBefore);
-      setCheers((previous) => merge(previous, page.items));
-      setNextBefore(page.next);
-    } catch (error) {
-      if (!isAbort(error)) setLoadError("Couldn’t load older messages.");
+      const page = await api.cheers(olderCursor);
+      setItems((current) => merge(current, page.items));
+      setOlderCursor(page.next);
+      setError(null);
+    } catch (failure) {
+      if (!isAbort(failure)) setError("Couldn’t load older messages.");
     } finally {
-      setLoadingMore(false);
+      setLoadingOlder(false);
     }
   }
 
   return {
-    cheers,
+    items,
     loaded,
-    hasOlder: nextBefore != null,
-    loadingMore,
-    loadError,
-    loadMore,
-    markLocal,
+    error,
+    refresh,
+    markSeen,
     send,
-    retryLoad: () => setRetryCount((count) => count + 1),
+    hasOlder: olderCursor !== null,
+    loadingOlder,
+    loadOlder,
   };
 }
+
+export type Conversation = ReturnType<typeof useConversation>;

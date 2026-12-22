@@ -188,7 +188,7 @@ for (const reduced of [false, true]) {
           await route.fulfill({ json: { ...review, revisitStage: 2, revisitOn: "2026-12-22" } });
         },
       );
-      await page.getByRole("button", { name: "Done", exact: true }).click();
+      await page.getByRole("button", { name: "Done: Review me", exact: true }).click();
       await expect(page.getByText("Review me")).toHaveCount(0);
       await expect(card.getByText("of 3 solved")).toBeVisible();
       await expect(card.getByText("4", { exact: true })).toBeVisible();

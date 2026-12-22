@@ -4,15 +4,16 @@ import type { Task } from "@/shared/types";
 
 type Track = { id: number; name: string };
 
+/** Only what sets a task apart; an ordinary priority goes unsaid. */
 function priorityLabel(t: Task) {
   if (t.pinned) return "First";
-  return t.priority === 1 ? "High" : t.priority === 3 ? "Low" : "Normal";
+  return t.priority === 1 ? "High" : t.priority === 3 ? "Low" : null;
 }
 
 const DONE_TITLE = "text-graphite line-through";
 
 function taskMeta(t: Task, trackName: string | null) {
-  return `${priorityLabel(t)} · ${t.estMinutes} min${trackName ? ` · ${trackName}` : ""}`;
+  return [priorityLabel(t), `${t.estMinutes} min`, trackName].filter(Boolean).join(" · ");
 }
 
 export function TaskRows({
@@ -47,7 +48,7 @@ export function TaskRows({
                 disabled={!canComplete || busy === `task-${task.id}`}
                 data-task-id={task.id}
                 onChange={() => onToggle(task)}
-                className="h-5 w-5 rounded-[4px] border border-graphite accent-[#206149]"
+                className="tick"
               />
             </label>
             <button

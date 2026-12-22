@@ -1,236 +1,139 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
-import { motion } from "motion/react";
+import { useRef } from "react";
 import { formatLongDate } from "@/client/core/dates";
-import { useCalmMotion } from "@/client/core/motion";
-import type { UserId } from "@/shared/types";
-import { flagKey } from "@/client/timer/timerState";
-import { readFlag, writeFlag } from "./flags";
+import type { Day } from "@/shared/types";
+import { Wave } from "./Wave";
 
-const HAND = [
-  "M7 11V5.5a1.5 1.5 0 0 1 3 0V11",
-  "M10 10.5V4.5a1.5 1.5 0 0 1 3 0V10.5",
-  "M13 10.5V5.5a1.5 1.5 0 0 1 3 0v6",
-  "M16 11.5V8a1.5 1.5 0 0 1 3 0v5.5c0 3-2.2 5.5-5.5 5.5h-1c-2 0-3.7-.9-4.8-2.4L5 13.5a1.6 1.6 0 0 1 2.6-1.8L9 13.6",
-];
-
-/**
- * First hello: a short wave on the first Today visit per viewer and local day.
- * Reduced motion shows a still hand. The slot is reserved so nothing shifts.
- */
-function Wave({ owner, today }: { owner: UserId; today: string }) {
-  const { reduced } = useCalmMotion();
-  const [show, setShow] = useState(false);
-
-  useEffect(() => {
-    const key = flagKey(owner, `greet.${today}`);
-    if (readFlag(key)) return;
-    writeFlag(key);
-    const on = window.setTimeout(() => setShow(true), 0);
-    const off = window.setTimeout(() => setShow(false), 1400);
-    return () => {
-      window.clearTimeout(on);
-      window.clearTimeout(off);
-    };
-  }, [owner, today]);
-
+/** Two pen strokes under the date, drawn once the first task of the day is done. */
+function DateInk({ marked, drawing }: { marked: boolean; drawing: number | null }) {
+  if (!marked && drawing === null) return <div className="mt-1 h-[10px]" aria-hidden="true" />;
   return (
-    <span className="inline-flex h-6 w-6 items-center justify-center" aria-hidden="true">
-      {show ? (
-        <motion.svg
-          width="20"
-          height="20"
-          viewBox="0 0 24 24"
-          fill="none"
-          className="origin-[70%_70%]"
-          data-testid="first-hello"
-          initial={reduced ? false : { rotate: 0 }}
-          animate={reduced ? { rotate: 0 } : { rotate: [0, 10, -10, 10, -10, 0] }}
-          transition={reduced ? { duration: 0 } : { duration: 0.48, ease: "easeInOut" }}
-        >
-          {HAND.map((d) => (
-            <path
-              key={d}
-              d={d}
-              stroke="#52605A"
-              strokeWidth="1.5"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          ))}
-        </motion.svg>
-      ) : null}
-    </span>
+    <svg
+      key={drawing ?? "rest"}
+      aria-hidden="true"
+      data-testid="date-ink"
+      data-state={drawing === null ? "rest" : "drawing"}
+      width="72"
+      height="10"
+      viewBox="0 0 72 10"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      className={drawing === null ? "mt-1 block" : "duo-mark mt-1 block"}
+    >
+      <line x1="1" y1="2" x2="44" y2="2" className="stroke-ink" />
+      <line x1="1" y1="8" x2="62" y2="8" className="stroke-clay" />
+    </svg>
+  );
+}
+
+type Option = { label: string; onChoose: () => void };
+
+function DayOptions({ options }: { options: Option[] }) {
+  const menu = useRef<HTMLDetailsElement>(null);
+  const close = () => {
+    if (menu.current) menu.current.open = false;
+  };
+  return (
+    <details
+      ref={menu}
+      data-testid="day-options"
+      className="relative"
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) close();
+      }}
+      onKeyDown={(event) => {
+        if (event.key !== "Escape") return;
+        close();
+        menu.current?.querySelector("summary")?.focus();
+      }}
+    >
+      <summary
+        aria-label="Day options"
+        className="flex h-11 w-11 cursor-pointer list-none items-center justify-center rounded-full text-graphite hover:bg-tint hover:text-ink [&::-webkit-details-marker]:hidden"
+      >
+        <svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="currentColor">
+          <circle cx="4" cy="10" r="1.7" />
+          <circle cx="10" cy="10" r="1.7" />
+          <circle cx="16" cy="10" r="1.7" />
+        </svg>
+      </summary>
+      <div className="raised absolute right-0 z-10 mt-1 w-48 px-4 py-1">
+        {options.map(({ label, onChoose }) => (
+          <button
+            key={label}
+            type="button"
+            className="block min-h-[44px] w-full text-left text-ink hover:text-pine"
+            onClick={() => {
+              close();
+              onChoose();
+            }}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+    </details>
   );
 }
 
 export function TodayHeader({
-  owner,
-  date,
-  today,
-  marked,
-  inkSeq,
-  hasMission,
-  canCheckin,
+  day,
+  ink,
   onIntention,
   onCheckin,
-  onChat,
-  unread,
-  partnerName,
 }: {
-  owner: UserId;
-  date: string;
-  today: string;
-  marked: boolean;
-  /** Set while First ink draws the date strokes; otherwise they rest in their final state. */
-  inkSeq: number | null;
-  hasMission: boolean;
-  canCheckin: boolean;
+  day: Day;
+  /** Set while the strokes are being drawn. */
+  ink: number | null;
   onIntention: () => void;
   onCheckin: () => void;
-  onChat: () => void;
-  unread: number;
-  partnerName: string;
 }) {
   const router = useRouter();
-  const dateRef = useRef<HTMLInputElement>(null);
-  const optionsRef = useRef<HTMLDetailsElement>(null);
-  const isToday = date === today;
+  const picker = useRef<HTMLInputElement>(null);
+  const { today } = day.me;
+  const open = (date: string) => router.push(date === today ? "/" : `/?date=${date}`);
 
-  function choose(fn: () => void) {
-    if (optionsRef.current) optionsRef.current.open = false;
-    fn();
-  }
-
-  function pickDate() {
-    const input = dateRef.current;
-    if (!input) return;
-    if (typeof input.showPicker === "function") input.showPicker();
-    else input.click();
-  }
+  const pickDate = () => picker.current?.showPicker();
+  const mission = day.members[day.me.id].mission;
 
   return (
     <div className="flex items-start justify-between gap-3">
       <div>
         <div className="flex items-center gap-2">
           <h1 className="text-[1.875rem] leading-[2.25rem] font-[650] text-ink">
-            <button
-              type="button"
-              className="text-left underline decoration-rule underline-offset-4 hover:decoration-pine"
-              onClick={pickDate}
-            >
-              {formatLongDate(date)}
+            <button type="button" className="text-left hover:text-pine" onClick={pickDate}>
+              {formatLongDate(day.date)}
             </button>
           </h1>
-          <Wave owner={owner} today={today} />
+          <Wave owner={day.me.id} today={today} />
           <input
-            ref={dateRef}
+            ref={picker}
             type="date"
             className="sr-only"
+            tabIndex={-1}
             aria-label="Pick a date"
-            value={date}
-            onChange={(e) => {
-              const v = e.target.value;
-              if (v) router.push(v === today ? "/" : `/?date=${v}`);
+            value={day.date}
+            onChange={(event) => {
+              if (event.target.value) open(event.target.value);
             }}
           />
-          {!isToday ? (
-            <button type="button" className="btn-link ml-1" onClick={() => router.push("/")}>
+          {day.date === today ? null : (
+            <button type="button" className="btn-link" onClick={() => open(today)}>
               Today
             </button>
-          ) : null}
+          )}
         </div>
-        {marked || inkSeq !== null ? (
-          <svg
-            key={inkSeq ?? "rest"}
-            aria-hidden="true"
-            focusable="false"
-            data-testid="date-ink"
-            data-state={inkSeq !== null ? "drawing" : "rest"}
-            width="72"
-            height="10"
-            viewBox="0 0 72 10"
-            className={inkSeq !== null ? "duo-mark mt-1 block" : "mt-1 block"}
-          >
-            <line x1="1" y1="2" x2="44" y2="2" stroke="#232C28" strokeWidth="1.8" strokeLinecap="round" />
-            <line x1="1" y1="8" x2="62" y2="8" stroke="#963F30" strokeWidth="1.8" strokeLinecap="round" />
-          </svg>
-        ) : (
-          <div className="mt-1 h-[10px]" aria-hidden="true" />
-        )}
+        <DateInk marked={day.marked} drawing={ink} />
       </div>
-      <div className="flex shrink-0 flex-row-reverse items-center gap-1">
-        <button
-          type="button"
-          className="btn-ghost gap-2"
-          aria-haspopup="dialog"
-          aria-label={
-            unread > 0 ? `Chat with ${partnerName}, ${unread} unread messages` : `Chat with ${partnerName}`
-          }
-          onClick={onChat}
-        >
-          <svg
-            width="17"
-            height="17"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.7"
-            strokeLinejoin="round"
-            aria-hidden="true"
-          >
-            <path d="M4 4h16v12H9l-5 4V4Z" />
-          </svg>
-          Chat
-          {unread > 0 ? (
-            <span className="text-pine" aria-hidden="true">
-              {unread > 99 ? "99+" : unread}
-            </span>
-          ) : null}
-        </button>
-        <details ref={optionsRef} className="relative">
-          <summary
-            className={
-              "flex min-h-[44px] cursor-pointer list-none items-center gap-1 rounded-[var(--radius-action,10px)] " +
-              "px-3 text-[0.875rem] font-semibold text-graphite hover:text-ink"
-            }
-          >
-            Date options
-            <svg
-              width="14"
-              height="14"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              aria-hidden="true"
-            >
-              <path d="m6 9 6 6 6-6" />
-            </svg>
-          </summary>
-          <div className="absolute right-0 z-10 mt-1 w-44 border border-rule bg-paper p-2 shadow-sm">
-            <button
-              type="button"
-              className="btn-link w-full justify-start"
-              onClick={() => choose(onIntention)}
-            >
-              {hasMission ? "Edit intention" : "Set intention"}
-            </button>
-            {canCheckin ? (
-              <button
-                type="button"
-                className="btn-link w-full justify-start"
-                onClick={() => choose(onCheckin)}
-              >
-                Check in
-              </button>
-            ) : null}
-          </div>
-        </details>
-      </div>
+      <DayOptions
+        options={[
+          { label: "Pick a date", onChoose: pickDate },
+          { label: mission ? "Edit intention" : "Set intention", onChoose: onIntention },
+          ...(day.date <= today ? [{ label: "Check in", onChoose: onCheckin }] : []),
+        ]}
+      />
     </div>
   );
 }

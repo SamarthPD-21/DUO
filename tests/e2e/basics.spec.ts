@@ -28,8 +28,7 @@ test("practice page shows stats and can log a problem", async ({ page }) => {
 test("week page can add a note", async ({ page }) => {
   await page.goto("/week");
   await expect(page.getByRole("heading", { name: "Week" })).toBeVisible();
-  const notes = page.locator("details", { hasText: "Shared notes" });
-  await notes.locator("summary").click();
+  const notes = page.getByRole("region", { name: "Shared notes" });
   await notes.getByRole("button", { name: "Add note" }).click();
   const title = uniqueTitle("Note");
   await page.getByLabel("Title").fill(title);
@@ -47,8 +46,8 @@ test("today flow: carry-over, add/edit/delete, intention, partner message, check
 
   // Intention
   const mission = uniqueTitle("Mission");
-  const dateOptions = page.locator("details", { hasText: "Date options" });
-  await dateOptions.getByText("Date options").click();
+  const dateOptions = page.getByTestId("day-options");
+  await dateOptions.locator("summary").click();
   await dateOptions.getByRole("button", { name: "Set intention" }).click();
   await expect(dateOptions.getByRole("button", { name: "Set intention" })).toBeHidden();
   await page.getByRole("textbox", { name: "Intention" }).fill(mission);
@@ -72,11 +71,11 @@ test("today flow: carry-over, add/edit/delete, intention, partner message, check
   await page.getByRole("button", { name: /^Chat/ }).click();
   await page.getByRole("textbox", { name: "Chat message" }).fill("Keep going.");
   await page.getByRole("button", { name: "Send" }).click();
-  await expect(page.getByText("Keep going.")).toBeVisible();
+  await expect(page.getByRole("log").getByText("Keep going.")).toBeVisible();
   await page.getByRole("dialog").getByRole("button", { name: "Back" }).click();
 
   // Check-in
-  await dateOptions.getByText("Date options").click();
+  await dateOptions.locator("summary").click();
   await dateOptions.getByRole("button", { name: "Check in", exact: true }).click();
   await page.getByLabel("Energy (1-5)").fill("4");
   await page.getByLabel("Mood (1-5)").fill("4");

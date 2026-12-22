@@ -99,7 +99,7 @@ test.describe("more v5 coverage", () => {
     await page.goto(`/?date=${tomorrow}`);
     await page.getByLabel("Add a task").fill(title);
     await page.getByRole("button", { name: "Add", exact: true }).click();
-    await expect(page.getByText("Planning only for future days.")).toBeVisible();
+    await expect(page.getByRole("region", { name: "My list" }).getByText("Planning only")).toBeVisible();
     await expect(page.getByRole("checkbox", { name: `Mark ${title} as done` })).toBeDisabled();
   });
 
@@ -206,7 +206,7 @@ test.describe("more v5 coverage", () => {
     await page.getByRole("button", { name: "Open problem log" }).click();
     const sheet = page.getByRole("dialog", { name: "Problem log" });
     await expect(sheet.getByText(title)).toBeVisible();
-    await sheet.getByRole("button", { name: "Delete", exact: true }).first().click();
+    await sheet.getByRole("button", { name: `Delete ${title}`, exact: true }).click();
     const confirm = page.getByRole("dialog", { name: "Delete this problem?" });
     await expect(confirm).toBeVisible();
     await expect(confirm.getByText(title)).toBeVisible();

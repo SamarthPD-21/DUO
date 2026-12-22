@@ -61,17 +61,18 @@ export function PracticeRow({ day, onSaved }: { day: Day; onSaved: () => Promise
   const isFuture = day.date > day.me.today;
   const isPast = day.date < day.me.today;
   const href = `/practice?date=${day.date}`;
+  const partner = day.me.partner;
   const label = isFuture
     ? "Planning only"
     : isPast
       ? `${mine.solved} solved · current target ${mine.target}`
-      : `${mine.solved} of ${mine.target} solved`;
+      : `${mine.solved} of ${mine.target} solved · ${partner.nickname} ${day.members[partner.id].solved}`;
 
   return (
     <div className="flex min-h-[44px] items-center justify-between gap-4">
-      <Link href={href} className="min-w-0 text-[1rem] text-ink no-underline hover:underline">
-        <span className="font-semibold">Practice</span>
-        <span className="meta ml-2">{label}</span>
+      <Link href={href} className="min-w-0 py-1 leading-6 text-ink no-underline hover:underline">
+        <span className="block font-semibold">Practice</span>
+        <span className="meta block">{label}</span>
       </Link>
       {!isFuture ? (
         <span className="shrink-0 [&_details>div]:left-auto [&_details>div]:right-0">

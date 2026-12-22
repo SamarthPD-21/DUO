@@ -1,29 +1,23 @@
 "use client";
 
 import { motion } from "motion/react";
-import type { UserId } from "@/shared/types";
 import { calm } from "@/client/core/motion";
+import { EndMark } from "@/client/ui/EndMark";
+import type { UserId } from "@/shared/types";
 import type { DayKind, WallRow as Row } from "./bricks";
 
 const INK = {
   samu: {
-    fill: "bg-[var(--color-samu,#206149)]",
-    tint: "bg-[var(--color-mint,#E4F1E8)]",
+    fill: "bg-samu",
+    tint: "bg-mint",
     shape: "rounded-[3px]",
   },
   sansu: {
-    fill: "bg-[var(--color-sansu,#963F30)]",
-    tint: "bg-[var(--color-peach,#FBE7DD)]",
+    fill: "bg-sansu",
+    tint: "bg-peach",
     shape: "rounded-full",
   },
 } as const;
-
-/** Square end mark for Samu, round for Sansu: identity never rests on colour alone. */
-export function EndMark({ who }: { who: UserId }) {
-  const ink = INK[who];
-  const shape = who === "samu" ? "rounded-[1px]" : "rounded-full";
-  return <span aria-hidden="true" className={`inline-block h-2 w-2 shrink-0 ${shape} ${ink.fill}`} />;
-}
 
 function Check() {
   return (
@@ -80,8 +74,7 @@ function Brick({
 }
 
 function WinStamp({ animate }: { animate: boolean }) {
-  const cls =
-    "ml-1.5 inline-block rounded-[4px] bg-[var(--color-butter,#F8E5AC)] px-1.5 font-semibold text-ink";
+  const cls = "ml-1.5 inline-block rounded-[4px] bg-butter px-1.5 font-semibold text-ink";
   if (!animate) return <span className={cls}>Day won</span>;
   return (
     <motion.span
@@ -113,7 +106,6 @@ export function WallRow({
   name,
   row,
   kind,
-  inset,
   won,
   stamp,
   drop,
@@ -124,7 +116,6 @@ export function WallRow({
   name: string;
   row: Row;
   kind: DayKind;
-  inset: boolean;
   won: boolean;
   stamp: boolean;
   drop: number | null;
@@ -132,17 +123,16 @@ export function WallRow({
   /** True while the joint status text takes the counts' place. */
   quiet: boolean;
 }) {
-  const pad = inset ? "pl-2" : "";
   return (
     <div
       data-testid={`wall-row-${who}`}
-      className="grid grid-cols-[4.5rem_minmax(0,1fr)_auto] items-center gap-x-3"
+      className="grid min-h-9 grid-cols-[4.25rem_minmax(0,1fr)_auto] items-center gap-x-3"
     >
-      <span className={`flex min-w-0 items-center gap-1.5 text-[0.875rem] font-semibold text-ink ${pad}`}>
+      <span className="flex min-w-0 items-center gap-1.5 text-[0.875rem] font-semibold text-ink">
         <EndMark who={who} />
         <span className="truncate">{name}</span>
       </span>
-      <span aria-hidden="true" className={`flex min-w-0 items-center gap-[3px] ${pad}`}>
+      <span aria-hidden="true" className="flex min-w-0 items-center gap-[3px]">
         {row.total === 0 ? (
           <span className="block h-[2px] w-6 rounded-full bg-graphite" />
         ) : (

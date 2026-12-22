@@ -4,7 +4,8 @@ import { useState } from "react";
 import type { Day } from "@/shared/types";
 import { loadPending, pendingIsVolatile, savePending, type PendingFocusSave } from "./timerState";
 import { sendFocusOnce } from "./sendFocus";
-import { notifyDataChanged, useDraftGuard } from "@/client/core/live";
+import { useDraftGuard } from "@/client/core/drafts";
+import { notifyDataChanged } from "@/client/core/live";
 
 /**
  * A manual entry becomes one stored payload on first submit. Until the server

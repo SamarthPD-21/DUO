@@ -7,7 +7,7 @@ import type { Me } from "@/shared/types";
 import { cn } from "@/client/core/cn";
 import { isIsoDate, todayIso } from "@/client/core/dates";
 import { api } from "@/client/core/api";
-import { hasOpenDrafts } from "@/client/core/live";
+import { hasOpenDrafts } from "@/client/core/drafts";
 import { claimSignedInOwner, setSignedInOwner } from "@/client/core/identity";
 import { AccountSheet } from "./AccountSheet";
 import { Mark, NavLinks } from "./ShellNav";

@@ -1,4 +1,5 @@
 import type { Agenda, Block, ClassSlot, Track, UserId } from "@/shared/types";
+import { clockMinutes, zoneClock } from "@/client/core/dates";
 
 export const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
@@ -22,25 +23,6 @@ export type AgendaItem = {
   continuation?: boolean;
 };
 
-function minutes(t: string) {
-  const [h, m] = t.split(":").map(Number);
-  return h * 60 + m;
-}
-
-function localParts(ts: number, timeZone: string) {
-  const parts = new Intl.DateTimeFormat("en-CA", {
-    timeZone,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    hourCycle: "h23",
-  }).formatToParts(new Date(ts));
-  const get = (type: string) => parts.find((p) => p.type === type)?.value ?? "00";
-  return { date: `${get("year")}-${get("month")}-${get("day")}`, time: `${get("hour")}:${get("minute")}` };
-}
-
 const everyone = (w: Who): UserId[] => (w === "both" ? ["samu", "sansu"] : [w]);
 
 function contestItem(
@@ -50,16 +32,17 @@ function contestItem(
   tz: string,
   owner: string,
 ): AgendaItem {
-  const start = localParts(c.startsAt, tz);
-  const end = localParts(c.startsAt + c.durationS * 1000, tz);
+  const start = zoneClock(c.startsAt, tz);
+  const end = zoneClock(c.startsAt + c.durationS * 1000, tz);
   const startsToday = start.date === day;
   const time = startsToday ? start.time : "00:00";
   const endTime = c.durationS === 0 ? undefined : end.date === day ? end.time : "24:00";
-  const sortEnd = endTime === undefined ? minutes(time) : endTime === "24:00" ? 1440 : minutes(endTime);
+  const sortEnd =
+    endTime === undefined ? clockMinutes(time) : endTime === "24:00" ? 1440 : clockMinutes(endTime);
   return {
     time,
     end: endTime,
-    sortStart: minutes(time),
+    sortStart: clockMinutes(time),
     sortEnd,
     title: `${c.name}${startsToday ? "" : " (continues)"}`,
     owner,
@@ -137,8 +120,8 @@ export function buildAgendaItems(
     items.push({
       time: c.start,
       end: c.end,
-      sortStart: minutes(c.start),
-      sortEnd: minutes(c.end),
+      sortStart: clockMinutes(c.start),
+      sortEnd: clockMinutes(c.end),
       title: `${c.title}${c.location ? ` · ${c.location}` : ""}`,
       owner: labelWho(c.who),
       who: c.who,
@@ -157,8 +140,8 @@ export function buildAgendaItems(
     items.push({
       time: b.start,
       end: b.end,
-      sortStart: minutes(b.start),
-      sortEnd: minutes(b.end),
+      sortStart: clockMinutes(b.start),
+      sortEnd: clockMinutes(b.end),
       title: b.title,
       owner: nameOf(b.userId),
       trackName,

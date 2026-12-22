@@ -193,19 +193,14 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
       const theirs = await makeGoal(sansuApi, uniqueTitle("LFX goal"), "Draft proposal");
       try {
         await samuPage.goto("/week");
-        const goals = samuPage.locator("details", { hasText: "Goals" });
-        await expect(goals.getByTestId("goal-glimpse-samu")).toContainText("Samu · Goal · Run tests · 0/1");
-        await expect(goals.getByTestId("goal-glimpse-sansu")).toContainText(
-          "Sansu · Goal · Draft proposal · 0/1",
-        );
-        const openGoal = async (title: string) => {
-          await goals.locator("summary").click();
-          await goals
-            .getByRole("listitem")
-            .filter({ hasText: title })
-            .getByRole("button", { name: "Open" })
-            .click();
-        };
+        const goals = samuPage.getByRole("region", { name: "Goals" });
+        const row = (title: string) => goals.getByRole("listitem").filter({ hasText: title });
+        // Both nearest goals are in view without opening anything, each with its next step.
+        await expect(row(mine.title)).toContainText("You · Next: Run tests · by tomorrow");
+        await expect(row(mine.title)).toContainText("0/1");
+        await expect(row(theirs.title)).toContainText("Sansu · Next: Draft proposal · by tomorrow");
+        await expect(row(theirs.title)).toContainText("0/1");
+        const openGoal = (title: string) => row(title).getByRole("button").click();
         await openGoal(theirs.title);
         const other = samuPage.getByRole("dialog", { name: "Goal" });
         await expect(other.getByRole("checkbox", { name: "Draft proposal" })).toBeDisabled();
@@ -259,15 +254,10 @@ test("shared note preview and a stale save keep the draft", async ({ samuPage, s
   ).json();
   try {
     await samuPage.goto("/week");
-    const notes = samuPage.locator("details", { hasText: "Shared notes" });
-    const preview = notes.getByTestId("pinned-note-preview");
-    await expect(preview).toHaveText(`Pinned · ${title} · last edited by you`);
-    await notes.locator("summary").click();
-    await notes
-      .getByRole("listitem")
-      .filter({ hasText: title })
-      .getByRole("button", { name: "Open" })
-      .click();
+    const notes = samuPage.getByRole("region", { name: "Shared notes" });
+    const preview = notes.getByRole("listitem").filter({ hasText: title });
+    await expect(preview).toContainText("Pinned · Edited by you · Trip");
+    await preview.getByRole("button").click();
     const sheet = samuPage.getByRole("dialog", { name: "Note", exact: true });
     const edit = write({ version: note.version, body: "Sansu edit" });
     expect((await sansuApi.patch(`/api/notes/${note.id}`, edit)).ok()).toBe(true);
@@ -277,7 +267,7 @@ test("shared note preview and a stale save keep the draft", async ({ samuPage, s
     await expect(sheet.getByLabel("Body")).toHaveValue("Samu draft");
     await samuPage.keyboard.press("Escape");
     await samuPage.reload();
-    await expect(preview).toHaveText(`Pinned · ${title} · last edited by Sansu`);
+    await expect(preview).toContainText("Pinned · Edited by Sansu · Sansu edit");
   } finally {
     const current: Note[] = await (await samuApi.get("/api/notes")).json();
     const live = current.find((n) => n.id === note.id);

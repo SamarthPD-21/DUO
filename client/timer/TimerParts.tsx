@@ -1,12 +1,7 @@
 "use client";
 
-import {
-  discardTimer,
-  saveTimerAsNew,
-  saveTimerFocus,
-  saveTimerWithoutTask,
-  type FocusTimerSnapshot,
-} from "./focusTimer";
+import { discardTimer, saveTimerAsNew, saveTimerFocus, saveTimerWithoutTask } from "./focusTimer";
+import { type FocusTimerSnapshot } from "./timerStore";
 import { ConfirmDialog } from "@/client/ui/ConfirmDialog";
 
 export function timerStatusLabel(s: FocusTimerSnapshot, remaining: number): string {

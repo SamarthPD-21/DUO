@@ -1,115 +1,31 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
+import { notifyDataChanged } from "@/client/core/live";
 import type { UserId } from "@/shared/types";
 import { sendFocusOnce } from "./sendFocus";
-import { notifyDataChanged } from "@/client/core/live";
 import {
-  TIMER_CHANGE_EVENT,
   elapsedMinutes,
   loadPending,
   loadTimer,
   pause,
   remainingNow,
   resume,
-} from "./timerState";
-import {
   savePending,
   saveTimer,
-  timerIsVolatile,
   type PendingFocusSave,
   type PomoInfo,
   type TimerState,
 } from "./timerState";
+import { CLEAR, setStatus, timerStatus } from "./timerStore";
 
 /**
- * One focus timer per tab, shared by the shell banner and the Focus sheet.
- * A save freezes the timer and stores an immutable payload; retries resend it
- * unchanged. Success only clears storage that still belongs to that request.
+ * The actions on the one focus timer in this tab. A save freezes the timer and stores an unchangeable
+ * entry; retries resend it as it is. Success only clears storage that still belongs to that entry.
  */
 
-/** `conflict`: the request id is already stored with a different entry, so this one needs a new id. */
-type Status = { savingId: string | null; error: string | null; missingLink: boolean; conflict: boolean };
-
-export type FocusTimerSnapshot = Status & {
-  timer: TimerState | null;
-  /** The stored save for the current timer. While present, the timer is locked. */
-  pending: PendingFocusSave | null;
-  /** True when the browser refused to store the timer, so a reload would lose it. */
-  volatile: boolean;
-};
-
-const CLEAR: Status = { savingId: null, error: null, missingLink: false, conflict: false };
 const TIMER_CONFLICT =
   "A different focus entry was already saved under this timer. " +
   "Your minutes are kept here: save them as a new entry or discard them.";
-const EMPTY: FocusTimerSnapshot = { ...CLEAR, timer: null, pending: null, volatile: false };
-
-let status: Status = CLEAR;
-let snapshot: FocusTimerSnapshot | null = null;
-const listeners = new Set<() => void>();
-
-function compute(): FocusTimerSnapshot {
-  const timer = loadTimer();
-  const stored = timer ? loadPending("timer", timer.owner) : null;
-  const pending = timer && stored && stored.requestId === timer.requestId ? stored : null;
-  // Backwards compatible: if no mode field, default to countdown
-  if (timer && timer.mode === undefined) timer.mode = "countdown";
-  if (timer && timer.mode === "countup") {
-    // Ensure elapsedOffset and runningTimestamp are initialized
-    timer.elapsedOffset ??= 0;
-    timer.runningTimestamp ??= timer.startedAt ?? Date.now();
-  }
-  return { ...status, timer, pending, volatile: Boolean(timer) && timerIsVolatile() };
-}
-
-function emit() {
-  snapshot = compute();
-  for (const l of listeners) l();
-}
-
-function setStatus(next: Partial<Status>) {
-  status = { ...status, ...next };
-  emit();
-}
-
-const onStorage = (e: StorageEvent) => {
-  if (e.key === null || e.key.startsWith("duo.")) emit();
-};
-
-const onVisible = () => {
-  if (document.visibilityState === "visible") emit();
-};
-
-function subscribe(cb: () => void) {
-  if (listeners.size === 0) {
-    window.addEventListener(TIMER_CHANGE_EVENT, emit);
-    window.addEventListener("storage", onStorage);
-    document.addEventListener("visibilitychange", onVisible);
-  }
-  listeners.add(cb);
-  return () => {
-    listeners.delete(cb);
-    if (listeners.size === 0) {
-      window.removeEventListener(TIMER_CHANGE_EVENT, emit);
-      window.removeEventListener("storage", onStorage);
-      document.removeEventListener("visibilitychange", onVisible);
-    }
-  };
-}
-
-function getSnapshot(): FocusTimerSnapshot {
-  if (!snapshot) snapshot = compute();
-  return snapshot;
-}
-
-const getServerSnapshot = (): FocusTimerSnapshot => EMPTY;
-
-export function useFocusTimer(owner: UserId): FocusTimerSnapshot {
-  const s = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
-  if (!s.timer || s.timer.owner !== owner) return EMPTY;
-  return s;
-}
 
 export function startTimer(input: {
   owner: UserId;
@@ -169,7 +85,7 @@ async function send(payload: PendingFocusSave): Promise<boolean> {
   const id = payload.requestId;
   setStatus({ ...CLEAR, savingId: id });
   const result = await sendFocusOnce(payload);
-  const stillCurrent = status.savingId === id;
+  const stillCurrent = timerStatus().savingId === id;
   if (result.kind === "saved") {
     if (loadPending("timer", payload.owner)?.requestId === id) savePending("timer", null);
     if (loadTimer()?.requestId === id) saveTimer(null);
@@ -192,11 +108,11 @@ async function send(payload: PendingFocusSave): Promise<boolean> {
 
 /** Freezes the timer on first save; later calls resend the same stored payload. */
 export async function saveTimerFocus(): Promise<boolean> {
-  if (status.savingId) return false;
+  if (timerStatus().savingId) return false;
   const timer = loadTimer();
   // A Pomodoro break is rest, never focus: it has nothing to save.
   if (!timer || timer.pomo?.phase === "break") return false;
-  if (status.conflict) return false;
+  if (timerStatus().conflict) return false;
   let pending = loadPending("timer", timer.owner);
   if (!pending || pending.requestId !== timer.requestId) {
     const frozen = pause(timer);
@@ -225,7 +141,7 @@ export async function saveTimerFocus(): Promise<boolean> {
  * recorded, or the server already cleared that link when the task was deleted.
  */
 export function unlinkTimerTask(taskId: number): boolean {
-  if (status.savingId) return false;
+  if (timerStatus().savingId) return false;
   const timer = loadTimer();
   if (!timer || timer.taskId !== taskId) return false;
   const pending = loadPending("timer", timer.owner);
@@ -233,7 +149,7 @@ export function unlinkTimerTask(taskId: number): boolean {
     savePending("timer", { ...pending, taskId: null });
   }
   saveTimer({ ...timer, taskId: null });
-  if (status.missingLink) setStatus({ missingLink: false, error: null });
+  if (timerStatus().missingLink) setStatus({ missingLink: false, error: null });
   return true;
 }
 
@@ -245,7 +161,7 @@ export async function saveTimerWithoutTask(): Promise<boolean> {
 }
 
 export function discardTimer(): boolean {
-  if (status.savingId) return false;
+  if (timerStatus().savingId) return false;
   const timer = loadTimer();
   if (timer && loadPending("timer", timer.owner)?.requestId === timer.requestId) savePending("timer", null);
   setStatus(CLEAR);
@@ -255,7 +171,7 @@ export function discardTimer(): boolean {
 
 /** After a conflict: the same minutes, date, links and note under a fresh request id. */
 export async function saveTimerAsNew(): Promise<boolean> {
-  if (status.savingId) return false;
+  if (timerStatus().savingId) return false;
   const timer = loadTimer();
   const pending = timer ? loadPending("timer", timer.owner) : null;
   if (!timer || !pending || pending.requestId !== timer.requestId) return false;

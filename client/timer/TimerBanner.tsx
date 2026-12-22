@@ -3,7 +3,8 @@
 import { useState } from "react";
 import type { Me } from "@/shared/types";
 import { formatClock } from "./timerState";
-import { pauseTimer, resumeTimer, useFocusTimer } from "./focusTimer";
+import { pauseTimer, resumeTimer } from "./focusTimer";
+import { useFocusTimer } from "./timerStore";
 import { endBreak } from "./pomodoro";
 import { useCalmMotion } from "@/client/core/motion";
 import { modeLabel, timerView } from "./timerView";

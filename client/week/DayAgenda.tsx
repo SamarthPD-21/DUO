@@ -1,105 +1,112 @@
 "use client";
 
-import type { Block, ClassSlot, UserId } from "@/shared/types";
+import { cn } from "@/client/core/cn";
+import type { Block, UserId } from "@/shared/types";
 import type { AgendaItem } from "./weekAgenda";
 import { IdentityMark } from "./WeekArt";
 
-const EDIT_BUTTON = "btn-link min-w-[44px] justify-end shrink-0";
-
-function itemMeta(it: AgendaItem) {
-  const track = it.trackName ? ` · ${it.trackName}` : "";
-  const kind = it.kind !== "Class" && it.kind !== "Block" ? ` · ${it.kind}` : "";
-  return `${it.owner}${track}${kind}${it.overlap ? " · Overlaps" : ""}`;
+function aboutItem(item: AgendaItem) {
+  const parts = [item.owner, item.trackName];
+  if (item.kind !== "Class" && item.kind !== "Block") parts.push(item.kind);
+  if (item.overlap) parts.push("Overlaps");
+  return parts.filter(Boolean).join(" · ");
 }
 
 function AgendaRow({
-  it,
-  meId,
-  today,
-  busyBlock,
-  onToggleBlock,
-  onEditBlock,
-  onEditClass,
+  item,
+  ownBlock,
+  canTick,
+  onTick,
+  onOpen,
 }: {
-  it: AgendaItem;
-  meId: UserId;
-  today: string;
-  busyBlock: number | null;
-  onToggleBlock: (b: Block) => void;
-  onEditBlock: (b: Block) => void;
-  onEditClass: (c: ClassSlot) => void;
+  item: AgendaItem;
+  ownBlock: Block | null;
+  canTick: boolean;
+  onTick: (block: Block) => void;
+  onOpen: (() => void) | null;
 }) {
-  const ownBlock = it.kind === "Block" && it.block && it.block.userId === meId ? it.block : null;
-  const partnerDoneBlock = it.kind === "Block" && it.block && it.block.userId !== meId && it.block.done;
-  const slot = it.kind === "Class" ? it.slot : undefined;
+  const done = item.block?.done ?? false;
+  const content = (
+    <>
+      <span className="text-[0.9375rem] leading-6 tabular-nums text-ink">
+        {item.time === "—" ? <span className="text-graphite">All day</span> : item.time}
+        {item.end ? <span className="block text-[0.8125rem] leading-5 text-graphite">{item.end}</span> : null}
+      </span>
+      <span className="min-w-0">
+        <span className={cn("block leading-6 break-words", done ? "text-graphite line-through" : "text-ink")}>
+          {item.title}
+        </span>
+        <span className="meta flex items-center gap-1.5">
+          <IdentityMark who={item.who} />
+          {aboutItem(item)}
+          {done && !ownBlock ? " · Done" : ""}
+        </span>
+      </span>
+    </>
+  );
+  const row =
+    "grid min-h-[56px] min-w-0 flex-1 grid-cols-[3.25rem_minmax(0,1fr)] items-start gap-x-2 py-2 text-left";
+
   return (
-    <li className="py-2">
-      <div className="flex items-start justify-between gap-3">
-        {ownBlock ? (
-          <label className="flex h-[44px] w-[44px] shrink-0 items-center justify-center">
-            <span className="sr-only">
-              {ownBlock.done ? `Mark ${ownBlock.title} as not done` : `Mark ${ownBlock.title} as done`}
-            </span>
-            <input
-              type="checkbox"
-              checked={ownBlock.done}
-              disabled={ownBlock.date > today || busyBlock === ownBlock.id}
-              onChange={() => onToggleBlock(ownBlock)}
-              className="h-5 w-5 rounded-[4px] border border-graphite accent-[#206149]"
-            />
-          </label>
-        ) : null}
-        <div className="min-w-0 flex-1">
-          <p
-            className={`text-[1rem] break-words ${it.block?.done ? "text-graphite line-through" : "text-ink"}`}
-          >
-            <span className="meta mr-3 inline-block min-w-[6.25rem] tabular-nums">
-              {it.end ? `${it.time}–${it.end}` : it.time}
-            </span>
-            {partnerDoneBlock ? "✓ " : ""}
-            {it.title}
-          </p>
-          <p className="meta mt-0.5 flex items-center gap-1.5">
-            <IdentityMark who={it.who} />
-            <span>{itemMeta(it)}</span>
-          </p>
-        </div>
-        {ownBlock ? (
-          <button type="button" className={EDIT_BUTTON} onClick={() => onEditBlock(ownBlock)}>
-            Edit
-          </button>
-        ) : null}
-        {slot ? (
-          <button type="button" className={EDIT_BUTTON} onClick={() => onEditClass(slot)}>
-            Edit
-          </button>
-        ) : null}
-      </div>
+    <li className="flex items-center">
+      {onOpen ? (
+        <button type="button" aria-haspopup="dialog" className={cn(row, "hover:bg-tint/60")} onClick={onOpen}>
+          {content}
+        </button>
+      ) : (
+        <div className={row}>{content}</div>
+      )}
+      {ownBlock ? (
+        <label className="flex h-11 w-11 shrink-0 items-center justify-center">
+          <span className="sr-only">
+            {done ? `Mark ${ownBlock.title} as not done` : `Mark ${ownBlock.title} as done`}
+          </span>
+          <input
+            type="checkbox"
+            className="tick"
+            checked={done}
+            disabled={!canTick}
+            onChange={() => onTick(ownBlock)}
+          />
+        </label>
+      ) : null}
     </li>
   );
 }
 
-/** The selected day's plans, in time order, with own blocks tickable in place. */
+/** The selected day's plans in time order. Tapping one opens it; your own blocks can be ticked in place. */
 export function DayAgenda({
   items,
-  freeLabel,
-  ...row
+  emptyText,
+  meId,
+  canTick,
+  onTick,
+  opener,
 }: {
   items: AgendaItem[];
-  freeLabel: string;
+  emptyText: string;
   meId: UserId;
-  today: string;
-  busyBlock: number | null;
-  onToggleBlock: (b: Block) => void;
-  onEditBlock: (b: Block) => void;
-  onEditClass: (c: ClassSlot) => void;
+  canTick: (block: Block) => boolean;
+  onTick: (block: Block) => void;
+  /** What tapping an item does, or null when it has nothing to open. */
+  opener: (item: AgendaItem) => (() => void) | null;
 }) {
-  if (items.length === 0) return <p className="text-[1.0625rem] leading-6 text-graphite">{freeLabel}</p>;
+  if (items.length === 0) return <p className="text-[1.0625rem] leading-6 text-graphite">{emptyText}</p>;
   return (
-    <ul>
-      {items.map((it) => (
-        <AgendaRow key={it.id} it={it} {...row} />
-      ))}
+    <ul className="divide-y divide-rule border-y border-rule">
+      {items.map((item) => {
+        const ownBlock = item.block?.userId === meId ? item.block : null;
+        return (
+          <AgendaRow
+            key={item.id}
+            item={item}
+            ownBlock={ownBlock}
+            canTick={ownBlock !== null && canTick(ownBlock)}
+            onTick={onTick}
+            onOpen={opener(item)}
+          />
+        );
+      })}
     </ul>
   );
 }

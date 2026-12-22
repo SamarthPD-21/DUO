@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import type { Day, Task } from "@/shared/types";
-import { useDraftGuard } from "@/client/core/live";
+import { useDraftGuard } from "@/client/core/drafts";
 import { TaskRows } from "./TaskRows";
 import { TaskEditSheet } from "./TaskEditSheet";
 import { CarrySheet } from "./CarrySheet";
@@ -110,6 +110,18 @@ export function MyList({
         )}
       </div>
 
+      {isToday && day.yesterdayOpen.length > 0 ? (
+        <button
+          type="button"
+          className="flex min-h-[44px] w-full items-center justify-between gap-3 rounded-action bg-butter/50 px-3 text-left text-[0.9375rem] text-ink"
+          disabled={actions.busy === "carry"}
+          onClick={() => setCarryOpen(true)}
+        >
+          <span>From yesterday · {day.yesterdayOpen.length} unfinished</span>
+          <span className="shrink-0 font-semibold text-pine">Choose</span>
+        </button>
+      ) : null}
+
       {!isFuture ? <QuickTimer day={day} onOpenFocus={onFocus} /> : null}
 
       {actions.undo && canComplete ? (
@@ -121,17 +133,10 @@ export function MyList({
         </div>
       ) : null}
 
-      {/* All open tasks in one uninterrupted list */}
       <TaskRows tasks={open} {...rowProps} />
 
       <AddTask disabled={actions.busy === "add"} onAdd={actions.add} />
 
-      {/* Contest reminders and other agenda items have a stable home here */}
-      {day.focus.length > 0 ? (
-        <p className="meta text-pine">Focus sessions saved: {day.focus.length}</p>
-      ) : null}
-
-      {/* Done disclosure and the existing carry-over controls */}
       {done.length > 0 ? (
         <details>
           <summary className={DONE_SUMMARY}>Done ({done.length})</summary>
@@ -139,24 +144,16 @@ export function MyList({
         </details>
       ) : null}
 
-      {isToday && day.yesterdayOpen.length > 0 ? (
-        <button
-          type="button"
-          className="btn-link"
-          disabled={actions.busy === "carry"}
-          onClick={() => setCarryOpen(true)}
-        >
-          From yesterday ({day.yesterdayOpen.length})
-        </button>
+      {editTask ? (
+        <TaskEditSheet
+          key={editTask.id}
+          task={editTask}
+          tracks={tracks}
+          canComplete={canComplete}
+          onClose={() => setEditTask(null)}
+          onSaved={refresh}
+        />
       ) : null}
-
-      <TaskEditSheet
-        task={editTask}
-        tracks={tracks}
-        canComplete={canComplete}
-        onClose={() => setEditTask(null)}
-        onSaved={refresh}
-      />
       <CarrySheet
         open={carryOpen}
         tasks={day.yesterdayOpen}

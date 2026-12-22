@@ -40,7 +40,7 @@ test.describe("v5 flows", () => {
     await chat.getByRole("button", { name: "Back" }).click();
 
     await samuPage.goto("/");
-    await expect(samuPage.getByLabel(/unread messages/)).toBeVisible();
+    await expect(samuPage.getByLabel(/unread messages?/)).toBeVisible();
     await samuPage.getByRole("button", { name: /^Chat/ }).click();
     const samuDialog = samuPage.getByRole("dialog", { name: "Chat with Sansu" });
     await expect(samuDialog.getByText(msg)).toBeVisible();
@@ -59,7 +59,7 @@ test.describe("v5 flows", () => {
     await samuDialog.getByRole("button", { name: "Back" }).click();
     await expect(async () => {
       await samuPage.reload();
-      await expect(samuPage.getByLabel(/unread messages/)).toHaveCount(0, { timeout: 2_000 });
+      await expect(samuPage.getByLabel(/unread messages?/)).toHaveCount(0, { timeout: 2_000 });
     }).toPass({ timeout: 15_000 });
   });
 
@@ -75,7 +75,7 @@ test.describe("v5 flows", () => {
     await expect(page.getByRole("button", { name: title }).first()).toBeVisible();
 
     await page.goto("/");
-    await expect(page.getByRole("button", { name: `From yesterday` })).toBeVisible();
+    await expect(page.getByRole("button", { name: /From yesterday · \d+ unfinished/ })).toBeVisible();
     await page.getByRole("button", { name: /From yesterday/ }).click();
     const carry = page.getByRole("dialog", { name: "From yesterday" });
     await carry.getByLabel(title).check();
@@ -152,18 +152,16 @@ test.describe("v5 flows", () => {
     const blockCheckbox = page.getByRole("checkbox", { name: `Mark ${blockTitle} as done` });
     const blockRow = agenda.getByRole("listitem").filter({ has: blockCheckbox });
     await expect(blockRow).toHaveCount(1);
-    await expect(blockRow.locator("p", { hasText: blockTitle })).toBeVisible();
+    await expect(blockRow.getByRole("button", { name: blockTitle })).toBeVisible();
 
-    const classes = page.locator("details", { hasText: "Classes" });
-    await classes.locator("summary").click();
+    const classes = page.getByRole("region", { name: "Classes" });
     await classes.getByRole("button", { name: "Add class" }).click();
     const cls = page.getByRole("dialog", { name: "Add class" });
     await cls.getByLabel("Title").fill(uniqueTitle("Class"));
     await cls.getByRole("button", { name: "Save" }).click();
     await expect(page.getByRole("dialog")).toHaveCount(0);
 
-    const deadlines = page.locator("details", { hasText: "Deadlines" });
-    await deadlines.locator("summary").click();
+    const deadlines = page.getByRole("region", { name: "Deadlines" });
     await deadlines.getByRole("button", { name: "Add deadline" }).click();
     const dl = page.getByRole("dialog", { name: "Add deadline" });
     const dlTitle = uniqueTitle("Deadline");
@@ -174,14 +172,13 @@ test.describe("v5 flows", () => {
     const dlListRow = deadlines.getByRole("listitem").filter({ hasText: dlTitle });
     await expect(dlListRow).toHaveCount(1);
     await expect(dlListRow.getByText(`${dlTitle} (estimated)`)).toBeVisible();
-    await expect(deadlines.locator("summary")).toContainText(`Next deadline · ${dlTitle} today`);
+    await expect(dlListRow).toContainText("due today");
     const dlRow = agenda.getByRole("listitem").filter({ hasText: dlTitle });
     await expect(dlRow).toHaveCount(1);
-    await expect(dlRow.locator("p", { hasText: `${dlTitle} (estimated)` })).toBeVisible();
+    await expect(dlRow.getByText(`${dlTitle} (estimated)`)).toBeVisible();
     await expect(dlRow.getByText(/· Deadline$/)).toBeVisible();
 
-    const goals = page.locator("details", { hasText: "Goals" });
-    await goals.locator("summary").click();
+    const goals = page.getByRole("region", { name: "Goals" });
     await goals.getByRole("button", { name: "Add goal" }).click();
     const goal = page.getByRole("dialog", { name: "Add goal" });
     const goalTitle = uniqueTitle("Goal");
@@ -189,8 +186,7 @@ test.describe("v5 flows", () => {
     await goal.getByRole("button", { name: "Save" }).click();
     await expect(goals.getByText(goalTitle)).toBeVisible();
 
-    const notes = page.locator("details", { hasText: "Shared notes" });
-    await notes.locator("summary").click();
+    const notes = page.getByRole("region", { name: "Shared notes" });
     await notes.getByRole("button", { name: "Add note" }).click();
     const note = page.getByRole("dialog", { name: "Add note" });
     const noteTitle = uniqueTitle("Note");

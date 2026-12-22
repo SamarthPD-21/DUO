@@ -3,7 +3,8 @@
 import { useEffect, useRef } from "react";
 import type { Me } from "@/shared/types";
 import { formatClock, remainingNow, type TimerState } from "./timerState";
-import { finishTimer, useFocusTimer } from "./focusTimer";
+import { finishTimer } from "./focusTimer";
+import { useFocusTimer } from "./timerStore";
 import { completeRound, endBreak } from "./pomodoro";
 import { announceFinish } from "./alerts";
 import { timerView } from "./timerView";

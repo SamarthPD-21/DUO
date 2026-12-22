@@ -3,7 +3,6 @@ import assert from "node:assert/strict";
 import {
   axisStep,
   jointRun,
-  pairsKey,
   personalBest,
   totalLine,
   valuesFor,
@@ -108,14 +107,7 @@ test("uses solved and focus phrasing and handles empty/solo states", () => {
   assert.equal(personalBest(empty, 0), null);
 });
 
-test("picks a readable axis step and a stable key", () => {
+test("picks a readable axis step", () => {
   assert.equal(axisStep(8), 5);
   assert.equal(axisStep(0), 1);
-  assert.equal(
-    pairsKey("tasks", [
-      [1, 2],
-      [0, 0],
-    ]),
-    "1-2|0-0|tasks",
-  );
 });

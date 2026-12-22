@@ -45,7 +45,7 @@ function CarryForm({
             onChange={(e) =>
               setIds((prev) => (e.target.checked ? [...prev, t.id] : prev.filter((x) => x !== t.id)))
             }
-            className="h-5 w-5 rounded-[4px] border-graphite accent-[#206149]"
+            className="tick"
           />
           <span className="text-[1rem] text-ink">{t.title}</span>
         </label>

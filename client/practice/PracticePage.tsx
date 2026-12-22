@@ -2,92 +2,66 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import type { Practice, Problem } from "@/shared/types";
 import { api, ApiError, isAbort } from "@/client/core/api";
 import { formatLongDate } from "@/client/core/dates";
+import { StaleNotice } from "@/client/ui/StaleNotice";
+import type { Practice, Problem } from "@/shared/types";
 import { ContestList } from "./ContestList";
 import { HistorySheet } from "./HistorySheet";
 import { JudgeStatus } from "./JudgeStatus";
 import { LogProblemSheet } from "./LogProblemSheet";
-import { SettingsSheet } from "./SettingsSheet";
 import { PracticeSummary } from "./PracticeSummary";
 import { ProblemLogSheet } from "./ProblemLogSheet";
 import { ReviewList } from "./ReviewList";
+import { SettingsSheet } from "./SettingsSheet";
 import { TodaySolves } from "./TodaySolves";
 import { usePracticeData } from "./usePracticeData";
 
-function errMsg(e: unknown) {
-  if (e instanceof ApiError && e.code === "conflict")
+const HEADING = "text-[1.25rem] leading-[1.625rem] font-semibold text-ink";
+const COLUMNS =
+  "space-y-6 min-[1180px]:grid min-[1180px]:grid-cols-[minmax(0,560fr)_minmax(0,368fr)] min-[1180px]:items-start min-[1180px]:gap-8 min-[1180px]:space-y-0";
+
+function problemWith(error: unknown) {
+  if (error instanceof ApiError && error.code === "conflict")
     return "This changed somewhere else. Reload and try again.";
-  if (e instanceof ApiError && e.code === "limited") return `Try again in ${e.retryAfter ?? 60} seconds.`;
+  if (error instanceof ApiError && error.code === "limited")
+    return `Try again in ${error.retryAfter ?? 60} seconds.`;
   return "Couldn’t save. Try again.";
 }
 
-const HEADING = "text-[1.25rem] leading-[1.625rem] font-semibold text-ink";
+type OpenSheet = "settings" | "log" | "problems" | "history" | null;
 
-/** A key that changes whenever either person's counts for the shown day change. */
-function countsKey(data: Practice): string {
-  const c = (m: Practice["members"]["samu"]) => `${m.solved}.${m.estimated}.${m.logged}`;
-  return `${data.date}:${c(data.members.samu)}:${c(data.members.sansu)}`;
-}
-
-export function PracticePage({
-  initial,
-  explicitDate = false,
-}: {
-  initial: Practice;
-  explicitDate?: boolean;
-}) {
-  const { data, skew, error, setError, refresh, settingsSaved } = usePracticeData(initial, explicitDate);
-  const [busy, setBusy] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
-  const [settingsOpen, setSettingsOpen] = useState(false);
-  const [logOpen, setLogOpen] = useState(false);
-  const [contestsOpen, setContestsOpen] = useState(false);
-  const [logListOpen, setLogListOpen] = useState(false);
-  const [historyOpen, setHistoryOpen] = useState(false);
+export function PracticePage({ initial }: { initial: Practice }) {
+  const { data, skew, stale, refresh, settingsSaved } = usePracticeData(initial);
+  const [sheet, setSheet] = useState<OpenSheet>(null);
+  const [busy, setBusy] = useState<"sync" | number | null>(null);
+  const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
+  const [allContests, setAllContests] = useState(false);
   const [allSolves, setAllSolves] = useState(false);
 
-  const me = data.me.id;
-  const tz = data.me.timeZone;
-  const mine = data.members[me];
-  const date = data.date;
-  const isToday = date === data.me.today;
-  const isFuture = date > data.me.today;
-  const isPast = date < data.me.today;
+  const { me, date } = data;
+  const mine = data.members[me.id];
+  const isToday = date === me.today;
+  const isFuture = date > me.today;
+  const close = () => setSheet(null);
 
-  async function run(key: string, fn: () => Promise<void>) {
-    setBusy(key);
-    setError(null);
+  /** Runs one change, marking `what` busy, then refreshes. */
+  async function run(what: "sync" | number, change: () => Promise<unknown>, done?: string) {
+    setBusy(what);
+    setNotice(null);
     try {
-      await fn();
-    } catch (e) {
-      if (!isAbort(e)) setError(errMsg(e));
+      await change();
+      await refresh();
+      if (done) setNotice({ ok: true, text: done });
+    } catch (error) {
+      if (!isAbort(error)) setNotice({ ok: false, text: problemWith(error) });
     } finally {
       setBusy(null);
     }
   }
 
-  function review(p: Problem, action: "done" | "again") {
-    void run(`rev-${p.id}`, async () => {
-      await api.reviewProblem(p.id, action, p.revisitStage);
-      await refresh();
-    });
-  }
-
-  function sync() {
-    void run("sync", async () => {
-      await api.sync(true);
-      await refresh();
-      setNotice("Sync requested.");
-    });
-  }
-
-  async function logged() {
-    await refresh();
-    // Show every solve after logging one, so the new entry is in view.
-    setAllSolves(true);
-  }
+  const review = (problem: Problem, action: "done" | "again") =>
+    void run(problem.id, () => api.reviewProblem(problem.id, action, problem.revisitStage));
 
   return (
     <div className="space-y-6">
@@ -96,53 +70,46 @@ export function PracticePage({
           <h1 className="text-[1.875rem] leading-[2.25rem] font-[650] text-ink">
             {isToday ? "Practice" : formatLongDate(date)}
           </h1>
-          {!isToday ? (
+          {isToday ? null : (
             <Link href="/practice" className="btn-link">
               Today
             </Link>
-          ) : null}
+          )}
         </div>
-        <button type="button" className="btn-link min-h-[44px]" onClick={() => setHistoryOpen(true)}>
+        <button type="button" className="btn-link" onClick={() => setSheet("history")}>
           History
         </button>
       </div>
       {isFuture ? <p className="meta">Future day. Contests only.</p> : null}
 
-      <div
-        className="space-y-6 min-[1180px]:grid min-[1180px]:grid-cols-[minmax(0,560fr)_minmax(0,368fr)]
-        min-[1180px]:items-start min-[1180px]:gap-8 min-[1180px]:space-y-0"
-      >
+      <div className={COLUMNS}>
         <div className="space-y-6">
-          {!isFuture ? (
+          {isFuture ? null : (
             <PracticeSummary
               data={data}
               isToday={isToday}
-              isPast={isPast}
-              onConnect={() => setSettingsOpen(true)}
-              onLog={() => setLogOpen(true)}
-            >
-              {error ? (
-                <p role="alert" className="error-text mt-2">
-                  {error}
-                </p>
-              ) : null}
-              {notice ? (
-                <p role="status" className="meta mt-2 text-pine">
-                  {notice}
-                </p>
-              ) : null}
-            </PracticeSummary>
-          ) : error ? (
-            <p role="alert" className="error-text">
-              {error}
+              isPast={date < me.today}
+              onConnect={() => setSheet("settings")}
+              onLog={() => setSheet("log")}
+            />
+          )}
+          {notice ? (
+            <p role={notice.ok ? "status" : "alert"} className={notice.ok ? "meta text-pine" : "error-text"}>
+              {notice.text}
             </p>
           ) : null}
+          <StaleNotice stale={stale} onRetry={refresh} />
 
           {!isFuture && data.due.length > 0 ? (
-            <ReviewList due={data.due} busyKey={busy} onReview={review} />
+            <ReviewList
+              due={data.due}
+              today={me.today}
+              busyId={typeof busy === "number" ? busy : null}
+              onReview={review}
+            />
           ) : null}
 
-          {!isFuture ? (
+          {isFuture ? null : (
             <section className="space-y-2">
               <div className="flex items-baseline justify-between gap-4">
                 <h2 className={HEADING}>{isToday ? "Today’s solves" : `${formatLongDate(date)} solves`}</h2>
@@ -150,7 +117,7 @@ export function PracticePage({
                   type="button"
                   className="btn-link"
                   aria-label="Open problem log"
-                  onClick={() => setLogListOpen(true)}
+                  onClick={() => setSheet("problems")}
                 >
                   Problem log
                 </button>
@@ -163,73 +130,68 @@ export function PracticePage({
                 <TodaySolves
                   solves={mine.solves}
                   judges={data.judges}
-                  timeZone={tz}
+                  timeZone={me.timeZone}
                   withRating={isToday}
                   expanded={allSolves}
                   onExpand={setAllSolves}
                 />
               )}
             </section>
-          ) : null}
+          )}
         </div>
 
         <div className="space-y-6">
           <section className="space-y-2">
             <div className="flex items-baseline justify-between gap-4">
               <h2 className={HEADING}>Contests</h2>
-              <button type="button" className="btn-link" onClick={() => setContestsOpen((v) => !v)}>
-                {contestsOpen ? "Show fewer" : "Show 14 days"}
+              <button type="button" className="btn-link" onClick={() => setAllContests((all) => !all)}>
+                {allContests ? "Show fewer" : "Show 14 days"}
               </button>
             </div>
             <ContestList
               contests={data.contests}
-              limit={contestsOpen ? 99 : 2}
-              me={me}
-              partnerNickname={data.me.partner.nickname}
-              timeZone={tz}
+              limit={allContests ? 99 : 2}
+              me={me.id}
+              partnerNickname={me.partner.nickname}
+              timeZone={me.timeZone}
               skew={skew}
               onChange={refresh}
             />
           </section>
-
-          {!isFuture ? (
+          {isFuture ? null : (
             <JudgeStatus
               judges={data.judges}
               feeds={data.feeds}
-              timeZone={tz}
+              timeZone={me.timeZone}
               syncing={busy === "sync"}
-              onSettings={() => setSettingsOpen(true)}
-              onSync={sync}
+              onSettings={() => setSheet("settings")}
+              onSync={() => void run("sync", () => api.sync(true), "Sync requested.")}
             />
-          ) : null}
+          )}
         </div>
       </div>
 
-      <HistorySheet
-        open={historyOpen}
-        onClose={() => setHistoryOpen(false)}
-        me={data.me}
-        version={countsKey(data)}
-      />
-      {!isFuture ? (
-        <>
-          <SettingsSheet
-            key={`settings-${settingsOpen}`}
-            open={settingsOpen}
-            onClose={() => setSettingsOpen(false)}
-            judges={data.judges}
-            target={mine.target}
-            onSaved={settingsSaved}
-          />
-          <LogProblemSheet
-            key={`log-${logOpen}-${date}`}
-            open={logOpen}
-            onClose={() => setLogOpen(false)}
-            date={date}
-            onSaved={logged}
-          />
-          <ProblemLogSheet open={logListOpen} onClose={() => setLogListOpen(false)} onChanged={refresh} />
-        </>
+      <HistorySheet open={sheet === "history"} onClose={close} me={me} />
+      <ProblemLogSheet open={sheet === "problems"} onClose={close} today={me.today} onChanged={refresh} />
+      {sheet === "settings" ? (
+        <SettingsSheet
+          open
+          onClose={close}
+          judges={data.judges}
+          target={mine.target}
+          onSaved={settingsSaved}
+        />
+      ) : null}
+      {sheet === "log" ? (
+        <LogProblemSheet
+          date={date}
+          onClose={close}
+          onSaved={async () => {
+            await refresh();
+            // Show every solve after logging one, so the new entry is in view.
+            setAllSolves(true);
+          }}
+        />
       ) : null}
     </div>
   );

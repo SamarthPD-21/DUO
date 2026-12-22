@@ -1,148 +1,139 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import type { Problem } from "@/shared/types";
-import { api, ApiError } from "@/client/core/api";
+import { useCallback, useEffect, useState } from "react";
+import { api } from "@/client/core/api";
+import { sayDate } from "@/client/core/dates";
+import { deleteIfPresent } from "@/client/core/useEditor";
 import { ConfirmDialog } from "@/client/ui/ConfirmDialog";
 import { Sheet } from "@/client/ui/Sheet";
-import { platformName } from "./SolvePicker";
+import type { IsoDate, Problem } from "@/shared/types";
 import { EditProblemSheet } from "./EditProblemSheet";
+import { platformName } from "./SolvePicker";
 
+/** Every problem logged by hand, newest first, with editing and deleting. */
 export function ProblemLogSheet({
   open,
   onClose,
+  today,
   onChanged,
 }: {
   open: boolean;
   onClose: () => void;
+  today: IsoDate;
   onChanged: () => Promise<void>;
 }) {
   const [items, setItems] = useState<Problem[]>([]);
   const [next, setNext] = useState<number | null>(null);
-  const [err, setErr] = useState<string | null>(null);
-  const [busy, setBusy] = useState<number | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [removing, setRemoving] = useState<number | null>(null);
   const [editing, setEditing] = useState<Problem | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [deleting, setDeleting] = useState<Problem | null>(null);
+  const [toDelete, setToDelete] = useState<Problem | null>(null);
 
-  async function remove(p: Problem) {
-    setDeleting(null);
-    setBusy(p.id);
-    setErr(null);
-    try {
-      await api.deleteProblem(p.id);
-      setItems((v) => v.filter((x) => x.id !== p.id));
-      await onChanged();
-    } catch (e) {
-      if (e instanceof ApiError && e.code === "missing") {
-        setItems((v) => v.filter((x) => x.id !== p.id));
-        await onChanged();
-      } else {
-        setErr("Couldn’t delete problem. Try again.");
-      }
-    } finally {
-      setBusy(null);
-    }
-  }
-
-  async function load(before?: number) {
+  /** Reads the newest page, or the page before `before` and adds it to the end. */
+  const load = useCallback(async (before?: number) => {
     setLoading(true);
     try {
-      const p = await api.problems(before);
-      setItems((prev) =>
-        before ? [...prev, ...p.items.filter((x) => !prev.some((y) => y.id === x.id))] : p.items,
-      );
-      setNext(p.next);
-      setErr(null);
+      const page = await api.problems(before);
+      setItems((current) => (before ? [...current, ...page.items] : page.items));
+      setNext(page.next);
+      setError(null);
     } catch {
-      setErr("Couldn’t load problem log.");
+      setError("Couldn’t load problem log.");
     } finally {
       setLoading(false);
     }
-  }
+  }, []);
 
   useEffect(() => {
     if (!open) return;
-    let cancelled = false;
-    const t = window.setTimeout(async () => {
-      setLoading(true);
-      try {
-        const p = await api.problems();
-        if (cancelled) return;
-        setItems(p.items);
-        setNext(p.next);
-        setErr(null);
-      } catch {
-        if (!cancelled) setErr("Couldn’t load problem log.");
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    }, 0);
-    return () => {
-      cancelled = true;
-      window.clearTimeout(t);
-    };
-  }, [open]);
+    const timer = window.setTimeout(() => void load(), 0);
+    return () => window.clearTimeout(timer);
+  }, [open, load]);
 
-  async function saved() {
-    setEditing(null);
-    await load();
-    await onChanged();
+  async function remove(problem: Problem) {
+    setToDelete(null);
+    setRemoving(problem.id);
+    setError(null);
+    try {
+      await deleteIfPresent(() => api.deleteProblem(problem.id));
+      setItems((current) => current.filter(({ id }) => id !== problem.id));
+      await onChanged();
+    } catch {
+      setError("Couldn’t delete problem. Try again.");
+    } finally {
+      setRemoving(null);
+    }
   }
 
   return (
-    <Sheet open={open} title="Problem log" onClose={onClose} busy={busy !== null}>
-      <div className="space-y-3">
-        {err ? (
-          <p role="alert" className="error-text">
-            {err}
-          </p>
-        ) : null}
-        {items.length === 0 && !loading ? (
-          <p className="meta">No logged problems.</p>
-        ) : (
-          items.map((p) => (
-            <div key={p.id} className="border-b border-rule pb-3">
-              <p className="text-[1rem] text-ink break-words">{p.title}</p>
-              <p className="meta">
-                {platformName(p.platform)} · {p.solvedOn}
-                {p.revisitOn ? ` · next review ${p.revisitOn}` : ""}
-              </p>
-              <div className="flex gap-3">
-                <button type="button" className="btn-link min-w-[44px]" onClick={() => setEditing(p)}>
-                  Edit
-                </button>
-                <button
-                  type="button"
-                  className="btn-link min-w-[44px]"
-                  disabled={busy === p.id}
-                  onClick={() => setDeleting(p)}
-                >
-                  Delete
-                </button>
+    <Sheet open={open} title="Problem log" onClose={onClose} busy={removing !== null}>
+      {error ? (
+        <p role="alert" className="error-text">
+          {error}
+        </p>
+      ) : null}
+      {items.length === 0 ? (
+        <p className="meta">{loading ? "Loading problems…" : "No logged problems."}</p>
+      ) : (
+        <ul className="divide-y divide-rule">
+          {items.map((problem) => (
+            <li key={problem.id} className="flex items-center gap-3 py-2">
+              <div className="min-w-0 flex-1">
+                <p className="break-words text-ink">{problem.title}</p>
+                <p className="meta">
+                  {platformName(problem.platform)} · {sayDate(problem.solvedOn, today)}
+                  {problem.revisitOn ? ` · review ${sayDate(problem.revisitOn, today)}` : ""}
+                </p>
               </div>
-            </div>
-          ))
-        )}
-        {next != null ? (
-          <button type="button" className="btn-link" disabled={loading} onClick={() => void load(next)}>
-            {loading ? "Loading…" : "Load more"}
-          </button>
-        ) : null}
-      </div>
+              <button
+                type="button"
+                className="btn-link"
+                aria-label={`Edit ${problem.title}`}
+                onClick={() => setEditing(problem)}
+              >
+                Edit
+              </button>
+              <button
+                type="button"
+                className="btn-link"
+                aria-label={`Delete ${problem.title}`}
+                disabled={removing === problem.id}
+                onClick={() => setToDelete(problem)}
+              >
+                Delete
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {next === null ? null : (
+        <button type="button" className="btn-link" disabled={loading} onClick={() => void load(next)}>
+          {loading ? "Loading…" : "Load more"}
+        </button>
+      )}
       <ConfirmDialog
-        open={deleting !== null}
+        open={toDelete !== null}
         title="Delete this problem?"
         description={
-          deleting ? `This removes “${deleting.title}” and its review schedule from your log.` : ""
+          toDelete ? `This removes “${toDelete.title}” and its review schedule from your log.` : ""
         }
         confirmLabel="Delete problem"
-        onConfirm={() => {
-          if (deleting) void remove(deleting);
-        }}
-        onCancel={() => setDeleting(null)}
+        onConfirm={() => toDelete && void remove(toDelete)}
+        onCancel={() => setToDelete(null)}
       />
-      <EditProblemSheet problem={editing} onClose={() => setEditing(null)} onSaved={saved} />
+      {editing ? (
+        <EditProblemSheet
+          key={editing.id}
+          problem={editing}
+          onClose={() => setEditing(null)}
+          onSaved={async () => {
+            setEditing(null);
+            await load();
+            await onChanged();
+          }}
+        />
+      ) : null}
     </Sheet>
   );
 }

@@ -1,5 +1,5 @@
 import { meFor } from "@/server/auth/identity";
-import { countUnread } from "@/server/chat/cheers";
+import { countUnread, latestCheer } from "@/server/chat/cheers";
 import { one } from "@/server/db";
 import { forBoth } from "@/server/people";
 import { listJudgeStats } from "@/server/practice/judge-stats";
@@ -35,6 +35,7 @@ export function getDay(user: UserId, date: string, now = Date.now()): Day {
     focus: listFocus(user, date),
     checkin: getCheckin(user, date),
     unread: countUnread(user),
+    lastCheer: latestCheer(user),
     tracks: listBothTracks(),
     agenda: getAgenda(date),
     connected: listJudgeStats(user).map((judge) => judge.platform),

@@ -10,8 +10,6 @@ import { failedSyncs } from "./ratingContext";
 import { SolvesBreakdown } from "./SolvesBreakdown";
 import { useCrossing } from "./useCrossing";
 
-export const SHEET = "raised p-4";
-
 function breakdown(estimated: number, logged: number): string {
   const parts: string[] = [];
   if (estimated > 0) parts.push(`${estimated} estimated`);
@@ -38,15 +36,12 @@ export function PracticeSummary({
   isPast,
   onConnect,
   onLog,
-  children,
 }: {
   data: Practice;
   isToday: boolean;
   isPast: boolean;
   onConnect: () => void;
   onLog: () => void;
-  /** Errors and notices for the actions in this card. */
-  children?: React.ReactNode;
 }) {
   const { reduced } = useCalmMotion();
   const [open, setOpen] = useState(false);
@@ -62,7 +57,7 @@ export function PracticeSummary({
   const toggle = joint ? "See solves" : partner.solved > 0 ? `View ${nick}’s solves` : null;
 
   return (
-    <section aria-label="Today’s practice" className={SHEET}>
+    <section aria-label="Today’s practice" className="raised p-4">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="text-ink">
@@ -126,7 +121,6 @@ export function PracticeSummary({
           Log problem
         </button>
       </div>
-      {children}
     </section>
   );
 }

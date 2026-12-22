@@ -14,3 +14,13 @@ export function changedFields<T extends object>(base: T, draft: T): Partial<T> {
   }
   return patch;
 }
+
+/** A copy with the named text fields trimmed. Fields a partial draft leaves out stay out. */
+export function trimmed<T extends object>(draft: T, keys: (keyof T)[]): T {
+  const copy = { ...draft };
+  for (const key of keys) {
+    const value = copy[key];
+    if (typeof value === "string") copy[key] = value.trim() as T[keyof T];
+  }
+  return copy;
+}

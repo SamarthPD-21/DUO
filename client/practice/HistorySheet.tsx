@@ -3,11 +3,13 @@
 import Link from "next/link";
 import { useState } from "react";
 import type { Me, PracticeHistory, UserId } from "@/shared/types";
+import { api } from "@/client/core/api";
 import { formatLongDate } from "@/client/core/dates";
+import { useLive } from "@/client/core/live";
 import { Sheet } from "@/client/ui/Sheet";
+import { StaleNotice } from "@/client/ui/StaleNotice";
 import { HistoryGrid } from "./HistoryGrid";
 import { dayBreakdown, dayWord, runLabel, summarize } from "./historyStats";
-import { useHistory } from "./useHistory";
 
 function Summary({ history, me, nick }: { history: PracticeHistory; me: UserId; nick: string }) {
   const s = summarize(history, me);
@@ -52,73 +54,63 @@ function DayList({ history, names }: { history: PracticeHistory; names: Record<U
   );
 }
 
-/**
- * Practice history for the last four weeks, read only while this sheet is open. Opens on the
- * seven-day summary and any current run, then the chart or a text list of the same days.
- */
-export function HistorySheet({
-  open,
-  onClose,
-  me,
-  version,
-}: {
-  open: boolean;
-  onClose: () => void;
-  me: Me;
-  /** Changes whenever the page's counts change, so an open sheet reads again. */
-  version: string;
-}) {
-  const { data, error, retry } = useHistory(open, `${me.id}:${me.today}`, version);
+const load = (signal: AbortSignal): Promise<PracticeHistory | null> => api.practiceHistory(signal);
+
+/** Mounted only while the sheet is open, so the history is read only when someone looks at it. */
+function History({ me }: { me: Me }) {
+  const { data, stale, refresh } = useLive(null, load);
   const [asList, setAsList] = useState(false);
   const names = { [me.id]: "You", [me.partner.id]: me.partner.nickname } as Record<UserId, string>;
-  const empty = data ? summarize(data, me.id).empty : false;
 
+  if (!data) {
+    return stale ? (
+      <div className="flex flex-wrap items-center gap-3">
+        <p role="alert" className="error-text">
+          Couldn’t load history.
+        </p>
+        <button type="button" className="btn-link" onClick={() => void refresh()}>
+          Try again
+        </button>
+      </div>
+    ) : (
+      <p role="status" className="meta">
+        Loading history…
+      </p>
+    );
+  }
+
+  return (
+    <>
+      <StaleNotice stale={stale} onRetry={refresh} />
+      <Summary history={data} me={me.id} nick={me.partner.nickname} />
+      {summarize(data, me.id).empty ? (
+        <p className="meta">Your first solve will appear here.</p>
+      ) : (
+        <>
+          <button
+            type="button"
+            className="btn-link"
+            aria-pressed={asList}
+            onClick={() => setAsList((list) => !list)}
+          >
+            Show as list
+          </button>
+          {asList ? <DayList history={data} names={names} /> : <HistoryGrid days={data.days} names={names} />}
+        </>
+      )}
+      <p className="meta">
+        Judge solves count from when a handle was connected and can miss some. Logged problems always count.
+      </p>
+    </>
+  );
+}
+
+/** The last four weeks of practice: a summary, then a chart or a list of the same days. */
+export function HistorySheet({ open, onClose, me }: { open: boolean; onClose: () => void; me: Me }) {
   return (
     <Sheet open={open} title="History" onClose={onClose}>
       <div className="space-y-4">
-        {error ? (
-          <div className="flex flex-wrap items-center gap-3">
-            <p role="alert" className="error-text">
-              Couldn’t load history.
-            </p>
-            <button type="button" className="btn-link" onClick={retry}>
-              Try again
-            </button>
-          </div>
-        ) : null}
-        {!data && !error ? (
-          <p role="status" className="meta">
-            Loading history…
-          </p>
-        ) : null}
-        {data ? (
-          <>
-            <Summary history={data} me={me.id} nick={me.partner.nickname} />
-            {empty ? (
-              <p className="meta">Your first solve will appear here.</p>
-            ) : (
-              <>
-                <button
-                  type="button"
-                  className="btn-link min-h-[44px]"
-                  aria-pressed={asList}
-                  onClick={() => setAsList((v) => !v)}
-                >
-                  Show as list
-                </button>
-                {asList ? (
-                  <DayList history={data} names={names} />
-                ) : (
-                  <HistoryGrid days={data.days} names={names} />
-                )}
-              </>
-            )}
-            <p className="meta">
-              Judge solves count from when a handle was connected and can miss some. Logged problems always
-              count.
-            </p>
-          </>
-        ) : null}
+        <History me={me} />
       </div>
     </Sheet>
   );

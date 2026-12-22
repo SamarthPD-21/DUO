@@ -1,271 +1,166 @@
 "use client";
 
 import { useState } from "react";
-import type { Goal, GoalInput, Milestone } from "@/shared/types";
 import { api } from "@/client/core/api";
-import { Sheet } from "@/client/ui/Sheet";
+import { changedFields, trimmed } from "@/client/core/changedFields";
+import { deleteIfPresent, SAVE_FAILED, useEditor } from "@/client/core/useEditor";
 import { ConfirmDialog } from "@/client/ui/ConfirmDialog";
-import { GoneNotice } from "@/client/ui/GoneNotice";
-import { changedFields } from "@/client/core/changedFields";
-import { deleteIfPresent, SAVE_FAILED, trimmed, useEditor } from "./editor";
+import { EditorSheet } from "@/client/ui/EditorSheet";
+import { Field, FieldPair, Select, TextArea, TrackSelect } from "@/client/ui/fields";
+import type { Goal, GoalInput, Milestone, Track, UserId } from "@/shared/types";
 import { GoalMilestones } from "./GoalMilestones";
+import { GOAL_STATUSES } from "./options";
+import type { EditorProps } from "./useRecordEditor";
 
-const goalFields = (g: Goal): GoalInput => ({
-  title: g.title,
-  description: g.description,
-  trackId: g.trackId,
-  targetDate: g.targetDate,
-  status: g.status,
+const NEW: GoalInput = { title: "", description: "", trackId: null, targetDate: null, status: "active" };
+const TEXT: (keyof GoalInput)[] = ["title", "description"];
+
+const inputOf = ({ title, description, trackId, targetDate, status }: Goal): GoalInput => ({
+  title,
+  description,
+  trackId,
+  targetDate,
+  status,
 });
 
-const clean = (g: GoalInput): GoalInput => ({
-  ...g,
-  title: g.title.trim(),
-  description: g.description.trim(),
-});
-
+/** A goal and its milestones. Saving keeps the sheet open, since milestones are usually worked on next. */
 export function GoalSheet({
-  open,
-  onClose,
-  initial,
+  record,
   live,
-  missing = false,
+  missing,
+  meId,
   tracks,
-  readOnly = false,
-  paired = false,
+  paired,
+  onClose,
   onSaved,
-}: {
-  open: boolean;
-  onClose: () => void;
-  initial: Goal | null;
+}: EditorProps<Goal> & {
+  /** The goal as it is now, whose milestones may have changed since opening. */
   live: Goal | null;
-  missing?: boolean;
-  tracks: { id: number; name: string }[];
-  readOnly?: boolean;
-  /** Completing this goal's last step would complete both featured goals. */
-  paired?: boolean;
-  onSaved: () => Promise<void>;
+  meId: UserId;
+  tracks: Track[];
+  /** Finishing this goal's last step would finish both people's featured goals. */
+  paired: boolean;
 }) {
-  // The goal as this editor last saw it; only fields that differ from it are sent.
-  const [base, setBase] = useState<GoalInput | null>(initial ? goalFields(initial) : null);
-  const [title, setTitle] = useState(initial?.title ?? "");
-  const [description, setDescription] = useState(initial?.description ?? "");
-  const [trackId, setTrackId] = useState(initial?.trackId ? String(initial.trackId) : "");
-  const [targetDate, setTargetDate] = useState(initial?.targetDate ?? "");
-  const [status, setStatus] = useState<GoalInput["status"]>(initial?.status ?? "active");
-  const [confirm, setConfirm] = useState(false);
+  const [saved, setSaved] = useState(() => (record ? inputOf(record) : NEW));
+  const [draft, setDraft] = useState(saved);
   const [stepToDelete, setStepToDelete] = useState<Milestone | null>(null);
-  const ed = useEditor();
-  const gone = Boolean(initial) && (missing || ed.gone);
-  const steps = live?.milestones ?? initial?.milestones ?? [];
+  const editor = useEditor(missing);
+  const readOnly = record !== null && record.userId !== meId;
+  const set = (patch: Partial<GoalInput>) => setDraft((current) => ({ ...current, ...patch }));
 
-  const fields = (): GoalInput => ({
-    title,
-    description,
-    trackId: trackId ? Number(trackId) : null,
-    targetDate: targetDate || null,
-    status,
-  });
-  const saveAsNew = () =>
-    ed.attempt(async () => {
-      await api.createGoal(clean(fields()));
+  const create = () =>
+    void editor.attempt(async () => {
+      await api.createGoal(trimmed(draft, TEXT));
       await onSaved();
       onClose();
     });
-  // A milestone (or its goal) removed elsewhere just refreshes; a deleted goal then shows the notice above.
-  const stepAction = (fn: () => Promise<unknown>) => {
-    void ed.attempt(
-      async () => {
-        await deleteIfPresent(fn);
-        await onSaved();
-      },
-      () => SAVE_FAILED,
-    );
-  };
 
-  async function submit(e: React.FormEvent) {
-    e.preventDefault();
-    if (readOnly || gone) return;
-    await ed.attempt(async () => {
-      if (initial && base) {
-        const patch = trimmed<GoalInput>(changedFields(base, fields()), ["title", "description"]);
-        if (Object.keys(patch).length > 0) setBase(goalFields(await api.updateGoal(initial.id, patch)));
-        await onSaved();
-      } else {
-        await api.createGoal(clean(fields()));
-        await onSaved();
-        onClose();
-      }
+  const save = (goal: Goal) =>
+    void editor.attempt(async () => {
+      const patch = trimmed(changedFields(saved, draft) as GoalInput, TEXT);
+      if (Object.keys(patch).length > 0) setSaved(inputOf(await api.updateGoal(goal.id, patch)));
+      await onSaved();
     });
-  }
 
-  function removeGoal() {
-    if (!initial) return;
-    setConfirm(false);
-    void ed.attempt(async () => {
-      await deleteIfPresent(() => api.deleteGoal(initial.id));
+  const remove = (goal: Goal) =>
+    void editor.attempt(async () => {
+      await deleteIfPresent(() => api.deleteGoal(goal.id));
       await onSaved();
       onClose();
     });
-  }
 
-  function removeStep() {
-    const m = stepToDelete;
-    setStepToDelete(null);
-    if (!m) return;
-    void ed.attempt(
+  /** A milestone already removed elsewhere just refreshes. */
+  const changeStep = (change: () => Promise<unknown>, failure = SAVE_FAILED) =>
+    void editor.attempt(
       async () => {
-        await deleteIfPresent(() => api.deleteMilestone(m.id));
+        await deleteIfPresent(change);
         await onSaved();
       },
-      () => "Couldn’t delete milestone. Try again.",
+      () => failure,
     );
-  }
 
   return (
-    <Sheet open={open} title={initial ? "Goal" : "Add goal"} onClose={onClose} busy={ed.busy}>
-      <div className="space-y-3">
-        <form className="space-y-3" onSubmit={submit}>
-          {gone ? (
-            <GoneNotice
-              what="goal"
-              busy={ed.busy}
-              canSave={!readOnly}
-              onSaveAsNew={() => void saveAsNew()}
-              onDiscard={onClose}
+    <EditorSheet
+      title={record ? "Goal" : "Add goal"}
+      what="goal"
+      editor={editor}
+      canSave={draft.title.trim() !== ""}
+      readOnly={readOnly}
+      onSave={() => (record ? save(record) : create())}
+      onSaveAsNew={create}
+      onClose={onClose}
+      removal={
+        record && !readOnly
+          ? { description: "This also deletes its milestones.", run: () => remove(record) }
+          : undefined
+      }
+      footer={
+        record ? (
+          <>
+            <GoalMilestones
+              goalId={record.id}
+              steps={(live ?? record).milestones}
+              readOnly={readOnly}
+              busy={editor.busy}
+              paired={paired}
+              run={changeStep}
+              onDelete={setStepToDelete}
             />
-          ) : null}
-          <div>
-            <label className="field-label" htmlFor="g-title">
-              Title
-            </label>
-            <input
-              id="g-title"
-              className="field"
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              required
-              maxLength={200}
-              disabled={readOnly}
+            <ConfirmDialog
+              open={stepToDelete !== null}
+              title="Delete this milestone?"
+              description={stepToDelete ? `This removes “${stepToDelete.title}” from the goal.` : ""}
+              confirmLabel="Delete milestone"
+              onCancel={() => setStepToDelete(null)}
+              onConfirm={() => {
+                const step = stepToDelete;
+                setStepToDelete(null);
+                if (step) {
+                  changeStep(() => api.deleteMilestone(step.id), "Couldn’t delete milestone. Try again.");
+                }
+              }}
             />
-          </div>
-          <div>
-            <label className="field-label" htmlFor="g-desc">
-              Description
-            </label>
-            <textarea
-              id="g-desc"
-              className="field min-h-[72px]"
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              maxLength={2000}
-              disabled={readOnly}
-            />
-          </div>
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="field-label" htmlFor="g-track">
-                Track
-              </label>
-              <select
-                id="g-track"
-                className="field"
-                value={trackId}
-                onChange={(e) => setTrackId(e.target.value)}
-                disabled={readOnly}
-              >
-                <option value="">No track</option>
-                {tracks.map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {t.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label className="field-label" htmlFor="g-date">
-                Target date
-              </label>
-              <input
-                id="g-date"
-                type="date"
-                className="field"
-                value={targetDate}
-                onChange={(e) => setTargetDate(e.target.value)}
-                disabled={readOnly}
-              />
-            </div>
-          </div>
-          <div>
-            <label className="field-label" htmlFor="g-status">
-              Status
-            </label>
-            <select
-              id="g-status"
-              className="field"
-              value={status}
-              onChange={(e) => setStatus(e.target.value as GoalInput["status"])}
-              disabled={readOnly}
-            >
-              <option value="active">Active</option>
-              <option value="done">Done</option>
-            </select>
-          </div>
-          {ed.err ? (
-            <p role="alert" className="error-text">
-              {ed.err}
-            </p>
-          ) : null}
-          {!gone ? (
-            <div className="sheet-actions">
-              {!readOnly ? (
-                <button className="btn-primary" type="submit" disabled={ed.busy || !title.trim()}>
-                  {ed.busy ? "Saving…" : "Save"}
-                </button>
-              ) : (
-                <p className="meta">You can view this goal, but only the owner can change it.</p>
-              )}
-              {initial && !readOnly ? (
-                <button
-                  type="button"
-                  className="btn-ghost !border-clay !text-clay"
-                  disabled={ed.busy}
-                  onClick={() => setConfirm(true)}
-                >
-                  Delete
-                </button>
-              ) : null}
-            </div>
-          ) : null}
-        </form>
-        {initial && !gone ? (
-          <GoalMilestones
-            goalId={initial.id}
-            steps={steps}
-            readOnly={readOnly}
-            busy={ed.busy}
-            paired={paired}
-            run={stepAction}
-            onDelete={setStepToDelete}
-          />
-        ) : null}
-      </div>
-      <ConfirmDialog
-        open={confirm}
-        title="Delete this goal?"
-        description="This also deletes its milestones."
-        confirmLabel="Delete goal"
-        onCancel={() => setConfirm(false)}
-        onConfirm={removeGoal}
+          </>
+        ) : null
+      }
+    >
+      <Field
+        label="Title"
+        value={draft.title}
+        onChange={(title) => set({ title })}
+        required
+        maxLength={200}
+        disabled={readOnly}
       />
-      <ConfirmDialog
-        open={stepToDelete !== null}
-        title="Delete this milestone?"
-        description={stepToDelete ? `This removes “${stepToDelete.title}” from the goal.` : ""}
-        confirmLabel="Delete milestone"
-        onCancel={() => setStepToDelete(null)}
-        onConfirm={removeStep}
+      <TextArea
+        label="Description"
+        value={draft.description}
+        onChange={(description) => set({ description })}
+        maxLength={2000}
+        disabled={readOnly}
       />
-    </Sheet>
+      <FieldPair>
+        <TrackSelect
+          tracks={tracks}
+          value={draft.trackId}
+          onChange={(trackId) => set({ trackId })}
+          disabled={readOnly}
+        />
+        <Field
+          label="Target date"
+          type="date"
+          value={draft.targetDate ?? ""}
+          onChange={(date) => set({ targetDate: date || null })}
+          disabled={readOnly}
+        />
+      </FieldPair>
+      <Select
+        label="Status"
+        value={draft.status}
+        options={GOAL_STATUSES}
+        onChange={(status) => set({ status })}
+        disabled={readOnly}
+      />
+    </EditorSheet>
   );
 }

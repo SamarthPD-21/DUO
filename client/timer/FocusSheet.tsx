@@ -3,7 +3,7 @@
 import { useState } from "react";
 import type { Day } from "@/shared/types";
 import { api } from "@/client/core/api";
-import { useFocusTimer } from "./focusTimer";
+import { useFocusTimer } from "./timerStore";
 import { usePomoOffer } from "./pomodoro";
 import { notifyDataChanged } from "@/client/core/live";
 import { Sheet } from "@/client/ui/Sheet";

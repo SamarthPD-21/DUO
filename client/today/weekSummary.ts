@@ -2,8 +2,8 @@ import type { WorkCount, WorkDay } from "@/shared/types";
 
 export type Metric = keyof WorkCount;
 export const PEOPLE = [
-  { id: "samu" as const, name: "Samu", shape: "rounded-sm bg-pine" },
-  { id: "sansu" as const, name: "Sansu", shape: "rounded-full bg-clay" },
+  { id: "samu" as const, name: "Samu", bar: "rounded-t-[2px] bg-samu" },
+  { id: "sansu" as const, name: "Sansu", bar: "rounded-t-full bg-sansu" },
 ];
 export const METRICS: { id: Metric; label: string; unit: string; verb: string }[] = [
   { id: "tasks", label: "Tasks done", unit: "task", verb: "finished tasks" },
@@ -71,8 +71,8 @@ export function weekMessage(metric: Metric, values: number[][]) {
   }
   if (total > 0) {
     if (metric === "focusMinutes") return `Those ${total} ${total === 1 ? "minute" : "minutes"} count.`;
-    if (metric === "tasks") return total === 1 ? "Every task counts." : "Every task counts.";
-    return total === 1 ? "Every solve counts." : "Every solve counts.";
+    if (metric === "tasks") return "Every task counts.";
+    return "Every solve counts.";
   }
   return "There’s room for a fresh start.";
 }
@@ -83,8 +83,4 @@ export function totalLine(metric: Metric, values: number[][]) {
   const unit = total === 1 ? meta.unit : `${meta.unit}s`;
   if (metric === "focusMinutes") return `${total} focus ${total === 1 ? "minute" : "minutes"} together`;
   return `${total} ${unit} done together`;
-}
-
-export function pairsKey(metric: Metric, values: number[][]) {
-  return values.map((day) => `${day[0]}-${day[1]}`).join("|") + `|${metric}`;
 }

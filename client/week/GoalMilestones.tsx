@@ -70,7 +70,7 @@ export function GoalMilestones({
                 checked={m.done}
                 disabled={readOnly || busy}
                 onChange={(e) => tick(m, e.target.checked)}
-                className="h-5 w-5 rounded-[4px] border-graphite accent-[#206149]"
+                className="tick"
               />
               <span className={m.done ? "text-graphite line-through" : "text-ink"}>{m.title}</span>
             </label>

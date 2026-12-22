@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { api, isAbort } from "@/client/core/api";
-import { useDraftGuard } from "@/client/core/live";
+import { useDraftGuard } from "@/client/core/drafts";
 import { em, type Notice } from "./flags";
 
 /** Mounted only while editing, seeded once, so refreshes never touch the draft. */
@@ -102,8 +102,10 @@ export function IntentionSection({
         />
       ) : (
         <button type="button" className="min-h-[44px] w-full text-left" onClick={() => setEditing(true)}>
-          <span className="block text-[1.0625rem] leading-6 text-ink">{mission}</span>
-          <span className="sr-only">Edit intention</span>
+          <span className="meta block">
+            Intention<span className="sr-only">, edit</span>
+          </span>
+          <span className="block text-[1.125rem] leading-6 font-semibold text-ink">{mission}</span>
         </button>
       )}
     </section>

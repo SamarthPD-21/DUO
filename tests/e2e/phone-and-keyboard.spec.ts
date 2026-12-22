@@ -65,10 +65,9 @@ test.describe("390px flows", () => {
 
 test("note save conflict keeps the draft and offers the current version", async ({ samuPage, sansuPage }) => {
   const title = uniqueTitle("Shared plan");
-  const notesOf = (page: Page) => page.locator("details", { hasText: "Shared notes" });
+  const notesOf = (page: Page) => page.getByRole("region", { name: "Shared notes" });
 
   await samuPage.goto("/week");
-  await notesOf(samuPage).locator("summary").click();
   await notesOf(samuPage).getByRole("button", { name: "Add note" }).click();
   const add = samuPage.getByRole("dialog", { name: "Add note" });
   await add.getByLabel("Title").fill(title);
@@ -77,14 +76,13 @@ test("note save conflict keeps the draft and offers the current version", async 
   const samuRow = notesOf(samuPage).getByRole("listitem").filter({ hasText: title });
   await expect(samuRow).toHaveCount(1);
 
-  await samuRow.getByRole("button", { name: "Open" }).click();
+  await samuRow.getByRole("button").click();
   const samuSheet = samuPage.getByRole("dialog", { name: "Note", exact: true });
   await expect(samuSheet.getByLabel("Body")).toHaveValue("First version");
 
   await sansuPage.goto("/week");
-  await notesOf(sansuPage).locator("summary").click();
   const sansuRow = notesOf(sansuPage).getByRole("listitem").filter({ hasText: title });
-  await sansuRow.getByRole("button", { name: "Open" }).click();
+  await sansuRow.getByRole("button").click();
   const sansuSheet = sansuPage.getByRole("dialog", { name: "Note", exact: true });
   await sansuSheet.getByLabel("Body").fill("Sansu version");
   await sansuSheet.getByRole("button", { name: "Save" }).click();
