@@ -24,7 +24,7 @@ export function Suggestions({ onPick }: { onPick: (text: string) => void }) {
           <button
             key={text}
             type="button"
-            className="min-h-[44px] rounded-[10px] bg-[var(--color-mint,#E4F1E8)] px-3 text-[0.9375rem] text-ink"
+            className="min-h-[44px] min-w-[44px] rounded-[10px] bg-mint px-3 text-[0.9375rem] text-ink"
             onClick={() => onPick(text)}
           >
             {text}
@@ -33,7 +33,7 @@ export function Suggestions({ onPick }: { onPick: (text: string) => void }) {
         <button
           type="button"
           aria-label="Add a heart"
-          className="min-h-[44px] rounded-[10px] bg-[var(--color-mint,#E4F1E8)] px-3 text-[0.9375rem] text-ink"
+          className="min-h-[44px] min-w-[44px] rounded-[10px] bg-mint px-3 text-[0.9375rem] text-ink"
           onClick={() => onPick("♥")}
         >
           ♥

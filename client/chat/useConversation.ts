@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { api, isAbort } from "@/client/core/api";
 import { usePolling } from "@/client/core/live";
 import type { Cheer } from "@/shared/types";
@@ -30,18 +30,19 @@ export function useConversation(active: boolean) {
   const [loadingOlder, setLoadingOlder] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const newest = useRef<number | null>(null);
-  const reading = useRef(false);
+  const reading = useRef<AbortController | null>(null);
 
   const refresh = useCallback(async () => {
     if (reading.current) return;
-    reading.current = true;
+    const mine = new AbortController();
+    reading.current = mine;
     const known = newest.current;
     try {
       const found: Cheer[] = [];
       let cursor: number | null = null;
       // Keep reading back until the new messages meet the ones already here.
       for (let page = 0; page < MAX_PAGES; page++) {
-        const answer = await api.cheers(cursor ?? undefined);
+        const answer = await api.cheers(cursor ?? undefined, mine.signal);
         found.push(...answer.items);
         cursor = answer.next;
         if (known === null || cursor === null || found.some((item) => item.id <= known)) break;
@@ -54,10 +55,19 @@ export function useConversation(active: boolean) {
     } catch (failure) {
       if (!isAbort(failure)) setError("Couldn’t load messages. Reconnecting…");
     } finally {
-      reading.current = false;
+      if (reading.current === mine) reading.current = null;
     }
   }, []);
   usePolling(refresh, EVERY_MS, active);
+
+  // Closing drops a read that is still waiting, so it cannot hold up the next opening.
+  useEffect(() => {
+    if (!active) return;
+    return () => {
+      reading.current?.abort();
+      reading.current = null;
+    };
+  }, [active]);
 
   const markSeen = useCallback((id: number) => {
     setItems((current) => current.map((item) => (item.id === id ? { ...item, seen: true } : item)));

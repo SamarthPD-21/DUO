@@ -67,6 +67,9 @@ export function ChatThread({ me, conversation }: { me: Me; conversation: Convers
             );
           })}
         </div>
+        <p className="sr-only" aria-live="polite">
+          {newCount > 0 ? `${newCount} new ${newCount === 1 ? "message" : "messages"}` : ""}
+        </p>
         {newCount > 0 ? (
           <button
             type="button"

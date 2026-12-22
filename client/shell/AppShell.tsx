@@ -96,13 +96,19 @@ export function AppShell({ me, children }: { me: Me; children: React.ReactNode }
     };
   }, []);
 
+  /** How far the server's clock runs ahead of this device's, which may be set wrong. */
+  const ahead = useRef(0);
+  useEffect(() => {
+    ahead.current = me.now - Date.now();
+  }, [me.now]);
+
   // Midnight rollover remounts the date-keyed page, so it waits while a sheet
   // is open or an inline draft is unsaved, then happens on the next check.
   useEffect(() => {
     if (rawDate) return;
     const check = () => {
       if (document.visibilityState !== "visible") return;
-      if (todayIso(Date.now(), me.timeZone) === me.today) return;
+      if (todayIso(Date.now() + ahead.current, me.timeZone) === me.today) return;
       if (hasOpenDrafts()) return;
       router.refresh();
     };

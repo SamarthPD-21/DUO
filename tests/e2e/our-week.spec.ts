@@ -1,3 +1,4 @@
+import type { Day } from "../../shared/types";
 import { E2E, expect, plusDays, test, todayInAppTz } from "./fixtures";
 
 test("our week charts both people and supports keyboard selection", async ({ page, samuApi, sansuApi }) => {
@@ -5,6 +6,12 @@ test("our week charts both people and supports keyboard selection", async ({ pag
   const today = todayInAppTz();
   const yesterday = plusDays(today, -1);
   const dayBefore = plusDays(today, -2);
+  // Other tests share this planner, so count from whatever they left behind.
+  const { work } = (await (await samuApi.get(`/api/day?date=${today}`)).json()) as Day;
+  const minutesBefore = (who: "samu" | "sansu") =>
+    work.reduce((sum, day) => sum + day.members[who].focusMinutes, 0);
+  const samuTotal = minutesBefore("samu") + 23 + 10;
+  const sansuTotal = minutesBefore("sansu") + 24 + 11;
   const entries = await Promise.all(
     [samuApi, sansuApi].map(async (api, index) => {
       const response = await api.post("/api/focus", {
@@ -53,7 +60,7 @@ test("our week charts both people and supports keyboard selection", async ({ pag
     expect(entry && graph && entry.y + entry.height < graph.y).toBe(true);
 
     await chart.getByRole("button", { name: "Focus minutes", exact: true }).click();
-    await expect(chart.getByText("68 focus minutes together")).toBeVisible();
+    await expect(chart.getByText(`${samuTotal + sansuTotal} focus minutes together`)).toBeVisible();
     await expect(
       chart.locator("p:not(.sr-only)", { hasText: "You both focused 2 days running." }),
     ).toBeVisible();
@@ -74,7 +81,7 @@ test("our week charts both people and supports keyboard selection", async ({ pag
     await chart.getByText("View data table").click();
     const table = chart.getByRole("table");
     await expect(table).toBeVisible();
-    await expect(table.getByRole("row", { name: /Total/i })).toContainText("33");
+    await expect(table.getByRole("row", { name: /Total/i })).toContainText(String(samuTotal));
     await expect(chart.getByRole("columnheader", { name: "Samu" })).toBeVisible();
     await expect(chart.getByRole("columnheader", { name: "Sansu" })).toBeVisible();
   } finally {

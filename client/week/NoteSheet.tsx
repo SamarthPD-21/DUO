@@ -43,8 +43,9 @@ export function NoteSheet({ record, missing, me, onClose, onSaved }: EditorProps
     );
 
   const content = { ...draft, title: draft.title.trim() };
-  // A copy made because of a conflict is not pinned: the original still is.
-  const saveAsNew = () => run(() => api.createNote(conflict ? { ...content, pinned: false } : content), "");
+  // A copy beside the original is not pinned as well; one replacing a deleted note keeps its pin.
+  const saveAsNew = () =>
+    run(() => api.createNote(editor.gone ? content : { ...content, pinned: false }), "");
 
   function loadCurrent(note: Note) {
     setBase(note);

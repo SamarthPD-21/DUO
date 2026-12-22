@@ -69,7 +69,7 @@ export function PlannerSection({
         </h2>
         <button
           type="button"
-          className="btn-link text-[0.9375rem]!"
+          className="btn-link justify-end text-[0.9375rem]!"
           aria-label={addLabel}
           onClick={() => {
             // The new record may sort below the first few, so show them all.

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "@/client/core/api";
 import { sayDate } from "@/client/core/dates";
 import { deleteIfPresent } from "@/client/core/useEditor";
@@ -30,18 +30,23 @@ export function ProblemLogSheet({
   const [editing, setEditing] = useState<Problem | null>(null);
   const [toDelete, setToDelete] = useState<Problem | null>(null);
 
+  /** The latest read; answers to earlier ones are ignored. */
+  const latest = useRef(0);
+
   /** Reads the newest page, or the page before `before` and adds it to the end. */
   const load = useCallback(async (before?: number) => {
+    const mine = ++latest.current;
     setLoading(true);
     try {
       const page = await api.problems(before);
+      if (mine !== latest.current) return;
       setItems((current) => (before ? [...current, ...page.items] : page.items));
       setNext(page.next);
       setError(null);
     } catch {
-      setError("Couldn’t load problem log.");
+      if (mine === latest.current) setError("Couldn’t load problem log.");
     } finally {
-      setLoading(false);
+      if (mine === latest.current) setLoading(false);
     }
   }, []);
 
@@ -88,7 +93,7 @@ export function ProblemLogSheet({
               </div>
               <button
                 type="button"
-                className="btn-link"
+                className="btn-link justify-end"
                 aria-label={`Edit ${problem.title}`}
                 onClick={() => setEditing(problem)}
               >

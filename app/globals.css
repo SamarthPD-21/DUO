@@ -169,6 +169,7 @@
   .btn-link {
     display: inline-flex;
     align-items: center;
+    min-width: 44px;
     min-height: 44px;
     padding: 0.25rem 0;
     color: var(--color-pine);

@@ -53,7 +53,7 @@ export function GoalMilestones({
   }
 
   return (
-    <div className="border-t border-rule pt-3 space-y-2">
+    <div className="mt-4 space-y-2 border-t border-rule pt-3">
       <p className="text-[1rem] font-semibold text-ink">Milestones</p>
       <p className="meta flex items-center gap-2" role="status">
         <span>

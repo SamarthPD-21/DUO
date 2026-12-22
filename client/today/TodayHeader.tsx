@@ -95,7 +95,13 @@ export function TodayHeader({
   const { today } = day.me;
   const open = (date: string) => router.push(date === today ? "/" : `/?date=${date}`);
 
-  const pickDate = () => picker.current?.showPicker();
+  function pickDate() {
+    const input = picker.current;
+    if (!input) return;
+    // Older browsers have no showPicker.
+    if (typeof input.showPicker === "function") input.showPicker();
+    else input.click();
+  }
   const mission = day.members[day.me.id].mission;
 
   return (

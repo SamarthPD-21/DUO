@@ -102,7 +102,7 @@ export function MyList({
       <div className="flex items-center justify-between gap-4">
         <h2 className="text-[1.25rem] leading-[1.625rem] font-semibold text-ink">My list</h2>
         {!isFuture ? (
-          <button type="button" className="btn-link" onClick={onFocus}>
+          <button type="button" className="btn-link justify-end" onClick={onFocus}>
             Focus
           </button>
         ) : (

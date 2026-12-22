@@ -66,7 +66,9 @@ export function BlockSheet(
     },
     text: ["title"],
     create: (input) => api.createBlock(newBlock(input)),
-    update: api.updateBlock,
+    // A block moved to a later day cannot stay done.
+    update: (id, patch) =>
+      api.updateBlock(id, patch.date && patch.date > me.today ? { ...patch, done: false } : patch),
     remove: api.deleteBlock,
   });
   const readOnly = record !== null && record.userId !== me.id;
@@ -124,8 +126,7 @@ export function BlockSheet(
           label="Date"
           type="date"
           value={draft.date}
-          // A block moved to a later day cannot stay done.
-          onChange={(next) => set(next > me.today ? { date: next, done: false } : { date: next })}
+          onChange={(next) => set({ date: next })}
           disabled={readOnly}
         />
         <Select
@@ -145,7 +146,7 @@ export function BlockSheet(
       {record && !editor.gone ? (
         <Checkbox
           label="Done"
-          checked={draft.done}
+          checked={draft.done && !isFuture}
           onChange={(done) => set({ done })}
           disabled={readOnly || isFuture}
         />

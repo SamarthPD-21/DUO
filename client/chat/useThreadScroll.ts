@@ -34,20 +34,29 @@ export function useThreadScroll(items: Cheer[], meId: UserId, firstUnread: numbe
   }, [newest]);
 
   useLayoutEffect(() => {
+    function place(node: HTMLElement) {
+      const unread = laidOut.current === null && firstUnread !== null ? rowOf(node, firstUnread) : null;
+      const held = anchor.current && rowOf(node, anchor.current.id);
+      if (unread) {
+        node.scrollTop = unread.offsetTop - node.clientHeight * 0.2;
+      } else if (held && anchor.current) {
+        node.scrollTop = held.offsetTop - anchor.current.offset;
+      } else if (following.current || (lastIsMine && newest !== laidOut.current)) {
+        node.scrollTop = node.scrollHeight;
+      }
+      laidOut.current = newest;
+      anchor.current = null;
+    }
+
     const node = list.current;
     if (!node) return;
-    const unread = laidOut.current === null && firstUnread !== null ? rowOf(node, firstUnread) : null;
-    const held = anchor.current && rowOf(node, anchor.current.id);
-    if (unread) {
-      node.scrollTop = unread.offsetTop - node.clientHeight * 0.2;
-    } else if (held && anchor.current) {
-      node.scrollTop = held.offsetTop - anchor.current.offset;
-    } else if (following.current || (lastIsMine && newest !== laidOut.current)) {
-      node.scrollTop = node.scrollHeight;
-    }
-    laidOut.current = newest;
-    anchor.current = null;
-    const frame = window.requestAnimationFrame(measure);
+    // A sheet that is only now opening has no size yet; the next frame does.
+    const ready = node.clientHeight > 0;
+    if (ready) place(node);
+    const frame = window.requestAnimationFrame(() => {
+      if (!ready) place(node);
+      measure();
+    });
     return () => window.cancelAnimationFrame(frame);
   }, [items, firstUnread, newest, lastIsMine, measure]);
 

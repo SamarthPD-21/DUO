@@ -37,13 +37,13 @@ export function TrackManager() {
   const change = (work: (list: Track[]) => Promise<Track[]>, failure: string) =>
     run(async () => {
       setTracks(await work(tracks ?? []));
-      setEditing(null);
       notifyDataChanged();
     }, failure);
 
   const rename = (id: number, next: string) =>
     change(async (list) => {
       const renamed = await api.renameTrack(id, next);
+      setEditing(null);
       return list.map((track) => (track.id === id ? renamed : track));
     }, "Couldn’t rename track. Try again.");
 
@@ -57,6 +57,7 @@ export function TrackManager() {
   const remove = ({ id }: Track) =>
     change(async (list) => {
       await api.deleteTrack(id);
+      setEditing(null);
       newTrack.current?.focus();
       return list.filter((track) => track.id !== id);
     }, "Couldn’t delete track. Try again.");
