@@ -1,16 +1,14 @@
-import { body, guardWrites, requireUser, route } from "@/lib/server/http";
-import { exactKeys, boolean, contestId } from "@/lib/server/validate";
-import { setContestPlan } from "@/lib/server/repos/contests";
-import { HttpError } from "@/lib/server/http";
-export async function PUT(request: Request, { params }: { params: Promise<{ id: string }> }) {
-  return route(async () => {
-    const u = await requireUser(request);
-    guardWrites(request);
-    const b = await body(request);
-    exactKeys(b, ["going"], ["going"]);
-    const r = setContestPlan(u, contestId((await params).id), boolean(b.going, "going"));
-    if (!r) throw new HttpError(404, "missing");
-    if (r.going.includes(u) === false && b.going === true) throw new HttpError(409, "conflict");
-    return r;
-  });
+import { invalid } from "@/server/errors";
+import { boolean } from "@/server/http/fields";
+import { action } from "@/server/http/handlers";
+import { setContestPlan } from "@/server/practice/contests";
+
+/** Contest ids are the platforms' own, so they are words rather than numbers. */
+function contestId(id: string) {
+  if (!id || [...id].length > 100 || /[\p{Cc}\s]/u.test(id)) throw invalid("id");
+  return id;
 }
+
+export const PUT = action({ going: boolean }, ({ user, params }, { going }) =>
+  setContestPlan(user, contestId(params.id), going),
+);

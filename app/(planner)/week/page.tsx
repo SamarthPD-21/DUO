@@ -1,25 +1,19 @@
-import { redirect } from 'next/navigation'
-import { isIsoDate, mondayOf } from '@/lib/client/dates'
-import { requireMe } from '@/lib/server/auth'
-import { getWeek } from '@/lib/server/repos/stats'
-import { WeekPage } from '@/components/week/WeekPage'
+import { WeekPage } from "@/client/week/WeekPage";
+import { shiftDate, weekdayOf } from "@/server/time";
+import { getWeek } from "@/server/week/week";
+import { dateParam, requireMe, type PageProps } from "../../page-params";
 
-type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> }
-
-export default async function Page({ searchParams }: Props) {
-  const sp = await searchParams
-  const raw = typeof sp.date === 'string' ? sp.date : undefined
-  if (raw && !isIsoDate(raw)) redirect('/week')
-  const me = await requireMe()
-  const date = raw ?? me.today
-  const from = mondayOf(date)
-  const data = getWeek(me.id, from)
+export default async function Page({ searchParams }: PageProps) {
+  const me = await requireMe();
+  const chosen = await dateParam(searchParams, "/week");
+  const date = chosen ?? me.today;
+  const monday = shiftDate(date, 1 - weekdayOf(date));
   return (
     <WeekPage
-      key={`${date}-${data.days[0]?.date ?? ''}`}
-      initial={data}
+      key={date}
+      initial={getWeek(me.id, monday)}
       selectedDate={date}
-      explicitDate={Boolean(raw)}
+      explicitDate={chosen !== null}
     />
-  )
+  );
 }

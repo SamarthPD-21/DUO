@@ -48,6 +48,6 @@ next-env.d.ts
 
 # e2e artifacts
 /.e2e-data/
-/playwright-report/
-/test-results/
+/playwright-report*/
+/test-results*/
 /tests/e2e/.auth/

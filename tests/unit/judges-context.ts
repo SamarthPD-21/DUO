@@ -7,10 +7,9 @@ export const clock = { now: Date.parse("2026-12-14T18:29:00Z") };
 Date.now = () => clock.now;
 export const first = await login(a),
   partner = await login(b);
-const { getDb } = await import("../../lib/server/db");
+const { getDb } = await import("../../server/db/index");
 export const db = getDb();
-export const fixture = (name: string) =>
-  readFileSync(new URL("./fixtures/" + name, import.meta.url), "utf8");
+export const fixture = (name: string) => readFileSync(new URL("./fixtures/" + name, import.meta.url), "utf8");
 export const offline = { NODE_OPTIONS: "--import ./tests/unit/fixtures/offline.mjs" };
 export const handles = (cookie: string, values: unknown, status = 200) =>
   call("handles", "PUT", cookie, values, status);

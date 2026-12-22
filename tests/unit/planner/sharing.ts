@@ -16,9 +16,7 @@ test("Shared notes reject stale saves and deletes", async () => {
   const { PATCH, DELETE } = await import("../../../app/api/notes/[id]/route");
   const ctx = { params: Promise.resolve({ id: String(note.id) }) };
   const results = await Promise.all(
-    [first, second].map((cookie) =>
-      PATCH(request(name, "PATCH", cookie, { version: 1, title: "b" }), ctx),
-    ),
+    [first, second].map((cookie) => PATCH(request(name, "PATCH", cookie, { version: 1, title: "b" }), ctx)),
   );
   assert.deepEqual(results.map((r) => r.status).sort(), [200, 409]);
   const current = await results.find((r) => r.ok)!.json();
@@ -46,10 +44,19 @@ test("Track deletion is owner-only and keeps linked records", async () => {
   assert.equal((await get("tracks")).data.find((row: { id: number }) => row.id === trackId).name, "renamed");
 
   const linkedTask = (await post("tasks", { ...task, pinned: false, trackId })).data;
-  const goal = (await post("goals", { title: "Keep", description: "", targetDate: null, trackId, status: "active" })).data;
-  const focus = (await post("focus", {
-    date: today, trackId, taskId: linkedTask.id, minutes: 20, note: "", requestId: crypto.randomUUID(),
-  })).data;
+  const goal = (
+    await post("goals", { title: "Keep", description: "", targetDate: null, trackId, status: "active" })
+  ).data;
+  const focus = (
+    await post("focus", {
+      date: today,
+      trackId,
+      taskId: linkedTask.id,
+      minutes: 20,
+      note: "",
+      requestId: crypto.randomUUID(),
+    })
+  ).data;
   const linkedBlock = (await post("blocks", { ...block, trackId })).data;
   const linked = { tasks: linkedTask.id, goals: goal.id, focus: focus.id, blocks: linkedBlock.id };
   for (const [table, id] of Object.entries(linked)) {

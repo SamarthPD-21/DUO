@@ -92,6 +92,8 @@ export function request(path: string, method = "GET", cookie = "", payload?: unk
     body: payload instanceof Uint8Array ? Buffer.from(payload) : JSON.stringify(payload),
   });
 }
+/** What Next passes to a route whose address has no parameters. */
+export const noParams = { params: Promise.resolve({}) };
 export async function call(path: string, method = "GET", cookie = "", payload?: unknown, status = 200) {
   const parts = path.split("?")[0].split("/");
   const param = parts[0] === "checkins" || parts[0] === "intentions" ? "date" : "id";

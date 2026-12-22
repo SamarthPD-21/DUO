@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react'
 import { View } from 'react-native'
 import Animated, { FadeIn, FadeInDown, LinearTransition } from 'react-native-reanimated'
-import type { Agenda, U, Who } from '@duo/types'
+import type { Agenda, UserId, Who } from '@duo/types'
 import { api, errorText } from '@/lib/api'
 import { addDays, dayNumber, daysBetween, longDate, mondayOf, timeOf, weekday } from '@/lib/format'
 import { dataChanged, useLive } from '@/lib/live'
@@ -16,7 +16,7 @@ import { Check } from '@/ui/Check'
 import { useToast } from '@/ui/Toast'
 
 function whoColor(who: Who) {
-  return who === 'both' ? c.night : personColor(who as U)
+  return who === 'both' ? c.night : personColor(who as UserId)
 }
 
 function Item({ time, title, sub, color, right }: { time?: string; title: string; sub?: string; color: string; right?: React.ReactNode }) {

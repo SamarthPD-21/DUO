@@ -1,6 +1,6 @@
 import { scrypt, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
-import { SCRYPT_PARAMS } from "../lib/server/scrypt-params.mjs";
+import { SCRYPT_PARAMS } from "../server/auth/scrypt-params.mjs";
 import { ask } from "./password-prompt.mjs";
 import { existing, snapshot, credential, replace } from "./admin.mjs";
 const user = process.argv[2];

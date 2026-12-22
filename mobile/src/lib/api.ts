@@ -1,6 +1,6 @@
 import * as SecureStore from 'expo-secure-store'
 import type {
-  Block, Checkin, Cheer, Contest, Day, Failure, Focus, FocusIn, Me, Ok, Page, Practice, Problem, Task, TaskIn,
+  Block, Checkin, Cheer, Contest, Day, Failure, FocusSession, FocusInput, Me, Ok, Page, Practice, Problem, Task, TaskInput,
   TaskResult, Week,
 } from '@duo/types'
 
@@ -98,11 +98,11 @@ export const api = {
   practice: (date: string, signal?: AbortSignal) =>
     request<Practice>(`/api/practice?date=${enc(date)}`, 'GET', undefined, signal),
   setIntention: (date: string, mission: string) => request<Ok>(`/api/intentions/${enc(date)}`, 'PUT', { mission }),
-  createTask: (input: TaskIn) => request<Task>('/api/tasks', 'POST', input),
-  updateTask: (id: number, patch: Partial<TaskIn & { done: boolean }>) =>
+  createTask: (input: TaskInput) => request<Task>('/api/tasks', 'POST', input),
+  updateTask: (id: number, patch: Partial<TaskInput & { done: boolean }>) =>
     request<TaskResult>(`/api/tasks/${id}`, 'PATCH', patch),
   deleteTask: (id: number) => request<Ok>(`/api/tasks/${id}`, 'DELETE'),
-  createFocus: (input: FocusIn) => request<Focus>('/api/focus', 'POST', input),
+  createFocus: (input: FocusInput) => request<FocusSession>('/api/focus', 'POST', input),
   saveCheckin: (date: string, checkin: Checkin) => request<Checkin>(`/api/checkins/${enc(date)}`, 'PUT', checkin),
   cheers: (before?: number) => request<Page<Cheer>>(`/api/cheers${before ? `?before=${before}` : ''}`),
   sendCheer: (message: string) => request<Cheer>('/api/cheers', 'POST', { message }),

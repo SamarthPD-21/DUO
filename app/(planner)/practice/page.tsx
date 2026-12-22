@@ -1,17 +1,10 @@
-import { redirect } from 'next/navigation'
-import { isIsoDate } from '@/lib/client/dates'
-import { requireMe } from '@/lib/server/auth'
-import { getPractice } from '@/lib/server/repos/stats'
-import { PracticePage } from '@/components/practice/PracticePage'
+import { PracticePage } from "@/client/practice/PracticePage";
+import { getPractice } from "@/server/practice/practice";
+import { dateParam, requireMe, type PageProps } from "../../page-params";
 
-type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> }
-
-export default async function Page({ searchParams }: Props) {
-  const sp = await searchParams
-  const raw = typeof sp.date === 'string' ? sp.date : undefined
-  if (raw && !isIsoDate(raw)) redirect('/practice')
-  const me = await requireMe()
-  const date = raw ?? me.today
-  const data = getPractice(me.id, date)
-  return <PracticePage key={date} initial={data} explicitDate={Boolean(raw)} />
+export default async function Page({ searchParams }: PageProps) {
+  const me = await requireMe();
+  const chosen = await dateParam(searchParams, "/practice");
+  const date = chosen ?? me.today;
+  return <PracticePage key={date} initial={getPractice(me.id, date)} explicitDate={chosen !== null} />;
 }

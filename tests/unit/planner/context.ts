@@ -9,10 +9,9 @@ export const today = "2026-12-15",
 export const first = await login(a),
   second = await login(b),
   device = await login(a);
-const { getDb } = await import("../../../lib/server/db");
+const { getDb } = await import("../../../server/db/index");
 export const db = getDb();
-export const post = (name: string, input: unknown, status = 201) =>
-  call(name, "POST", first, input, status);
+export const post = (name: string, input: unknown, status = 201) => call(name, "POST", first, input, status);
 export const patch = (name: string, input: unknown, status = 200) =>
   call(name, "PATCH", first, input, status);
 export const get = (name: string, cookie = first) => call(name, "GET", cookie);

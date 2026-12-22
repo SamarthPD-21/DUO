@@ -1,5 +1,4 @@
-import { requireUser, route } from "@/lib/server/http";
-import { meFor } from "@/lib/server/auth";
-export async function GET(request: Request) {
-  return route(async () => meFor(await requireUser(request)));
-}
+import { meFor } from "@/server/auth/identity";
+import { read } from "@/server/http/handlers";
+
+export const GET = read(({ user }) => meFor(user));

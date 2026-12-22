@@ -1,19 +1,12 @@
-import { redirect } from 'next/navigation'
-import { isIsoDate, todayIso } from '@/lib/client/dates'
-import { requireMe } from '@/lib/server/auth'
-import { getDay } from '@/lib/server/repos/stats'
-import { TodayPage } from '@/components/today/TodayPage'
+import { redirect } from "next/navigation";
+import { TodayPage } from "@/client/today/TodayPage";
+import { getDay } from "@/server/today/day";
+import { dateParam, requireMe, type PageProps } from "../page-params";
 
-type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> }
-
-export default async function Page({ searchParams }: Props) {
-  const sp = await searchParams
-  const raw = typeof sp.date === 'string' ? sp.date : undefined
-  if (raw && !isIsoDate(raw)) redirect('/')
-  const me = await requireMe()
-  const now = new Date().getTime()
-  const date = raw ?? todayIso(now, me.timeZone)
-  if (raw && raw === me.today) redirect('/')
-  const day = getDay(me.id, date)
-  return <TodayPage key={date} initialDay={day} />
+export default async function Page({ searchParams }: PageProps) {
+  const me = await requireMe();
+  const chosen = await dateParam(searchParams, "/");
+  if (chosen === me.today) redirect("/");
+  const date = chosen ?? me.today;
+  return <TodayPage key={date} initialDay={getDay(me.id, date)} />;
 }

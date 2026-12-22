@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
-import { DB_PATH, LEGACY_DB_PATH, DATA_DIR } from "../lib/server/config.mjs";
-import { createFreshDatabase } from "../lib/server/db/open.ts";
+import { DB_PATH, LEGACY_DB_PATH, DATA_DIR } from "../server/config.mjs";
+import { createPlanner } from "../server/db/open.ts";
 import { existing, snapshot, credential, replace } from "./admin.mjs";
 import { ask } from "./password-prompt.mjs";
 const confirmed =
@@ -8,7 +8,7 @@ const confirmed =
 const present = existsSync(DB_PATH);
 if (present && !confirmed) throw new Error("Use --replace-credentials to confirm replacement");
 if (!present && (existsSync(LEGACY_DB_PATH) || existsSync(DATA_DIR + "/auth.json")))
-  throw new Error("Legacy data found, import first");
+  throw new Error("This data folder holds an older DUO database. Move it elsewhere to start a new planner.");
 const db = present ? existing() : null;
 try {
   const before = db ? snapshot(db) : null;
@@ -17,7 +17,7 @@ try {
   if (a === b) throw new Error("Passwords must be distinct");
   const records = { samu: await credential(a), sansu: await credential(b) };
   if (db) replace(db, before, records);
-  else createFreshDatabase(DB_PATH, records).close();
+  else createPlanner(DB_PATH, records);
   console.log("Setup complete");
 } finally {
   db?.close();

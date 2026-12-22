@@ -1,15 +1,8 @@
-import { body, guardWrites, requireUser, route, json } from "@/lib/server/http";
-import { exactKeys, idParam } from "@/lib/server/validate";
-import { markCheerSeen } from "@/lib/server/repos/cheers";
-import { HttpError } from "@/lib/server/http";
-export async function PUT(request: Request, { params }: { params: Promise<{ id: string }> }) {
-  return route(async () => {
-    const u = await requireUser(request);
-    guardWrites(request);
-    const b = await body(request);
-    exactKeys(b, []);
-    const { id } = await params;
-    if (!markCheerSeen(u, idParam(id))) throw new HttpError(404, "missing");
-    return json({ ok: true });
-  });
-}
+import { markCheerSeen } from "@/server/chat/cheers";
+import { AppError } from "@/server/errors";
+import { idParam } from "@/server/http/fields";
+import { action } from "@/server/http/handlers";
+
+export const PUT = action({}, ({ user, params }) => {
+  if (!markCheerSeen(user, idParam(params.id))) throw new AppError("missing");
+});

@@ -1,0 +1,11 @@
+.next*
+.e2e*
+.work
+mobile
+node_modules
+package-lock.json
+playwright-report
+test-results
+public
+tests/unit/fixtures/*.html
+tests/unit/fixtures/*.json

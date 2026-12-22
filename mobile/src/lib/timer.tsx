@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { AppState } from 'react-native'
 import AsyncStorage from '@react-native-async-storage/async-storage'
-import type { FocusIn, Me } from '@duo/types'
+import type { FocusInput, Me } from '@duo/types'
 import { api, ApiError, currentOwner } from './api'
 import { dataChanged } from './live'
 import { cancel, chime, scheduleTimerEnd } from './notify'
@@ -42,14 +42,14 @@ function serial<T>(job: () => Promise<T>): Promise<T> {
   return next
 }
 
-const readPending = async (owner: string): Promise<FocusIn[]> => JSON.parse((await AsyncStorage.getItem(pendingKey(owner))) ?? '[]')
+const readPending = async (owner: string): Promise<FocusInput[]> => JSON.parse((await AsyncStorage.getItem(pendingKey(owner))) ?? '[]')
 
 /** Saves focus that could not reach the server earlier; the request id makes retries safe. */
 function flushPending(owner: string) {
   return serial(async () => {
     const list = await readPending(owner)
     if (!list.length) return
-    const left: FocusIn[] = []
+    const left: FocusInput[] = []
     let saved = false
     for (const [i, item] of list.entries()) {
       // Signed out or switched account mid-flush: keep the rest for this owner's next session.
@@ -73,7 +73,7 @@ function flushPending(owner: string) {
   })
 }
 
-function enqueue(owner: string, item: FocusIn) {
+function enqueue(owner: string, item: FocusInput) {
   return serial(async () => {
     await AsyncStorage.setItem(pendingKey(owner), JSON.stringify([...(await readPending(owner)), item]))
   })

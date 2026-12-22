@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import type { Contest } from "../../../lib/types";
+import type { Contest } from "../../../shared/types";
 import { call } from "../harness";
 import { now, today, future, later, first, second, db, post, patch, get, block, problem } from "./context";
 

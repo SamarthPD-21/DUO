@@ -1,27 +1,17 @@
-import { requireUser } from '@/lib/server/auth'
-import { redirect } from 'next/navigation'
-import { LoginForm } from '@/components/login/LoginForm'
-import { LoginWordmark } from '@/components/login/LoginWordmark'
-import { loginLockMinutes } from '@/lib/server/auth'
+import { LoginForm } from "@/client/login/LoginForm";
+import { LoginWordmark } from "@/client/login/LoginWordmark";
+import { lockMinutes } from "@/server/auth/lockout";
 
-export const metadata = { title: 'Sign in' }
+export const metadata = { title: "Sign in" };
 
-export default async function LoginPage() {
-  let signedIn = false
-  try {
-    await requireUser()
-    signedIn = true
-  } catch {
-    signedIn = false
-  }
-  if (signedIn) redirect('/')
-  const minutes = loginLockMinutes()
+/** proxy.ts sends anyone already signed in to the planner. */
+export default function LoginPage() {
   return (
     <main className="min-h-dvh bg-paper px-4 py-8 sm:px-6 min-[900px]:flex min-[900px]:items-center">
       <div className="mx-auto w-full max-w-[380px] pt-4 sm:pt-12 min-[900px]:pt-0">
         <LoginWordmark />
-        <LoginForm lockMinutes={minutes} />
+        <LoginForm lockMinutes={lockMinutes()} />
       </div>
     </main>
-  )
+  );
 }

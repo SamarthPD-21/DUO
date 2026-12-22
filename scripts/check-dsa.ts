@@ -1,4 +1,4 @@
-import { TZ } from "../lib/server/config";
+import { timeZone } from "../server/config";
 import { parseArguments, UsageError } from "./dsa-check/args";
 import { readDatabase } from "./dsa-check/database";
 import { formatPerson } from "./dsa-check/format";
@@ -22,7 +22,7 @@ async function run(): Promise<void> {
     args.users.map((user) => checkPerson(user, args.date, handles, codechef, fetch)),
   );
   if (args.json) {
-    console.log(JSON.stringify({ date: args.date, timeZone: TZ, people }, null, 2));
+    console.log(JSON.stringify({ date: args.date, timeZone: timeZone(), people }, null, 2));
   } else {
     console.log(
       "Public windows can miss older activity. Codeforces checks 200 submissions, " +

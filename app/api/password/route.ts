@@ -1,14 +1,15 @@
-import { changePassword } from "@/lib/server/passwords";
-import { body, guardWrites, route, requireUser } from "@/lib/server/http";
-import { exactKeys, password } from "@/lib/server/validate";
-export async function PUT(request: Request) {
-  return route(async () => {
-    const u = await requireUser(request);
-    guardWrites(request);
-    const b = await body(request);
-    exactKeys(b, ["current", "next"], ["current", "next"]);
-    const current = password(b.current, "current", 1, 1024);
-    const next = password(b.next, "next", 10, 1024);
-    return changePassword(u, current, next);
-  });
-}
+import { changePassword } from "@/server/auth/change-password";
+import { MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH } from "@/server/auth/hash-password.mjs";
+import { sessionCookie } from "@/server/auth/sessions";
+import { password } from "@/server/http/fields";
+import { action, json } from "@/server/http/handlers";
+
+const FIELDS = {
+  current: password(1, MAX_PASSWORD_LENGTH),
+  next: password(MIN_PASSWORD_LENGTH, MAX_PASSWORD_LENGTH),
+};
+
+export const PUT = action(FIELDS, async ({ user }, { current, next }) => {
+  const token = await changePassword(user, current, next);
+  return json({ ok: true }, 200, { "Set-Cookie": sessionCookie(token) });
+});

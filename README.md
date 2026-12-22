@@ -41,27 +41,27 @@ prompt for passwords at the terminal.
 
 ## Scripts
 
-| Command | What it does |
-|---|---|
-| `npm run setup` | Set both passwords (first run) |
-| `npm run import-v6` | Import `duo.db` into `planner.db` with a backup |
-| `npm run sync` | Refresh judge data and contest feeds for both people |
-| `npm run reset-password samu` | Forgot a password: set a new one for one person (`samu` or `sansu`) |
-| `npm run unlock` | Clear the lockout |
-| `npm run backup` | Copy the database to `data/backups/` (safe while the app is running) |
+| Command                                                 | What it does                                                               |
+| ------------------------------------------------------- | -------------------------------------------------------------------------- |
+| `npm run setup`                                         | Set both passwords (first run)                                             |
+| `npm run import-v6`                                     | Import `duo.db` into `planner.db` with a backup                            |
+| `npm run sync`                                          | Refresh judge data and contest feeds for both people                       |
+| `npm run reset-password samu`                           | Forgot a password: set a new one for one person (`samu` or `sansu`)        |
+| `npm run unlock`                                        | Clear the lockout                                                          |
+| `npm run backup`                                        | Copy the database to `data/backups/` (safe while the app is running)       |
 | `npm run check-dsa [samu\|sansu] [YYYY-MM-DD] [--json]` | Check Codeforces, LeetCode and app-recorded CodeChef submissions for a day |
-| `npm test` | Unit and integration tests (Node test runner) |
-| `npm run test:e2e` | End-to-end tests in a real browser against a production build (Playwright) |
-| `npm run lint` | ESLint |
+| `npm test`                                              | Unit and integration tests (Node test runner)                              |
+| `npm run test:e2e`                                      | End-to-end tests in a real browser against a production build (Playwright) |
+| `npm run lint`                                          | ESLint                                                                     |
 
 ## Settings (environment variables)
 
-| Variable | Default | Meaning |
-|---|---|---|
-| `DUO_LOCK_MINUTES` | `15` | Lock duration |
-| `DUO_TZ` | `Asia/Kolkata` | Timezone that decides "today" |
-| `DUO_DATA_DIR` | `./data` | SQLite database, backups and password hashes |
-| `DUO_SAMU_PASSWORD` / `DUO_SANSU_PASSWORD` | unset | Supply passwords to setup or import |
+| Variable                                   | Default        | Meaning                                      |
+| ------------------------------------------ | -------------- | -------------------------------------------- |
+| `DUO_LOCK_MINUTES`                         | `15`           | Lock duration                                |
+| `DUO_TZ`                                   | `Asia/Kolkata` | Timezone that decides "today"                |
+| `DUO_DATA_DIR`                             | `./data`       | SQLite database, backups and password hashes |
+| `DUO_SAMU_PASSWORD` / `DUO_SANSU_PASSWORD` | unset          | Supply passwords to setup or import          |
 
 ## What's inside
 

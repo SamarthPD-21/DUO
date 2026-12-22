@@ -1,4 +1,4 @@
-import type { Judge, UserId } from "../../lib/types";
+import type { Judge, UserId } from "../../shared/types";
 
 export interface Handles {
   samu: Partial<Record<Judge, string>>;

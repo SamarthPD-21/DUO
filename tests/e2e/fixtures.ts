@@ -1,14 +1,16 @@
-import { test as base, type APIRequestContext, type Page } from "@playwright/test";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
-import type { UserId } from "../../lib/types";
+import {
+  test as base,
+  type APIRequestContext,
+  type Browser,
+  type Page,
+  type PlaywrightWorkerArgs,
+} from "@playwright/test";
+import type { UserId } from "../../shared/types";
+import { E2E, startServer, storageStateFor } from "./server";
+
+export { E2E, storageStateFor };
 
 export const PEOPLE: readonly UserId[] = ["samu", "sansu"];
-const dir = path.dirname(fileURLToPath(import.meta.url));
-
-export function storageStateFor(person: UserId): string {
-  return path.join(dir, ".auth", `${person}.json`);
-}
 
 /** Today's date in the app's timezone, the same way the server computes it. */
 export function todayInAppTz(): string {
@@ -34,36 +36,54 @@ interface DuoFixtures {
   sansuApi: APIRequestContext;
 }
 
-/** Pages and API clients already signed in as each person. */
-export const test = base.extend<DuoFixtures>({
-  samuPage: async ({ browser }, provide) => {
-    const context = await browser.newContext({ storageState: storageStateFor("samu") });
-    await provide(await context.newPage());
-    await context.close();
-  },
-  sansuPage: async ({ browser }, provide) => {
-    const context = await browser.newContext({ storageState: storageStateFor("sansu") });
-    await provide(await context.newPage());
-    await context.close();
-  },
-  samuApi: async ({ playwright, baseURL }, provide) => {
-    const api = await playwright.request.newContext({
-      baseURL,
-      storageState: storageStateFor("samu"),
-      extraHTTPHeaders: { "x-duo": "1" },
-    });
-    await provide(api);
-    await api.dispose();
-  },
-  sansuApi: async ({ playwright, baseURL }, provide) => {
-    const api = await playwright.request.newContext({
-      baseURL,
-      storageState: storageStateFor("sansu"),
-      extraHTTPHeaders: { "x-duo": "1" },
-    });
-    await provide(api);
-    await api.dispose();
-  },
+type Fixture<T> = (value: T) => Promise<void>;
+
+async function pageFor(person: UserId, browser: Browser, provide: Fixture<Page>) {
+  const context = await browser.newContext({ storageState: storageStateFor(person) });
+  await provide(await context.newPage());
+  await context.close();
+}
+
+async function apiFor(
+  person: UserId,
+  playwright: PlaywrightWorkerArgs["playwright"],
+  provide: Fixture<APIRequestContext>,
+) {
+  const api = await playwright.request.newContext({
+    baseURL: E2E.baseURL,
+    storageState: storageStateFor(person),
+    extraHTTPHeaders: { "x-duo": "1" },
+  });
+  await provide(api);
+  await api.dispose();
+}
+
+/** Pages and API clients already signed in as each person. Plain `page` is Samu. */
+export const test = base.extend<DuoFixtures, { server: void }>({
+  server: [
+    async ({ playwright }, provide) => {
+      const stop = await startServer();
+      for (const person of PEOPLE) {
+        const api = await playwright.request.newContext({ baseURL: E2E.baseURL });
+        const response = await api.post("/api/login", {
+          headers: { "x-duo": "1", origin: E2E.baseURL },
+          data: { password: E2E.passwords[person] },
+        });
+        if (!response.ok()) throw new Error(`Could not sign in as ${person}: ${response.status()}`);
+        await api.storageState({ path: storageStateFor(person) });
+        await api.dispose();
+      }
+      await provide();
+      await stop();
+    },
+    { scope: "worker", auto: true, timeout: 60_000 },
+  ],
+  baseURL: async ({}, provide) => provide(E2E.baseURL),
+  storageState: async ({}, provide) => provide(storageStateFor("samu")),
+  samuPage: ({ browser }, provide) => pageFor("samu", browser, provide),
+  sansuPage: ({ browser }, provide) => pageFor("sansu", browser, provide),
+  samuApi: ({ playwright }, provide) => apiFor("samu", playwright, provide),
+  sansuApi: ({ playwright }, provide) => apiFor("sansu", playwright, provide),
 });
 
 export { expect } from "@playwright/test";

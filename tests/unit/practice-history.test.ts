@@ -1,31 +1,34 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { a, b, setup, call, login, request } from "./harness";
-import type { PracticeHistory, U } from "../../lib/types";
+import { a, b, setup, call, login, noParams, request } from "./harness";
+import type { PracticeHistory, UserId } from "../../shared/types";
 setup();
 const clock = { now: Date.parse("2026-12-15T18:29:00Z") };
 Date.now = () => clock.now;
 const samu = await login(a),
   sansu = await login(b);
-const { getDb } = await import("../../lib/server/db");
-const { countSolved } = await import("../../lib/server/repos/dsa");
+const { getDb } = await import("../../server/db/index");
+const { countSolved } = await import("../../server/practice/solves");
 const { GET } = await import("../../app/api/practice/history/route");
-const { currentRun, summarize, runLabel } = await import("../../components/practice/historyStats");
+const { currentRun, summarize, runLabel } = await import("../../client/practice/historyStats");
 const db = getDb();
 const at = (iso: string) => Date.parse(iso + "T06:00:00Z");
 
 async function history(cookie = samu, query = "", status = 200) {
-  const response = await GET(request("practice/history" + query, "GET", cookie));
+  const response = await GET(request("practice/history" + query, "GET", cookie), noParams);
   assert.equal(response.status, status);
   assert.equal(response.headers.get("cache-control"), "private, no-store");
   return { data: (await response.json()) as PracticeHistory };
 }
-function handle(user: U, platform: string, since: string) {
-  db.prepare(
-    "INSERT OR REPLACE INTO judge_handles(user_id,platform,handle,updated_at) VALUES(?,?,?,?)",
-  ).run(user, platform, "secret-handle-" + user, at(since));
+function handle(user: UserId, platform: string, since: string) {
+  db.prepare("INSERT OR REPLACE INTO judge_handles(user_id,platform,handle,updated_at) VALUES(?,?,?,?)").run(
+    user,
+    platform,
+    "secret-handle-" + user,
+    at(since),
+  );
 }
-function accept(user: U, platform: string, key: string, date: string, url: string | null) {
+function accept(user: UserId, platform: string, key: string, date: string, url: string | null) {
   db.prepare(
     `INSERT INTO judge_solves(user_id,platform,problem_key,title,url,difficulty,solved_at,date)
      VALUES(?,?,?,?,?,?,?,?)`,
@@ -33,9 +36,21 @@ function accept(user: U, platform: string, key: string, date: string, url: strin
 }
 function log(cookie: string, solvedOn: string, platform = "other", url = "") {
   const title = "Private title " + solvedOn + platform + url;
-  return call("problems", "POST", cookie, {
-    title, url, platform, solvedOn, difficulty: "easy", notes: "private notes", topics: ["secret"],
-  }, 201);
+  return call(
+    "problems",
+    "POST",
+    cookie,
+    {
+      title,
+      url,
+      platform,
+      solvedOn,
+      difficulty: "easy",
+      notes: "private notes",
+      topics: ["secret"],
+    },
+    201,
+  );
 }
 function assertParity(data: PracticeHistory) {
   for (const day of data.days) {

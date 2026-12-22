@@ -1,4 +1,4 @@
-import type { U } from '@duo/types'
+import type { UserId } from '@duo/types'
 
 /** Same palette as the web app (app/globals.css). */
 export const c = {
@@ -19,8 +19,8 @@ export const c = {
   pink: '#f2668b',
 }
 
-export const personColor = (u: U) => (u === 'samu' ? c.pine : c.clay)
-export const personTint = (u: U) => (u === 'samu' ? c.mint : c.peach)
+export const personColor = (u: UserId) => (u === 'samu' ? c.pine : c.clay)
+export const personTint = (u: UserId) => (u === 'samu' ? c.mint : c.peach)
 
 export const f = {
   regular: 'SourceSans3_400Regular',

@@ -1,8 +1,8 @@
 import { existsSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
-import { DB_PATH } from "../../lib/server/config.mjs";
-import { record } from "../../lib/server/judges/types";
-import type { UserId } from "../../lib/types";
+import { DB_PATH } from "../../server/config.mjs";
+import { record } from "../../server/practice/judges/types";
+import type { UserId } from "../../shared/types";
 import { USERS } from "./args";
 import type { Handles } from "./types";
 

@@ -4,7 +4,7 @@ import { a, b, call, login, setup } from "./harness";
 setup();
 const samu = await login(a),
   sansu = await login(b);
-const { pushTokens } = await import("../../lib/server/repos/push");
+const { pushTokens } = await import("../../server/chat/push");
 const phone = "ExponentPushToken[abcDEF123_-xyz]";
 
 test("A phone registers for one person at a time", async () => {

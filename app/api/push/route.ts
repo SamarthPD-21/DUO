@@ -1,28 +1,11 @@
-import { body, guardWrites, requireUser, route, json } from "@/lib/server/http";
-import { exactKeys } from "@/lib/server/validate";
-import { tokenFromCookie } from "@/lib/server/auth";
-import { addPushToken, pushToken, removePushToken, sessionHash } from "@/lib/server/repos/push";
+import { hashToken, tokenFromRequest } from "@/server/auth/sessions";
+import { addPushToken, removePushToken } from "@/server/chat/push";
+import { pushToken } from "@/server/http/fields";
+import { action } from "@/server/http/handlers";
 
-/** Registers this phone for cheer notifications. */
-export async function PUT(request: Request) {
-  return route(async () => {
-    const u = await requireUser(request);
-    guardWrites(request);
-    const b = await body(request);
-    exactKeys(b, ["token"], ["token"]);
-    // requireUser already proved this cookie names a live session.
-    addPushToken(u, pushToken(b.token), sessionHash(tokenFromCookie(request.headers.get("cookie"))!));
-    return json({ ok: true });
-  });
-}
+/** Registers this phone for cheer notifications for as long as its session lasts. */
+export const PUT = action({ token: pushToken }, ({ user, request }, { token }) =>
+  addPushToken(user, token, hashToken(tokenFromRequest(request)!)),
+);
 
-export async function DELETE(request: Request) {
-  return route(async () => {
-    const u = await requireUser(request);
-    guardWrites(request);
-    const b = await body(request);
-    exactKeys(b, ["token"], ["token"]);
-    removePushToken(u, pushToken(b.token));
-    return json({ ok: true });
-  });
-}
+export const DELETE = action({ token: pushToken }, ({ user }, { token }) => removePushToken(user, token));

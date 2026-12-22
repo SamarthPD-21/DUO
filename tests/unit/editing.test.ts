@@ -12,7 +12,7 @@ const today = "2026-12-15",
 const first = await login(a),
   device = await login(a),
   partner = await login(b);
-const { getDb } = await import("../../lib/server/db");
+const { getDb } = await import("../../server/db/index");
 const db = getDb();
 const handles = (values: unknown, status = 200, cookie = first) =>
   call("handles", "PUT", cookie, values, status);
@@ -65,14 +65,12 @@ test("Handles and target save together or not at all", async () => {
 
 test("Note bodies keep their whitespace while titles are trimmed", async () => {
   const body = "  indented line\n\tsecond line  \n\n";
-  const note = (await call("notes", "POST", first, { title: "  Plan  ", body, pinned: false }, 201))
-    .data;
+  const note = (await call("notes", "POST", first, { title: "  Plan  ", body, pinned: false }, 201)).data;
   assert.equal(note.title, "Plan");
   assert.equal(note.body, body);
   const next = "\n    code block\n  ";
-  const updated = (
-    await call("notes/" + note.id, "PATCH", partner, { version: note.version, body: next })
-  ).data;
+  const updated = (await call("notes/" + note.id, "PATCH", partner, { version: note.version, body: next }))
+    .data;
   assert.equal(updated.body, next);
   assert.equal(updated.title, "Plan");
   const listed = (await call("notes", "GET", first)).data;

@@ -8,11 +8,13 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
+    "typecheck": "tsc --noEmit",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
     "setup": "node --import ./scripts/ts-resolver.mjs scripts/setup.mjs",
     "reset-password": "node scripts/reset-password.mjs",
     "unlock": "node scripts/unlock.mjs",
     "backup": "node scripts/backup.mjs",
-    "import-v6": "node --import ./scripts/ts-resolver.mjs scripts/import-v6.mjs",
     "sync": "node --import ./scripts/ts-resolver.mjs scripts/sync.mjs",
     "check-dsa": "node --import ./scripts/ts-resolver.mjs scripts/check-dsa.ts",
     "test": "node scripts/test.mjs",
@@ -32,6 +34,7 @@
     "@types/react-dom": "^19",
     "eslint": "^9",
     "eslint-config-next": "16.4.6",
+    "prettier": "3.8.1",
     "tailwindcss": "4.3.3",
     "typescript": "^5"
   }

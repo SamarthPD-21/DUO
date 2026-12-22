@@ -1,20 +1,7 @@
-import { body, guardWrites, requireUser, route } from "@/lib/server/http";
-import { exactKeys, oneOf, int, idParam } from "@/lib/server/validate";
-import { reviewProblem } from "@/lib/server/repos/problems";
-import { HttpError } from "@/lib/server/http";
-export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
-  return route(async () => {
-    const u = await requireUser(request);
-    guardWrites(request);
-    const b = await body(request);
-    exactKeys(b, ["action", "stage"], ["action", "stage"]);
-    const r = reviewProblem(
-      u,
-      idParam((await params).id),
-      oneOf(b.action, "action", ["done", "again"]),
-      int(b.stage, "stage", 0, 3),
-    );
-    if (!r) throw new HttpError(409, "conflict");
-    return r;
-  });
-}
+import { idParam, int, oneOf } from "@/server/http/fields";
+import { action } from "@/server/http/handlers";
+import { reviewProblem } from "@/server/practice/problems";
+
+export const POST = action({ action: oneOf("done", "again"), stage: int(0, 3) }, ({ user, params }, input) =>
+  reviewProblem(user, idParam(params.id), input.action, input.stage),
+);

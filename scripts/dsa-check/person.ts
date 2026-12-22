@@ -1,8 +1,8 @@
-import { codeforcesJson } from "../../lib/server/judges/codeforces";
-import { TZ } from "../../lib/server/config";
-import { parseCodeforcesActivity, parseLeetCodeActivity } from "../../lib/server/judges/activity";
-import { fetchOptions, requireOk, responseJson, type JudgeFetcher } from "../../lib/server/judges/types";
-import type { UserId } from "../../lib/types";
+import { codeforcesJson } from "../../server/practice/judges/codeforces";
+import { timeZone } from "../../server/config";
+import { parseCodeforcesActivity, parseLeetCodeActivity } from "../../server/practice/judges/activity";
+import { fetchOptions, requireOk, responseJson, type JudgeFetcher } from "../../server/practice/judges/types";
+import type { UserId } from "../../shared/types";
 import type {
   CodeChefResult,
   CodeforcesResult,
@@ -28,7 +28,7 @@ async function codeforcesActivity(
 ): Promise<{ submissions: number; accepted: number }> {
   const url = `${CODEFORCES_API}/user.status?handle=${encodeURIComponent(handle)}&from=1&count=200`;
   const value = await codeforcesJson(url, fetcher);
-  return parseCodeforcesActivity(value, date, TZ);
+  return parseCodeforcesActivity(value, date, timeZone());
 }
 
 async function leetCodeActivity(
@@ -58,7 +58,7 @@ async function leetCodeActivity(
     }),
   });
   requireOk(response, "LeetCode");
-  return parseLeetCodeActivity(await responseJson(response, "LeetCode"), date, TZ);
+  return parseLeetCodeActivity(await responseJson(response, "LeetCode"), date, timeZone());
 }
 
 function noResult<T>(): IsolatedResult<T> {

@@ -1,9 +1,23 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import type { Task } from "../../../lib/types";
-import { call, request } from "../harness";
-import { now, today, future, later, first, second, device, db, post, patch, get, task, block } from "./context";
+import type { Task } from "../../../shared/types";
+import { call, noParams, request } from "../harness";
+import {
+  now,
+  today,
+  future,
+  later,
+  first,
+  second,
+  device,
+  db,
+  post,
+  patch,
+  get,
+  task,
+  block,
+} from "./context";
 
 // Tasks, blocks, focus, check-ins and cheers.
 test("Future planning and merged completion", async () => {
@@ -37,10 +51,7 @@ test("Pin moves, ordering and one daily mark", async () => {
   await patch("tasks/" + move.id, { date: today }, 409);
   await patch("tasks/" + three.id, { pinned: false, priority: 3 });
   assert.equal((await patch("tasks/" + move.id, { date: today })).data.task.sort, 2);
-  assert.equal(
-    (await patch("tasks/" + one.id, { pinned: true, title: "edit" })).data.task.sort,
-    one.sort,
-  );
+  assert.equal((await patch("tasks/" + one.id, { pinned: true, title: "edit" })).data.task.sort, one.sort);
   const high = (await post("tasks", { ...task, pinned: false, priority: 1 })).data;
   const tick = (id: number, cookie: string) => call("tasks/" + id, "PATCH", cookie, { done: true });
   const ticks = await Promise.all([tick(one.id, first), tick(two.id, device)]);
@@ -78,7 +89,7 @@ test("Focus replay, private check-in and cheers", async () => {
   const save = (cookie: string) => callFocus(cookie);
   async function callFocus(cookie: string) {
     const { POST } = await import("../../../app/api/focus/route");
-    return POST(request("focus", "POST", cookie, input));
+    return POST(request("focus", "POST", cookie, input), noParams);
   }
   const pair = await Promise.all([save(first), save(device)]);
   assert.deepEqual(pair.map((r) => r.status).sort(), [200, 201]);

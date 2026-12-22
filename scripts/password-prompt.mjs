@@ -1,7 +1,7 @@
 // Hidden password prompt shared by the setup and reset-password scripts.
 import { stdin, stdout } from "node:process";
 import { createInterface } from "node:readline";
-import { MIN_PASSWORD_LENGTH, MAX_PASSWORD_LENGTH } from "../lib/server/password-file.mjs";
+import { MIN_PASSWORD_LENGTH, MAX_PASSWORD_LENGTH } from "../server/auth/hash-password.mjs";
 
 const lineReader = stdin.isTTY
   ? null
@@ -48,9 +48,7 @@ export async function ask(name) {
     const password = await readLine(`${name} password: `);
     const confirmation = await readLine(`Confirm ${name} password: `);
     if (password.length < MIN_PASSWORD_LENGTH || password.length > MAX_PASSWORD_LENGTH) {
-      console.error(
-        `Password must be between ${MIN_PASSWORD_LENGTH} and ${MAX_PASSWORD_LENGTH} characters.`,
-      );
+      console.error(`Password must be between ${MIN_PASSWORD_LENGTH} and ${MAX_PASSWORD_LENGTH} characters.`);
       continue;
     }
     if (password !== confirmation) {

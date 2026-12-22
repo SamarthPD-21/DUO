@@ -1,7 +1,7 @@
 import { DatabaseSync } from "node:sqlite";
 import { pathToFileURL } from "node:url";
-import { DB_PATH } from "../lib/server/config.mjs";
-import { hashPassword } from "../lib/server/password-file.mjs";
+import { DB_PATH } from "../server/config.mjs";
+import { hashPassword } from "../server/auth/hash-password.mjs";
 
 export function existing() {
   const db = new DatabaseSync(pathToFileURL(DB_PATH).href + "?mode=rw");

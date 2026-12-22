@@ -18,7 +18,7 @@ import {
   requests,
   today,
 } from "./judges-context";
-import type { Solve, Stats } from "../../lib/types";
+import type { Solve, JudgeStats } from "../../shared/types";
 
 test("Automatic sync, hourly feeds and caller cooldown", async () => {
   await handles(first, { codechef: "first", leetcode: "local" });
@@ -34,10 +34,7 @@ test("Automatic sync, hourly feeds and caller cooldown", async () => {
       .map((r) => r.id),
     ["cc:START200", "cf:2034", "lc:weekly-contest-490"],
   );
-  assert.equal(
-    db.prepare("SELECT duration_s FROM contests WHERE id='cc:START200'").get()?.duration_s,
-    7200,
-  );
+  assert.equal(db.prepare("SELECT duration_s FROM contests WHERE id='cc:START200'").get()?.duration_s, 7200);
   await refresh(true, 429);
   assert.equal(requests.length, 6);
   clock.now += 60000;
@@ -46,7 +43,7 @@ test("Automatic sync, hourly feeds and caller cooldown", async () => {
   await refresh(true);
   assert.equal(requests.length, 8);
   assert.ok(!requests.slice(6).some((url) => url.includes("partner")));
-  const stats: Stats[] = (await practice(today)).judges;
+  const stats: JudgeStats[] = (await practice(today)).judges;
   const lc = stats.find((s) => s.platform === "leetcode")!;
   assert.equal(lc.solved, 142);
   assert.equal(lc.ok, false);
@@ -124,16 +121,13 @@ test("Handle batch rollback and stale results", async () => {
     globalThis.fetch = fetcher;
   }
   assert.equal(db.prepare("SELECT count(*) n FROM judge_solves WHERE platform='leetcode'").get()?.n, 0);
-  assert.equal(
-    db.prepare("SELECT high_water FROM judge_stats WHERE user_id='samu'").get()?.high_water,
-    324,
-  );
+  assert.equal(db.prepare("SELECT high_water FROM judge_stats WHERE user_id='samu'").get()?.high_water, 324);
   assert.equal(db.prepare("SELECT count(*) n FROM judge_attempts WHERE user_id='samu'").get()?.n, 2);
   await refresh(true, 429);
   assert.equal((await practice(today, partner)).judges[0].solved, 321);
 });
 test("Spaced requests and earlier acceptance corrections", async () => {
-  const { schedule } = await import("../../lib/server/judges/sync");
+  const { schedule } = await import("../../server/practice/judges/sync");
   await handles(first, { codeforces: "cf1", leetcode: "", codechef: "" });
   await handles(partner, { codeforces: "cf2", codechef: "" });
   const start = clock.now;
@@ -231,7 +225,7 @@ test("Remote size limit and long contests", async () => {
       );
     return fetcher(input, init);
   };
-  const { schedule } = await import("../../lib/server/judges/sync");
+  const { schedule } = await import("../../server/practice/judges/sync");
   const options = {
     wait: async (ms: number) => {
       clock.now += ms;

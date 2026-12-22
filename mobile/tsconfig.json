@@ -7,7 +7,7 @@
         "./src/*"
       ],
       "@duo/types": [
-        "../lib/types.ts"
+        "../shared/types.ts"
       ]
     }
   },

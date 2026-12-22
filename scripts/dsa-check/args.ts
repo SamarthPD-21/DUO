@@ -1,7 +1,7 @@
-import { TZ } from "../../lib/server/config";
-import { todayInTz } from "../../lib/server/time";
-import { isIsoDate } from "../../lib/server/judges/activity";
-import type { UserId } from "../../lib/types";
+import { timeZone } from "../../server/config";
+import { todayInZone } from "../../server/time";
+import { isIsoDate } from "../../server/practice/judges/activity";
+import type { UserId } from "../../shared/types";
 
 export const USERS: readonly UserId[] = ["samu", "sansu"];
 
@@ -30,12 +30,12 @@ export function parseArguments(args: string[]): { users: UserId[]; date: string;
   } else {
     throw new UsageError("Person must be samu or sansu");
   }
-  const date = values[1] ?? todayInTz(new Date(), TZ);
+  const date = values[1] ?? todayInZone();
   if (!isIsoDate(date)) throw new UsageError("Date must be a real date in YYYY-MM-DD format");
   try {
-    new Intl.DateTimeFormat("en-CA", { timeZone: TZ });
+    new Intl.DateTimeFormat("en-CA", { timeZone: timeZone() });
   } catch {
-    throw new UsageError(`Invalid DUO_TZ timezone: ${TZ}`);
+    throw new UsageError(`Invalid DUO_TZ timezone: ${timeZone()}`);
   }
   return { users, date, json };
 }

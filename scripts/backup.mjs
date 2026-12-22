@@ -2,7 +2,7 @@ import { chmodSync, mkdirSync, renameSync, rmSync } from "node:fs";
 import { backup, DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
-import { DATA_DIR, DB_PATH } from "../lib/server/config.mjs";
+import { DATA_DIR, DB_PATH } from "../server/config.mjs";
 process.umask(0o077);
 const dir = join(DATA_DIR, "backups");
 const path = join(dir, `planner-${Date.now()}-${randomUUID()}.db`);

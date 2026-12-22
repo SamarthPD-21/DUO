@@ -1,22 +1,13 @@
-import { body, guardWrites, requireUser, route, json } from "@/lib/server/http";
-import { cursor, exactKeys, text } from "@/lib/server/validate";
-import { listCheers, createCheer } from "@/lib/server/repos/cheers";
-import { sendPush } from "@/lib/server/repos/push";
-import { PEOPLE } from "@/lib/server/people";
-export async function GET(request: Request) {
-  return route(async () => {
-    const u = await requireUser(request, true);
-    return listCheers(u, cursor(request));
-  });
-}
-export async function POST(request: Request) {
-  return route(async () => {
-    const u = await requireUser(request);
-    guardWrites(request);
-    const b = await body(request);
-    exactKeys(b, ["message"], ["message"]);
-    const cheer = createCheer(u, text(b.message, "message", 280));
-    void sendPush(cheer.toUser, `${PEOPLE[u].nickname} 💛`, cheer.message, { kind: "cheer" });
-    return json(cheer, 201);
-  });
-}
+import { createCheer, listCheers } from "@/server/chat/cheers";
+import { sendPush } from "@/server/chat/push";
+import { cursor, text } from "@/server/http/fields";
+import { create, read } from "@/server/http/handlers";
+import { PEOPLE } from "@/server/people";
+
+export const GET = read(({ user, query }) => listCheers(user, cursor(query)), ["before"]);
+
+export const POST = create({ message: text(280) }, ({ user }, { message }) => {
+  const cheer = createCheer(user, message);
+  void sendPush(cheer.toUser, `${PEOPLE[user].nickname} 💛`, message, { kind: "cheer" });
+  return cheer;
+});

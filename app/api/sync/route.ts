@@ -1,15 +1,10 @@
-import { body, guardWrites, requireUser, route, json } from "@/lib/server/http";
-import { exactKeys, boolean } from "@/lib/server/validate";
-import { schedule } from "@/lib/server/judges/sync";
+import { AppError } from "@/server/errors";
+import { boolean } from "@/server/http/fields";
+import { action } from "@/server/http/handlers";
+import { schedule } from "@/server/practice/judges/sync";
 
-export async function POST(request: Request) {
-  return route(async () => {
-    const u = await requireUser(request);
-    guardWrites(request);
-    const b = await body(request);
-    exactKeys(b, ["force"], ["force"]);
-    const result = await schedule(u, { force: boolean(b.force, "force") });
-    if (result.rateLimited) return json({ error: "limited", retryAfter: 60 }, 429);
-    return json({ ok: true });
-  });
-}
+/** Fetches new solves from the judges. `force` skips the usual wait between refreshes. */
+export const POST = action({ force: boolean }, async ({ user }, { force }) => {
+  const { rateLimited } = await schedule(user, { force });
+  if (rateLimited) throw new AppError("limited", { retryAfter: 60 });
+});

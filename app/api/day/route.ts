@@ -1,12 +1,5 @@
-import { requireUser, route } from "@/lib/server/http";
-import { date } from "@/lib/server/validate";
-import { getDay } from "@/lib/server/repos/stats";
-export async function GET(request: Request) {
-  return route(async () => {
-    const u = await requireUser(request, true);
-    const p = new URL(request.url).searchParams;
-    if (p.size !== 1) throw new Error("invalid");
-    const d = date(p.get("date"));
-    return getDay(u, d);
-  });
-}
+import { date } from "@/server/http/fields";
+import { read } from "@/server/http/handlers";
+import { getDay } from "@/server/today/day";
+
+export const GET = read(({ user, query }) => getDay(user, date(query.get("date"), "date")), ["date"]);
