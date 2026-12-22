@@ -9,7 +9,7 @@ const eslintConfig = defineConfig([
   globalIgnores([
     // Default ignores of eslint-config-next:
     ".next/**",
-    ".next-e2e/**",
+    ".next-*/**",
     "out/**",
     "build/**",
     "next-env.d.ts",
@@ -19,6 +19,8 @@ const eslintConfig = defineConfig([
     ".e2e-data/**",
     "data/**",
     ".work/**",
+    // The phone app has its own toolchain.
+    "mobile/**",
   ]),
 ]);
 

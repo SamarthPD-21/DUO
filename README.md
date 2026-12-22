@@ -72,7 +72,9 @@ prompt for passwords at the terminal.
 - **Week** — see both schedules, find a free time to study together, and manage classes,
   deadlines, goals and shared notes.
 
-On a phone, use the browser's "Add to Home screen" for a full-screen app. Animations follow your system's
+There is also a phone app for iPhone and Android in [`mobile/`](mobile/README.md). It uses the same server
+and data, rings a chime when a focus timer ends, and notifies you of cheers. Without it, on a phone,
+use the browser's "Add to Home screen" for a full-screen app. Animations follow your system's
 reduced-motion setting.
 
 ## How it's built
@@ -91,4 +93,5 @@ app/api/**               thin route handlers: authenticate → validate → repo
 app/(planner)/**             pages; components/** for the UI, lib/client/** for data and timer hooks
 tests/unit/              repositories, ownership, import, auth and judge sync
 tests/e2e/               browser coverage for both users, planner flows, motion and mobile layouts
+mobile/                  the iPhone and Android app (Expo) on the same API
 ```
